@@ -32,8 +32,13 @@ jobs:
       - name: Display Go version
         run: go version
 
+      # Tidying here would repair a missing or wrong require before the tests
+      # see it: download what go.mod names, and fail when it is not tidy.
       - name: Install dependencies
-        run: go mod tidy
+        run: go mod download
+
+      - name: Check go.mod and go.sum are tidy
+        run: go mod tidy -diff
 
       - name: Test with the Go CLI (coverage on ubuntu/1.27 only)
         run: go test -race -coverprofile=coverage.txt -covermode=atomic ./...
