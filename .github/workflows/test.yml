@@ -32,8 +32,16 @@ jobs:
       - name: Display Go version
         run: go version
 
+      # Tidying here would repair a missing or wrong require before the tests
+      # see it: download what go.mod names, and fail when it is not tidy.
       - name: Install dependencies
-        run: go mod tidy
+        run: go mod download
+
+      # Once is enough, tidy already reads every platform. Not on Windows: the
+      # checkout turns go.sum into CRLF and every line would read as changed.
+      - name: Check go.mod and go.sum are tidy
+        run: go mod tidy -diff
+        if: matrix.os == 'ubuntu-latest' && matrix.go == '1.27'
 
       - name: Test with the Go CLI (coverage on ubuntu/1.27 only)
         run: go test -race -coverprofile=coverage.txt -covermode=atomic ./...
