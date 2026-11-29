@@ -3,7 +3,9 @@ package php
 import (
 	"testing"
 
+	"github.com/ast-metrics/ast-metrics/internal/analyzer"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
+	pb "github.com/ast-metrics/ast-metrics/pb"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -107,4 +109,57 @@ class Money {
 			assert.Equal(t, c.functions, functions)
 		})
 	}
+}
+
+// Parsing is not enough: a placeholder read as an error node may still leave
+// the declarations in place while the function loses what it holds. The method
+// below mixes the 8.6 constructs with a branch, and its metrics are those of
+// the same method written without them.
+func TestPhp86PlaceholdersKeepTheMetricsOfTheFunction(t *testing.T) {
+	code := `<?php
+final readonly class Version {
+    public string $minimum = '8.6';
+    public function supported(array $versions): array {
+        $atLeast = version_compare(?, $this->minimum, '>=');
+        $count = count(...);
+        if ($count($versions) === 0) {
+            return [];
+        }
+        return array_filter($versions, $atLeast);
+    }
+}`
+	file, err := engine.CreateTestFileWithCode(&PhpRunner{}, code)
+	require.NoError(t, err)
+	require.Empty(t, file.Errors, "the file must parse")
+	analyzer.AnalyzeFile(file)
+
+	require.Len(t, file.Stmts.StmtClass, 1)
+	class := file.Stmts.StmtClass[0]
+	assert.Equal(t, []string{"minimum"}, operandNames(class.Operands), "the readonly property with a default is declared")
+
+	require.Len(t, class.Stmts.StmtFunction, 1)
+	method := class.Stmts.StmtFunction[0]
+	assert.Equal(t, int32(2), *method.Stmts.Analyze.Complexity.Cyclomatic)
+	assert.Equal(t, int32(5), method.LinesOfCode.LogicalLinesOfCode)
+	assert.Equal(t,
+		[]string{"versions", "atLeast", "this.minimum", "count", "count", "versions", "versions", "atLeast"},
+		operandNames(method.Operands),
+		"a placeholder is no operand: nothing is passed in its place yet")
+
+	var operators []string
+	for _, operator := range method.Operators {
+		operators = append(operators, operator.Name)
+	}
+	// both placeholders count once, as the ... of a first-class callable
+	// always has
+	assert.Contains(t, operators, "?")
+	assert.Contains(t, operators, "...")
+}
+
+func operandNames(operands []*pb.StmtOperand) []string {
+	var names []string
+	for _, operand := range operands {
+		names = append(names, operand.Name)
+	}
+	return names
 }
