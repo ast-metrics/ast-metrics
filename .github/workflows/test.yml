@@ -37,8 +37,11 @@ jobs:
       - name: Install dependencies
         run: go mod download
 
+      # Once is enough, tidy already reads every platform. Not on Windows: the
+      # checkout turns go.sum into CRLF and every line would read as changed.
       - name: Check go.mod and go.sum are tidy
         run: go mod tidy -diff
+        if: matrix.os == 'ubuntu-latest' && matrix.go == '1.27'
 
       - name: Test with the Go CLI (coverage on ubuntu/1.27 only)
         run: go test -race -coverprofile=coverage.txt -covermode=atomic ./...
