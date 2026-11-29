@@ -705,6 +705,9 @@ func (v *Visitor) recordDecision(n, parent *sitter.Node, target *pb.Stmts) {
 //
 // The classes declared inside the class are left out of the search: they are
 // coupled on their own, and what they use is not what the enclosing class uses.
+// So is the text of a string: every grammar hands it out as a named leaf
+// (string_content, string_fragment, interpreted_string_literal_content), and a
+// "cpp" in a list of extensions does not use the import named cpp.
 // recordImports asks the adapter for the dependencies written on a node and
 // files them under the scope they are used from: the function, else the class,
 // else the namespace. A dependency is written on the class it is used in, on
@@ -782,6 +785,10 @@ func (v *Visitor) attachImportsUsedBy(c *pb.StmtClass, node *sitter.Node) {
 		return
 	}
 
+	wanted := make(map[string]struct{}, len(imports))
+	for _, dep := range imports {
+		wanted[dep.ClassName] = struct{}{}
+	}
 	named := make(map[string]struct{})
 	var walk func(n *sitter.Node)
 	walk = func(n *sitter.Node) {
@@ -792,8 +799,13 @@ func (v *Visitor) attachImportsUsedBy(c *pb.StmtClass, node *sitter.Node) {
 			return
 		}
 		if n.ChildCount() == 0 {
-			if n.IsNamed() {
-				named[n.Utf8Text(v.src)] = struct{}{}
+			if !n.IsNamed() {
+				return
+			}
+			// the kind is only asked of a leaf spelling an import, which few do
+			text := n.Utf8Text(v.src)
+			if _, ok := wanted[text]; ok && !strings.Contains(n.Kind(), "string") {
+				named[text] = struct{}{}
 			}
 			return
 		}
