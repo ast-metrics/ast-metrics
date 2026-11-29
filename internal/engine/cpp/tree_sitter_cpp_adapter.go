@@ -361,7 +361,7 @@ func (a *TreeSitterAdapter) declaratorName(n *sitter.Node) string {
 		}
 	}
 	for _, field := range []string{"declarator", "name"} {
-		if child := n.ChildByFieldName(field); child != nil && child != n {
+		if child := n.ChildByFieldName(field); child != nil {
 			if name := a.declaratorName(child); name != "" {
 				return name
 			}
