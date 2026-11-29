@@ -20,6 +20,8 @@ type rootSetter interface {
 type Parsed struct {
 	tree *sitter.Tree
 	Root *sitter.Node
+	// holder is the adapter the root was handed to, if it takes one
+	holder rootSetter
 }
 
 // Parse reads src with the grammar of the adapter, and hands the tree over to
@@ -34,17 +36,24 @@ func Parse(adapter LangAdapter, src []byte) (*Parsed, error) {
 	if tree == nil {
 		return nil, errors.New("tree-sitter parsed no tree")
 	}
-	root := tree.RootNode()
+	parsed := &Parsed{tree: tree, Root: tree.RootNode()}
 	if rs, ok := adapter.(rootSetter); ok {
-		rs.SetRootNode(root)
+		rs.SetRootNode(parsed.Root)
+		parsed.holder = rs
 	}
-	return &Parsed{tree: tree, Root: root}, nil
+	return parsed, nil
 }
 
-// Close releases the tree.
+// Close releases the tree, and takes the root back from the adapter it was
+// handed to: an adapter outlives the file it read when a runner reuses it, and
+// a root left behind would point into freed memory.
 func (p *Parsed) Close() {
 	if p == nil || p.tree == nil {
 		return
+	}
+	if p.holder != nil {
+		p.holder.SetRootNode(nil)
+		p.holder = nil
 	}
 	p.tree.Close()
 	p.tree = nil
