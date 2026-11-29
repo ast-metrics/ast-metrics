@@ -86,7 +86,7 @@ func collectSpecifierMacros(n *sitter.Node, src []byte, ranges *[][2]uint) {
 				}
 				collectMacroTokens(n.Child(i), src, &candidates)
 			}
-			if macro := pickMacro(candidates, src); macro != nil {
+			if macro := pickMacro(candidates, src, n.ChildByFieldName("declarator")); macro != nil {
 				*ranges = append(*ranges, [2]uint{macro.StartByte(), macro.EndByte()})
 			}
 			return
@@ -144,12 +144,22 @@ var callingConventions = map[string]bool{
 }
 
 // pickMacro chooses the capitalized name to blank among those of the
-// specifiers: a calling convention if there is one, else the first one, the
-// place an export macro is written.
-func pickMacro(candidates []*sitter.Node, src []byte) *sitter.Node {
+// specifiers: a calling convention if there is one, else one written after the
+// declarator, else the first one, the place an export macro is written.
+//
+// No type follows the declarator: in `ATN& ATN::operator=(ATN&) NOEXCEPT`, ATN
+// is the type and NOEXCEPT the macro, left between the parameters and the body.
+func pickMacro(candidates []*sitter.Node, src []byte, declarator *sitter.Node) *sitter.Node {
 	for _, candidate := range candidates {
 		if callingConventions[nodeText(src, candidate)] {
 			return candidate
+		}
+	}
+	if declarator != nil {
+		for _, candidate := range candidates {
+			if candidate.StartByte() >= declarator.EndByte() {
+				return candidate
+			}
 		}
 	}
 	if len(candidates) > 0 {
