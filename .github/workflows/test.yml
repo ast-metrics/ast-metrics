@@ -43,21 +43,8 @@ jobs:
         run: go mod tidy -diff
         if: matrix.os == 'ubuntu-latest' && matrix.go == '1.27'
 
-      - name: Test with the Go CLI (coverage on ubuntu/1.27 only)
-        run: go test -race -coverprofile=coverage.txt -covermode=atomic ./...
-        if: matrix.os == 'ubuntu-latest' && matrix.go == '1.27'
-
-      - name: Test with the Go CLI (no coverage)
+      - name: Test with the Go CLI
         run: go test -race ./...
-        if: matrix.os != 'ubuntu-latest' || matrix.go != '1.27'
-
-      # One report per commit: six would make the Codecov diff unreadable.
-      - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@v7
-        if: matrix.os == 'ubuntu-latest' && matrix.go == '1.27'
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: ast-metrics/ast-metrics
 
   lighthouse:
     runs-on: ubuntu-latest
