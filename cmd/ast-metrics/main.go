@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"runtime"
@@ -25,7 +26,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/watcher"
 	"github.com/pterm/pterm"
 	"github.com/sirupsen/logrus"
-	cliV2 "github.com/urfave/cli/v2"
+	ucli "github.com/urfave/cli/v3"
 	osterm "golang.org/x/term"
 )
 
@@ -36,19 +37,6 @@ var (
 	commit  = "none"
 	date    = "unknown"
 )
-
-// flagInLineage reports whether a bool flag is set on cCtx or any of its
-// parent contexts. Flags such as --tui and --non-interactive are declared both
-// globally and on individual commands, so "ast-metrics --tui analyze ." has to
-// be honoured just like "ast-metrics analyze --tui .".
-func flagInLineage(cCtx *cliV2.Context, name string) bool {
-	for _, ctx := range cCtx.Lineage() {
-		if ctx.Bool(name) {
-			return true
-		}
-	}
-	return false
-}
 
 // hasTerminal reports whether a human can both drive and read a full-screen
 // interface: stdin carries the keystrokes, stdout carries the drawing. A pipe
@@ -62,8 +50,13 @@ var hasTerminal = func() bool {
 }
 
 // plainOutputForced reports whether plain output was explicitly asked for.
-func plainOutputForced(cCtx *cliV2.Context) bool {
-	return flagInLineage(cCtx, "non-interactive") || flagInLineage(cCtx, "ci")
+//
+// --tui and --non-interactive are declared once, on the root command, and are
+// persistent: reading them from a subcommand honours "ast-metrics --tui analyze
+// ." and "ast-metrics analyze --tui ." alike. --ci belongs to analyze only, and
+// reading it from the root command simply yields false.
+func plainOutputForced(c *ucli.Command) bool {
+	return c.Bool("non-interactive") || c.Bool("ci")
 }
 
 // isInteractiveSession reports whether a command should show the full-screen
@@ -72,12 +65,12 @@ func plainOutputForced(cCtx *cliV2.Context) bool {
 // The dashboard is opt-in: ast-metrics is run far more often from a script, a
 // CI job or an editor than watched live, so commands print plain output and
 // --tui is what asks for the dashboard.
-func isInteractiveSession(cCtx *cliV2.Context) bool {
-	if plainOutputForced(cCtx) {
+func isInteractiveSession(c *ucli.Command) bool {
+	if plainOutputForced(c) {
 		return false
 	}
 
-	if !flagInLineage(cCtx, "tui") {
+	if !c.Bool("tui") {
 		return false
 	}
 
@@ -93,15 +86,15 @@ func isInteractiveSession(cCtx *cliV2.Context) bool {
 // at all, should open the welcome screen. Nothing was asked for and someone is
 // watching, so a menu is more useful than a help page; anything piped or
 // scripted gets the help page instead.
-func shouldShowWelcomeScreen(cCtx *cliV2.Context) bool {
-	return !plainOutputForced(cCtx) && hasTerminal()
+func shouldShowWelcomeScreen(c *ucli.Command) bool {
+	return !plainOutputForced(c) && hasTerminal()
 }
 
 // warnIfNonInteractiveFlagUsed prints a deprecation notice when
 // --non-interactive is seen: plain output is now the default, so the flag only
 // forces what already happens, but scripts that pass it must keep working.
-func warnIfNonInteractiveFlagUsed(cCtx *cliV2.Context) {
-	if !flagInLineage(cCtx, "non-interactive") {
+func warnIfNonInteractiveFlagUsed(c *ucli.Command) {
+	if !c.Bool("non-interactive") {
 		return
 	}
 
@@ -130,8 +123,9 @@ func warnOnce(message string) {
 // menu is about to paint over. Typing "ast-metrics analyze ." directly stays
 // plain and gives the shell back, which is the whole point of the default.
 //
-// The flag goes before the command name since it is declared on the
-// application, and it is harmless for the commands that ignore it.
+// The flag goes before the command name, where it reads as what it is, a
+// decision about the session rather than about the command; it is harmless for
+// the commands that ignore it.
 func welcomeCommandArgs(appName string, result cli.WelcomeResult) []string {
 	args := []string{appName, "--tui", result.Command}
 	return append(args, result.Args...)
@@ -167,11 +161,25 @@ func main() {
 	runnerCpp := cpp.CppRunner{}
 	runners := []engine.Engine{&runnerPhp, &runnerGolang, &runnerPython, &runnerRust, &runnerTypeScript, &runnerJava, &runnerCSharp, &runnerCpp}
 
-	app := &cliV2.App{
-		Name:  "ast-metrics",
-		Usage: "Static code analysis tool",
-		Flags: []cliV2.Flag{
-			&cliV2.BoolFlag{
+	if err := newRootCommand(runners).Run(context.Background(), os.Args); err != nil {
+		logrus.Error(err)
+		os.Exit(1)
+	}
+}
+
+// newRootCommand builds the command tree.
+//
+// It builds a new one on every call because a command carries the values parsed
+// for its flags: the welcome screen runs several commands in a row, and reusing
+// a single tree would both leak the flags of one invocation into the next and
+// re-enter a command that is still running.
+func newRootCommand(runners []engine.Engine) *ucli.Command {
+	return &ucli.Command{
+		Name:    "ast-metrics",
+		Usage:   "Static code analysis tool",
+		Suggest: true,
+		Flags: []ucli.Flag{
+			&ucli.BoolFlag{
 				Name: "tui",
 				// No short alias: "-i" used to mean --non-interactive, and
 				// giving it the opposite meaning would silently flip the
@@ -179,12 +187,12 @@ func main() {
 				Aliases: []string{"interactive"},
 				Usage:   "Show the full-screen dashboard instead of plain output",
 			},
-			&cliV2.BoolFlag{
+			&ucli.BoolFlag{
 				Name:  "non-interactive",
 				Usage: "Deprecated: plain output is the default now, this flag only forces it",
 			},
 		},
-		Before: func(cCtx *cliV2.Context) error {
+		Before: func(ctx context.Context, c *ucli.Command) (context.Context, error) {
 			// Colour follows the output stream, not the interface: a redirected
 			// or piped stream gets plain text, and a terminal keeps its colours
 			// even when the interactive interface is disabled.
@@ -192,15 +200,15 @@ func main() {
 				pterm.DisableColor()
 			}
 
-			warnIfNonInteractiveFlagUsed(cCtx)
+			warnIfNonInteractiveFlagUsed(c)
 
-			return nil
+			return ctx, nil
 		},
-		Action: func(cCtx *cliV2.Context) error {
-			if !shouldShowWelcomeScreen(cCtx) {
+		Action: func(ctx context.Context, c *ucli.Command) error {
+			if !shouldShowWelcomeScreen(c) {
 				// Nothing to drive the menu with: print banner + help
 				fmt.Println(cli.RenderBanner(version))
-				return cliV2.ShowAppHelp(cCtx)
+				return ucli.ShowAppHelp(c)
 			}
 
 			// Interactive: show welcome screen in a loop
@@ -219,13 +227,13 @@ func main() {
 				fmt.Print("\033[H\033[2J")
 
 				if result.Command == "help" {
-					_ = cliV2.ShowAppHelp(cCtx)
+					_ = ucli.ShowAppHelp(c)
 					fmt.Println()
 					cli.PressAnyKeyToContinue()
 					continue
 				}
 
-				cmdErr := cCtx.App.Run(welcomeCommandArgs(cCtx.App.Name, result))
+				cmdErr := newRootCommand(runners).Run(ctx, welcomeCommandArgs(c.Name, result))
 
 				// Commands that have their own interactive TUI: no pause needed
 				switch result.Command {
@@ -244,170 +252,159 @@ func main() {
 				}
 			}
 		},
-		Commands: []*cliV2.Command{
+		Commands: []*ucli.Command{
 			{
 				Name:    "analyze",
 				Aliases: []string{"a"},
 				Usage:   "Start analyzing the project",
-				Flags: []cliV2.Flag{
-					&cliV2.BoolFlag{
+				Flags: []ucli.Flag{
+					&ucli.BoolFlag{
 						Name:     "verbose",
 						Aliases:  []string{"v"},
 						Usage:    "Enable verbose mode",
 						Category: "Global options",
 					},
-					&cliV2.StringSliceFlag{
+					&ucli.StringSliceFlag{
 						Name:     "exclude",
 						Usage:    "Regular expression to exclude files from analysis",
 						Category: "File selection",
 					},
-					&cliV2.BoolFlag{
-						Name:     "tui",
-						Aliases:  []string{"interactive"},
-						Usage:    "Show the full-screen dashboard instead of plain output",
-						Category: "Global options",
-					},
-					&cliV2.BoolFlag{
-						Name:     "non-interactive",
-						Usage:    "Deprecated: plain output is the default now, this flag only forces it",
-						Category: "Global options",
-					},
 					// Summary report, printed on stdout. It is the report you
 					// get when you ask for no other one.
-					&cliV2.BoolFlag{
+					&ucli.BoolFlag{
 						Name:     "report-summary",
 						Usage:    "Print a summary of the analysis on the standard output. Use --report-summary=false to silence it",
 						Value:    true,
 						Category: "Report",
 					},
 					// HTML report
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "report-html",
 						Usage:    "Generate an HTML report",
 						Category: "Report",
 					},
-					&cliV2.BoolFlag{
+					&ucli.BoolFlag{
 						Name:     "open-html",
 						Usage:    "Automatically open HTML report in browser",
 						Category: "Report",
 					},
 					// Markdown report
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "report-markdown",
 						Usage:    "Generate an Markdown report file",
 						Category: "Report",
 					},
 					// JSON report
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "report-json",
 						Usage:    "Generate a report in JSON format",
 						Category: "Report",
 					},
-					&cliV2.BoolFlag{
+					&ucli.BoolFlag{
 						Name:     "report-json-functions",
 						Usage:    "Add a row per function to each file of the JSON report",
 						Category: "Report",
 					},
 					// OpenMetrics report
 					// https://github.com/prometheus/OpenMetrics/blob/main/specification/OpenMetrics.md
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "report-openmetrics",
 						Usage:    "Generate a report in OpenMetrics format",
 						Category: "Report",
 					},
 					// SARIF report
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "report-sarif",
 						Usage:    "Generate a report in SARIF format (2.1.0)",
 						Category: "Report",
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "sarif-max-level",
 						Usage:    "Cap the level of the SARIF results: error, warning or note. GitHub code scanning fails its own pull request check on new error level alerts, whatever the quality gate decided",
 						Category: "Report",
 					},
 					// Watch mode
-					&cliV2.BoolFlag{
+					&ucli.BoolFlag{
 						Name:     "watch",
 						Usage:    "Re-run the analysis when files change",
 						Category: "Global options",
 					},
 					// CI mode (alias of --non-interactive, --report-html and --report-markdown)
-					&cliV2.BoolFlag{
+					&ucli.BoolFlag{
 						Name:     "ci",
 						Usage:    "Enable CI mode",
 						Category: "Global options",
 					},
 					// Configuration
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "config",
 						Usage:    "Load configuration from file",
 						Category: "Configuration",
 					},
 					// Diff mode (comparaison between current branch and another one or commit)
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "compare-with",
 						Usage:    "Compare with another Git branch or commit",
 						Category: "Global options",
 					},
 					// Profiling (with pprof)
-					&cliV2.BoolFlag{
+					&ucli.BoolFlag{
 						Name:     "profile",
 						Usage:    "Generate a profiling reports into files ast-metrics.cpu and ast-metrics.mem",
 						Category: "Global options",
 					},
-					&cliV2.BoolFlag{
+					&ucli.BoolFlag{
 						Name:     "architecture",
 						Usage:    "Enable AI-based architecture classification",
 						Category: "Analysis",
 					},
 					// Extra file extensions per language
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "php-extensions",
 						Usage:    "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)",
 						Category: "File selection",
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "go-extensions",
 						Usage:    "Extra file extensions for Go (comma-separated)",
 						Category: "File selection",
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "python-extensions",
 						Usage:    "Extra file extensions for Python (comma-separated)",
 						Category: "File selection",
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "rust-extensions",
 						Usage:    "Extra file extensions for Rust (comma-separated)",
 						Category: "File selection",
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "typescript-extensions",
 						Usage:    "Extra file extensions for TypeScript (comma-separated)",
 						Category: "File selection",
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "java-extensions",
 						Usage:    "Extra file extensions for Java (comma-separated)",
 						Category: "File selection",
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "csharp-extensions",
 						Usage:    "Extra file extensions for C# (comma-separated)",
 						Category: "File selection",
 					},
-					&cliV2.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
 				},
-				Action: func(cCtx *cliV2.Context) error {
+				Action: func(ctx context.Context, c *ucli.Command) error {
 
 					// get option --verbose
-					if cCtx.Bool("verbose") {
+					if c.Bool("verbose") {
 						logrus.SetLevel(logrus.DebugLevel)
 					}
 
 					// get option --profile
-					profile := cCtx.Bool("profile")
+					profile := c.Bool("profile")
 					if profile {
 						cpufile := "ast-metrics.cpu"
 						memfile := "ast-metrics.mem"
@@ -434,8 +431,8 @@ func main() {
 
 					// The dashboard is opt-in and needs a terminal to drive it:
 					// plain output is the default, and --tui is what turns it on.
-					warnIfNonInteractiveFlagUsed(cCtx)
-					isInteractive := isInteractiveSession(cCtx)
+					warnIfNonInteractiveFlagUsed(c)
+					isInteractive := isInteractiveSession(c)
 
 					// Stdout
 					outWriter := bufio.NewWriter(os.Stdout)
@@ -445,11 +442,11 @@ func main() {
 
 					// Load configuration file
 					loader := configuration.NewConfigurationLoader()
-					if cCtx.String("config") != "" {
-						loader.FilenameToChecks = []string{cCtx.String("config")}
+					if c.String("config") != "" {
+						loader.FilenameToChecks = []string{c.String("config")}
 					}
 
-					config, err = loader.Loads(config)
+					config, err := loader.Loads(config)
 					if err != nil {
 						cli.PrintError("Cannot load configuration file: " + err.Error())
 					}
@@ -457,12 +454,12 @@ func main() {
 					// If no configuration file is found, we ask the user to select a file or take it from arguments
 
 					// If paths are provided in arguments, we use them
-					paths := cCtx.Args()
+					paths := c.Args()
 					pathsSlice := make([]string, paths.Len())
 					for i := 0; i < paths.Len(); i++ {
 						pathsSlice[i] = paths.Get(i)
 					}
-					if cCtx.Args().Len() == 0 {
+					if c.Args().Len() == 0 {
 						if config.SourcesToAnalyzePath == nil || len(config.SourcesToAnalyzePath) == 0 {
 							if isInteractive {
 								// we try to ask the user to select a file
@@ -490,53 +487,53 @@ func main() {
 
 					// Exclude patterns
 					if len(config.ExcludePatterns) == 0 {
-						excludePatterns := cCtx.StringSlice("exclude")
+						excludePatterns := c.StringSlice("exclude")
 						if len(excludePatterns) > 0 {
 							config.SetExcludePatterns(excludePatterns)
 						}
 					}
 
 					// Merge extra file extensions from CLI flags into config
-					mergeExtensionFlags(cCtx, config)
+					mergeExtensionFlags(c, config)
 
 					// The AI classifier is opt-in to keep the default analysis fast.
-					config.Architecture = cCtx.Bool("architecture")
+					config.Architecture = c.Bool("architecture")
 
 					// Reports
-					if cCtx.String("report-html") != "" {
-						config.Reports.Html = cCtx.String("report-html")
+					if c.String("report-html") != "" {
+						config.Reports.Html = c.String("report-html")
 					}
-					if cCtx.String("report-markdown") != "" {
-						config.Reports.Markdown = cCtx.String("report-markdown")
+					if c.String("report-markdown") != "" {
+						config.Reports.Markdown = c.String("report-markdown")
 					}
-					if cCtx.String("report-json") != "" {
-						config.Reports.Json = cCtx.String("report-json")
+					if c.String("report-json") != "" {
+						config.Reports.Json = c.String("report-json")
 					}
-					if cCtx.Bool("report-json-functions") {
+					if c.Bool("report-json-functions") {
 						config.Reports.JsonFunctions = true
 					}
-					if cCtx.String("report-openmetrics") != "" {
-						config.Reports.OpenMetrics = cCtx.String("report-openmetrics")
+					if c.String("report-openmetrics") != "" {
+						config.Reports.OpenMetrics = c.String("report-openmetrics")
 					}
-					if cCtx.String("report-sarif") != "" {
-						config.Reports.Sarif = cCtx.String("report-sarif")
+					if c.String("report-sarif") != "" {
+						config.Reports.Sarif = c.String("report-sarif")
 					}
-					if cCtx.String("sarif-max-level") != "" {
-						config.Reports.SarifMaxLevel = cCtx.String("sarif-max-level")
+					if c.String("sarif-max-level") != "" {
+						config.Reports.SarifMaxLevel = c.String("sarif-max-level")
 					}
-					if cCtx.Bool("open-html") {
+					if c.Bool("open-html") {
 						config.Reports.OpenHtml = true
 					}
 					// The summary is enabled by default, so it is only worth
 					// touching the configuration when the flag was given: an
 					// untouched flag must not override the configuration file.
-					if cCtx.IsSet("report-summary") {
-						wantsSummary := cCtx.Bool("report-summary")
+					if c.IsSet("report-summary") {
+						wantsSummary := c.Bool("report-summary")
 						config.Reports.Summary = &wantsSummary
 					}
 
 					// CI mode
-					if cCtx.Bool("ci") {
+					if c.Bool("ci") {
 						cli.PrintWarning("[DEPRECATION] The --ci option for 'analyze' is deprecated. Please use the dedicated command: ast-metrics ci")
 						if config.Reports.Html == "" {
 							config.Reports.Html = "ast-metrics-html-report"
@@ -560,23 +557,21 @@ func main() {
 					}
 
 					// Compare with
-					if cCtx.String("compare-with") != "" {
-						config.CompareWith = cCtx.String("compare-with")
+					if c.String("compare-with") != "" {
+						config.CompareWith = c.String("compare-with")
 					}
 
 					// Run command
 					command := command.NewAnalyzeCommand(config, outWriter, runners, isInteractive)
 
 					// Watch mode
-					config.Watching = cCtx.Bool("watch")
-					err = watcher.NewCommandWatcher(config).Start(command)
-					if err != nil {
+					config.Watching = c.Bool("watch")
+					if err := watcher.NewCommandWatcher(config).Start(command); err != nil {
 						cli.PrintError("Cannot watch files: " + err.Error())
 					}
 
 					// Execute command
-					err = command.Execute()
-					if err != nil {
+					if err := command.Execute(); err != nil {
 						cli.PrintError(err.Error())
 						return err
 					}
@@ -588,7 +583,7 @@ func main() {
 				Name:    "clean",
 				Aliases: []string{"c"},
 				Usage:   "Clean workdir",
-				Action: func(cCtx *cliV2.Context) error {
+				Action: func(ctx context.Context, c *ucli.Command) error {
 					// Run command
 					config := configuration.NewConfiguration()
 					command := command.NewCleanCommand(config.Storage)
@@ -604,7 +599,7 @@ func main() {
 				Name:    "self-update",
 				Aliases: []string{"u"},
 				Usage:   "Update current binary",
-				Action: func(cCtx *cliV2.Context) error {
+				Action: func(ctx context.Context, c *ucli.Command) error {
 					// Run command
 					command := command.NewSelfUpdateCommand(version)
 					err := command.Execute()
@@ -618,11 +613,11 @@ func main() {
 			{
 				Name:  "ruleset",
 				Usage: "Manage requirement rulesets",
-				Subcommands: []*cliV2.Command{
+				Commands: []*ucli.Command{
 					{
 						Name:  "list",
 						Usage: "List available rulesets",
-						Action: func(cCtx *cliV2.Context) error {
+						Action: func(ctx context.Context, c *ucli.Command) error {
 							command := command.NewRulesetListCommand()
 							return command.Execute()
 						},
@@ -630,11 +625,11 @@ func main() {
 					{
 						Name:  "show",
 						Usage: "Show rules inside a ruleset",
-						Action: func(cCtx *cliV2.Context) error {
-							if cCtx.Args().Len() == 0 {
+						Action: func(ctx context.Context, c *ucli.Command) error {
+							if c.Args().Len() == 0 {
 								return fmt.Errorf("usage: ast-metrics ruleset show <name>")
 							}
-							name := cCtx.Args().First()
+							name := c.Args().First()
 							command := command.NewRulesetShowCommand(name)
 							return command.Execute()
 						},
@@ -642,11 +637,11 @@ func main() {
 					{
 						Name:  "add",
 						Usage: "Add all rules from a ruleset to the configuration file",
-						Action: func(cCtx *cliV2.Context) error {
-							if cCtx.Args().Len() == 0 {
+						Action: func(ctx context.Context, c *ucli.Command) error {
+							if c.Args().Len() == 0 {
 								return fmt.Errorf("usage: ast-metrics ruleset add <name>")
 							}
-							name := cCtx.Args().First()
+							name := c.Args().First()
 							command := command.NewRulesetAddCommand(name)
 							return command.Execute()
 						},
@@ -657,7 +652,7 @@ func main() {
 				Name:    "version",
 				Aliases: []string{"v"},
 				Usage:   "Print version information",
-				Action: func(cCtx *cliV2.Context) error {
+				Action: func(ctx context.Context, c *ucli.Command) error {
 					// Run command
 					command := command.NewVersionCommand(version)
 					err := command.Execute()
@@ -672,42 +667,42 @@ func main() {
 				Name:    "lint",
 				Aliases: []string{"l"},
 				Usage:   "Run analysis and print lint (requirements) only",
-				Flags: []cliV2.Flag{
-					&cliV2.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
-					&cliV2.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
-					&cliV2.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
-					&cliV2.StringFlag{Name: "baseline", Usage: "Path to the baseline file used to ignore pre-existing violations (default: .ast-metrics-baseline.yaml if it exists)", Category: "Configuration"},
-					&cliV2.StringFlag{Name: "report-sarif", Usage: "Write lint violations as SARIF 2.1.0 to the given file", Category: "Report"},
-					&cliV2.StringFlag{Name: "sarif-max-level", Usage: "Cap the level of the SARIF results: error, warning or note", Category: "Report"},
-					&cliV2.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+				Flags: []ucli.Flag{
+					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
+					&ucli.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
+					&ucli.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
+					&ucli.StringFlag{Name: "baseline", Usage: "Path to the baseline file used to ignore pre-existing violations (default: .ast-metrics-baseline.yaml if it exists)", Category: "Configuration"},
+					&ucli.StringFlag{Name: "report-sarif", Usage: "Write lint violations as SARIF 2.1.0 to the given file", Category: "Report"},
+					&ucli.StringFlag{Name: "sarif-max-level", Usage: "Cap the level of the SARIF results: error, warning or note", Category: "Report"},
+					&ucli.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
+					&ucli.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
 				},
-				Action: func(cCtx *cliV2.Context) error {
-					if cCtx.Bool("verbose") {
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					if c.Bool("verbose") {
 						logrus.SetLevel(logrus.DebugLevel)
 					}
 					outWriter := bufio.NewWriter(os.Stdout)
 					config := configuration.NewConfiguration()
 					loader := configuration.NewConfigurationLoader()
-					if cCtx.String("config") != "" {
-						loader.FilenameToChecks = []string{cCtx.String("config")}
+					if c.String("config") != "" {
+						loader.FilenameToChecks = []string{c.String("config")}
 					}
 					cfg, err := loader.Loads(config)
 					if err != nil {
 						cli.PrintError("Cannot load configuration file: " + err.Error())
 					}
 					// report sarif flag
-					if cCtx.String("report-sarif") != "" {
-						cfg.Reports.Sarif = cCtx.String("report-sarif")
+					if c.String("report-sarif") != "" {
+						cfg.Reports.Sarif = c.String("report-sarif")
 					}
-					if cCtx.String("sarif-max-level") != "" {
-						cfg.Reports.SarifMaxLevel = cCtx.String("sarif-max-level")
+					if c.String("sarif-max-level") != "" {
+						cfg.Reports.SarifMaxLevel = c.String("sarif-max-level")
 					}
 
 					// Paths from args, then configuration file, then current directory.
@@ -715,8 +710,8 @@ func main() {
 					// so that file paths reported by rules, and matched against the
 					// baseline or exclude patterns, are consistent across commands.
 					pathsSlice := []string{}
-					for i := 0; i < cCtx.Args().Len(); i++ {
-						pathsSlice = append(pathsSlice, cCtx.Args().Get(i))
+					for i := 0; i < c.Args().Len(); i++ {
+						pathsSlice = append(pathsSlice, c.Args().Get(i))
 					}
 					if len(pathsSlice) == 0 {
 						if len(cfg.SourcesToAnalyzePath) > 0 {
@@ -731,21 +726,21 @@ func main() {
 					}
 					// exclude
 					if len(cfg.ExcludePatterns) == 0 {
-						ex := cCtx.StringSlice("exclude")
+						ex := c.StringSlice("exclude")
 						if len(ex) > 0 {
 							cfg.SetExcludePatterns(ex)
 						}
 					}
 					// Merge extra file extensions from CLI flags into config
-					mergeExtensionFlags(cCtx, cfg)
+					mergeExtensionFlags(c, cfg)
 					// baseline override
-					if cCtx.String("baseline") != "" && cfg.Requirements != nil {
-						cfg.Requirements.Baseline = cCtx.String("baseline")
+					if c.String("baseline") != "" && cfg.Requirements != nil {
+						cfg.Requirements.Baseline = c.String("baseline")
 					}
 					// No report generation here; just lint
 					cmd := command.NewLintCommand(cfg, outWriter, runners)
 					// pass verbose to command
-					cmd.SetVerbose(cCtx.Bool("verbose"))
+					cmd.SetVerbose(c.Bool("verbose"))
 					command := cmd
 					if err := command.Execute(); err != nil {
 						return err
@@ -759,29 +754,29 @@ func main() {
 			{
 				Name:  "baseline",
 				Usage: "Generate a baseline file to ignore existing lint violations, like PHPStan",
-				Flags: []cliV2.Flag{
-					&cliV2.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
-					&cliV2.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
-					&cliV2.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
-					&cliV2.StringFlag{Name: "baseline", Usage: "Path to the baseline file to write (default: .ast-metrics-baseline.yaml, or requirements.baseline from the configuration)", Category: "Configuration"},
-					&cliV2.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+				Flags: []ucli.Flag{
+					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
+					&ucli.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
+					&ucli.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
+					&ucli.StringFlag{Name: "baseline", Usage: "Path to the baseline file to write (default: .ast-metrics-baseline.yaml, or requirements.baseline from the configuration)", Category: "Configuration"},
+					&ucli.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
+					&ucli.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
 				},
-				Action: func(cCtx *cliV2.Context) error {
-					if cCtx.Bool("verbose") {
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					if c.Bool("verbose") {
 						logrus.SetLevel(logrus.DebugLevel)
 					}
 					outWriter := bufio.NewWriter(os.Stdout)
 					config := configuration.NewConfiguration()
 					loader := configuration.NewConfigurationLoader()
-					if cCtx.String("config") != "" {
-						loader.FilenameToChecks = []string{cCtx.String("config")}
+					if c.String("config") != "" {
+						loader.FilenameToChecks = []string{c.String("config")}
 					}
 					cfg, err := loader.Loads(config)
 					if err != nil {
@@ -789,8 +784,8 @@ func main() {
 					}
 					// Paths from args, then configuration file, then current directory
 					pathsSlice := []string{}
-					for i := 0; i < cCtx.Args().Len(); i++ {
-						pathsSlice = append(pathsSlice, cCtx.Args().Get(i))
+					for i := 0; i < c.Args().Len(); i++ {
+						pathsSlice = append(pathsSlice, c.Args().Get(i))
 					}
 					if len(pathsSlice) == 0 {
 						if len(cfg.SourcesToAnalyzePath) > 0 {
@@ -805,47 +800,47 @@ func main() {
 					}
 					// exclude
 					if len(cfg.ExcludePatterns) == 0 {
-						ex := cCtx.StringSlice("exclude")
+						ex := c.StringSlice("exclude")
 						if len(ex) > 0 {
 							cfg.SetExcludePatterns(ex)
 						}
 					}
 					// Merge extra file extensions from CLI flags into config
-					mergeExtensionFlags(cCtx, cfg)
+					mergeExtensionFlags(c, cfg)
 
 					cmd := command.NewBaselineCommand(cfg, outWriter, runners)
-					cmd.Path = cCtx.String("baseline")
+					cmd.Path = c.String("baseline")
 					return cmd.Execute()
 				},
 			},
 			{
 				Name:  "ci",
 				Usage: "Run lint then full analysis with reports (CI mode)",
-				Flags: []cliV2.Flag{
-					&cliV2.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
-					&cliV2.BoolFlag{Name: "architecture", Usage: "Enable AI-based architecture classification", Category: "Analysis"},
-					&cliV2.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
-					&cliV2.StringFlag{Name: "report-html", Usage: "Generate an HTML report", Category: "Report"},
-					&cliV2.BoolFlag{Name: "open-html", Usage: "Automatically open HTML report in browser", Category: "Report"},
-					&cliV2.StringFlag{Name: "report-markdown", Usage: "Generate a Markdown report file", Category: "Report"},
-					&cliV2.StringFlag{Name: "report-json", Usage: "Generate a report in JSON format", Category: "Report"},
-					&cliV2.BoolFlag{Name: "report-json-functions", Usage: "Add a row per function to each file of the JSON report", Category: "Report"},
-					&cliV2.StringFlag{Name: "report-openmetrics", Usage: "Generate a report in OpenMetrics format", Category: "Report"},
-					&cliV2.StringFlag{Name: "report-sarif", Usage: "Generate a report in SARIF format (2.1.0)", Category: "Report"},
-					&cliV2.BoolFlag{Name: "report-summary", Usage: "Print a summary of the analysis on the standard output. Use --report-summary=false to silence it", Value: true, Category: "Report"},
-					&cliV2.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
-					&cliV2.StringFlag{Name: "compare-with", Usage: "Compare with another Git branch or commit", Category: "Global options"},
-					&cliV2.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+				Flags: []ucli.Flag{
+					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
+					&ucli.BoolFlag{Name: "architecture", Usage: "Enable AI-based architecture classification", Category: "Analysis"},
+					&ucli.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
+					&ucli.StringFlag{Name: "report-html", Usage: "Generate an HTML report", Category: "Report"},
+					&ucli.BoolFlag{Name: "open-html", Usage: "Automatically open HTML report in browser", Category: "Report"},
+					&ucli.StringFlag{Name: "report-markdown", Usage: "Generate a Markdown report file", Category: "Report"},
+					&ucli.StringFlag{Name: "report-json", Usage: "Generate a report in JSON format", Category: "Report"},
+					&ucli.BoolFlag{Name: "report-json-functions", Usage: "Add a row per function to each file of the JSON report", Category: "Report"},
+					&ucli.StringFlag{Name: "report-openmetrics", Usage: "Generate a report in OpenMetrics format", Category: "Report"},
+					&ucli.StringFlag{Name: "report-sarif", Usage: "Generate a report in SARIF format (2.1.0)", Category: "Report"},
+					&ucli.BoolFlag{Name: "report-summary", Usage: "Print a summary of the analysis on the standard output. Use --report-summary=false to silence it", Value: true, Category: "Report"},
+					&ucli.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
+					&ucli.StringFlag{Name: "compare-with", Usage: "Compare with another Git branch or commit", Category: "Global options"},
+					&ucli.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
+					&ucli.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
 				},
-				Action: func(cCtx *cliV2.Context) error {
-					if cCtx.Bool("verbose") {
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					if c.Bool("verbose") {
 						logrus.SetLevel(logrus.DebugLevel)
 					}
 					// Stdout
@@ -854,8 +849,8 @@ func main() {
 					config := configuration.NewConfiguration()
 					// Load configuration file
 					loader := configuration.NewConfigurationLoader()
-					if cCtx.String("config") != "" {
-						loader.FilenameToChecks = []string{cCtx.String("config")}
+					if c.String("config") != "" {
+						loader.FilenameToChecks = []string{c.String("config")}
 					}
 					cfg, err := loader.Loads(config)
 					if err != nil {
@@ -866,8 +861,8 @@ func main() {
 					// (and matched against a baseline or exclude patterns) are consistent
 					// with the lint/baseline/review commands.
 					pathsSlice := []string{}
-					for i := 0; i < cCtx.Args().Len(); i++ {
-						pathsSlice = append(pathsSlice, cCtx.Args().Get(i))
+					for i := 0; i < c.Args().Len(); i++ {
+						pathsSlice = append(pathsSlice, c.Args().Get(i))
 					}
 					if len(pathsSlice) == 0 {
 						if len(cfg.SourcesToAnalyzePath) > 0 {
@@ -882,40 +877,40 @@ func main() {
 					}
 					// Exclude patterns
 					if len(cfg.ExcludePatterns) == 0 {
-						excludePatterns := cCtx.StringSlice("exclude")
+						excludePatterns := c.StringSlice("exclude")
 						if len(excludePatterns) > 0 {
 							cfg.SetExcludePatterns(excludePatterns)
 						}
 					}
 					// Merge extra file extensions from CLI flags into config
-					mergeExtensionFlags(cCtx, cfg)
+					mergeExtensionFlags(c, cfg)
 
 					// The AI classifier is opt-in to keep the default analysis fast.
-					cfg.Architecture = cCtx.Bool("architecture")
+					cfg.Architecture = c.Bool("architecture")
 					// Reports from flags
-					if cCtx.String("report-html") != "" {
-						cfg.Reports.Html = cCtx.String("report-html")
+					if c.String("report-html") != "" {
+						cfg.Reports.Html = c.String("report-html")
 					}
-					if cCtx.String("report-markdown") != "" {
-						cfg.Reports.Markdown = cCtx.String("report-markdown")
+					if c.String("report-markdown") != "" {
+						cfg.Reports.Markdown = c.String("report-markdown")
 					}
-					if cCtx.String("report-json") != "" {
-						cfg.Reports.Json = cCtx.String("report-json")
+					if c.String("report-json") != "" {
+						cfg.Reports.Json = c.String("report-json")
 					}
-					if cCtx.Bool("report-json-functions") {
+					if c.Bool("report-json-functions") {
 						cfg.Reports.JsonFunctions = true
 					}
-					if cCtx.String("report-openmetrics") != "" {
-						cfg.Reports.OpenMetrics = cCtx.String("report-openmetrics")
+					if c.String("report-openmetrics") != "" {
+						cfg.Reports.OpenMetrics = c.String("report-openmetrics")
 					}
-					if cCtx.String("report-sarif") != "" {
-						cfg.Reports.Sarif = cCtx.String("report-sarif")
+					if c.String("report-sarif") != "" {
+						cfg.Reports.Sarif = c.String("report-sarif")
 					}
-					if cCtx.Bool("open-html") {
+					if c.Bool("open-html") {
 						cfg.Reports.OpenHtml = true
 					}
-					if cCtx.IsSet("report-summary") {
-						wantsSummary := cCtx.Bool("report-summary")
+					if c.IsSet("report-summary") {
+						wantsSummary := c.Bool("report-summary")
 						cfg.Reports.Summary = &wantsSummary
 					}
 					// CI defaults for reports if not set
@@ -935,8 +930,8 @@ func main() {
 						cfg.Reports.Sarif = "ast-metrics-report.sarif"
 					}
 					// Compare with
-					if cCtx.String("compare-with") != "" {
-						cfg.CompareWith = cCtx.String("compare-with")
+					if c.String("compare-with") != "" {
+						cfg.CompareWith = c.String("compare-with")
 					}
 					// Run CI command
 					cmd := command.NewCICommand(cfg, outWriter, runners)
@@ -949,35 +944,35 @@ func main() {
 			{
 				Name:  "review",
 				Usage: "Compare the current code with a base branch and report only new or worsened findings (PR-oriented)",
-				Flags: []cliV2.Flag{
-					&cliV2.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
-					&cliV2.StringFlag{Name: "base", Usage: "Git branch or commit to compare against (default: origin/main, origin/master, main or master)", Category: "Review"},
-					&cliV2.StringFlag{Name: "format", Usage: "Output format: text, markdown or json", Value: "text", Category: "Review"},
-					&cliV2.StringFlag{Name: "fail-on", Usage: "Fail when a regression of at least this severity exists: high, medium, any or never", Value: "never", Category: "Review"},
-					&cliV2.IntFlag{Name: "max-findings", Usage: "Maximum number of regressions displayed in text and markdown outputs", Value: 5, Category: "Review"},
-					&cliV2.StringFlag{Name: "report-markdown", Usage: "Write the Markdown report to the given file", Category: "Report"},
-					&cliV2.StringFlag{Name: "report-json", Usage: "Write the full JSON report to the given file", Category: "Report"},
-					&cliV2.StringFlag{Name: "report-sarif", Usage: "Write regressions as SARIF 2.1.0 to the given file", Category: "Report"},
-					&cliV2.StringFlag{Name: "sarif-max-level", Usage: "Cap the level of the SARIF results: error, warning or note. GitHub code scanning fails its own pull request check on new error level alerts, whatever --fail-on decided", Category: "Report"},
-					&cliV2.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
-					&cliV2.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
-					&cliV2.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+				Flags: []ucli.Flag{
+					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
+					&ucli.StringFlag{Name: "base", Usage: "Git branch or commit to compare against (default: origin/main, origin/master, main or master)", Category: "Review"},
+					&ucli.StringFlag{Name: "format", Usage: "Output format: text, markdown or json", Value: "text", Category: "Review"},
+					&ucli.StringFlag{Name: "fail-on", Usage: "Fail when a regression of at least this severity exists: high, medium, any or never", Value: "never", Category: "Review"},
+					&ucli.IntFlag{Name: "max-findings", Usage: "Maximum number of regressions displayed in text and markdown outputs", Value: 5, Category: "Review"},
+					&ucli.StringFlag{Name: "report-markdown", Usage: "Write the Markdown report to the given file", Category: "Report"},
+					&ucli.StringFlag{Name: "report-json", Usage: "Write the full JSON report to the given file", Category: "Report"},
+					&ucli.StringFlag{Name: "report-sarif", Usage: "Write regressions as SARIF 2.1.0 to the given file", Category: "Report"},
+					&ucli.StringFlag{Name: "sarif-max-level", Usage: "Cap the level of the SARIF results: error, warning or note. GitHub code scanning fails its own pull request check on new error level alerts, whatever --fail-on decided", Category: "Report"},
+					&ucli.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
+					&ucli.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
+					&ucli.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
+					&ucli.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
 				},
-				Action: func(cCtx *cliV2.Context) error {
-					if cCtx.Bool("verbose") {
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					if c.Bool("verbose") {
 						logrus.SetLevel(logrus.DebugLevel)
 					}
 					config := configuration.NewConfiguration()
 					loader := configuration.NewConfigurationLoader()
-					if cCtx.String("config") != "" {
-						loader.FilenameToChecks = []string{cCtx.String("config")}
+					if c.String("config") != "" {
+						loader.FilenameToChecks = []string{c.String("config")}
 					}
 					cfg, err := loader.Loads(config)
 					if err != nil {
@@ -985,8 +980,8 @@ func main() {
 					}
 					// Paths from args, then configuration file, then current directory
 					pathsSlice := []string{}
-					for i := 0; i < cCtx.Args().Len(); i++ {
-						pathsSlice = append(pathsSlice, cCtx.Args().Get(i))
+					for i := 0; i < c.Args().Len(); i++ {
+						pathsSlice = append(pathsSlice, c.Args().Get(i))
 					}
 					if len(pathsSlice) == 0 {
 						if len(cfg.SourcesToAnalyzePath) > 0 {
@@ -1001,21 +996,21 @@ func main() {
 					}
 					// Exclude patterns
 					if len(cfg.ExcludePatterns) == 0 {
-						if ex := cCtx.StringSlice("exclude"); len(ex) > 0 {
+						if ex := c.StringSlice("exclude"); len(ex) > 0 {
 							cfg.SetExcludePatterns(ex)
 						}
 					}
-					mergeExtensionFlags(cCtx, cfg)
+					mergeExtensionFlags(c, cfg)
 
 					cmd := command.NewReviewCommand(cfg, os.Stdout, runners)
-					cmd.BaseRef = cCtx.String("base")
-					cmd.Format = cCtx.String("format")
-					cmd.FailOn = cCtx.String("fail-on")
-					cmd.MaxFindings = cCtx.Int("max-findings")
-					cmd.ReportMarkdown = cCtx.String("report-markdown")
-					cmd.ReportJson = cCtx.String("report-json")
-					cmd.ReportSarif = cCtx.String("report-sarif")
-					cmd.ReportSarifMaxLevel = cCtx.String("sarif-max-level")
+					cmd.BaseRef = c.String("base")
+					cmd.Format = c.String("format")
+					cmd.FailOn = c.String("fail-on")
+					cmd.MaxFindings = c.Int("max-findings")
+					cmd.ReportMarkdown = c.String("report-markdown")
+					cmd.ReportJson = c.String("report-json")
+					cmd.ReportSarif = c.String("report-sarif")
+					cmd.ReportSarifMaxLevel = c.String("sarif-max-level")
 					return cmd.Execute()
 				},
 			},
@@ -1023,32 +1018,32 @@ func main() {
 				Name:      "who-uses",
 				Usage:     "List the files that depend on a library, directly or through other files, and the communities they belong to",
 				ArgsUsage: "<library> [path...]",
-				Flags: []cliV2.Flag{
-					&cliV2.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
-					&cliV2.StringFlag{Name: "format", Usage: "Output format: text or json", Value: "text", Category: "Who uses"},
-					&cliV2.IntFlag{Name: "max-depth", Usage: "How many levels past the importing files to follow (0: no limit)", Value: 0, Category: "Who uses"},
-					&cliV2.IntFlag{Name: "limit", Usage: "Maximum number of files listed per level in the text output (0: all)", Value: 20, Category: "Who uses"},
-					&cliV2.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
-					&cliV2.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
-					&cliV2.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
+				Flags: []ucli.Flag{
+					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
+					&ucli.StringFlag{Name: "format", Usage: "Output format: text or json", Value: "text", Category: "Who uses"},
+					&ucli.IntFlag{Name: "max-depth", Usage: "How many levels past the importing files to follow (0: no limit)", Value: 0, Category: "Who uses"},
+					&ucli.IntFlag{Name: "limit", Usage: "Maximum number of files listed per level in the text output (0: all)", Value: 20, Category: "Who uses"},
+					&ucli.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
+					&ucli.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
+					&ucli.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
+					&ucli.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "typescript-extensions", Usage: "Extra file extensions for TypeScript (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
 				},
-				Action: func(cCtx *cliV2.Context) error {
-					if cCtx.Bool("verbose") {
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					if c.Bool("verbose") {
 						logrus.SetLevel(logrus.DebugLevel)
 					}
-					if cCtx.Args().Len() == 0 {
+					if c.Args().Len() == 0 {
 						return fmt.Errorf("please name the library to look for, e.g. ast-metrics who-uses log4j")
 					}
 					config := configuration.NewConfiguration()
 					loader := configuration.NewConfigurationLoader()
-					if cCtx.String("config") != "" {
-						loader.FilenameToChecks = []string{cCtx.String("config")}
+					if c.String("config") != "" {
+						loader.FilenameToChecks = []string{c.String("config")}
 					}
 					cfg, err := loader.Loads(config)
 					if err != nil {
@@ -1056,7 +1051,7 @@ func main() {
 					}
 					// The library first, then the paths: from args, then the
 					// configuration file, then the current directory
-					pathsSlice := cCtx.Args().Slice()[1:]
+					pathsSlice := c.Args().Slice()[1:]
 					if len(pathsSlice) == 0 {
 						if len(cfg.SourcesToAnalyzePath) > 0 {
 							pathsSlice = cfg.SourcesToAnalyzePath
@@ -1069,53 +1064,53 @@ func main() {
 						return err
 					}
 					if len(cfg.ExcludePatterns) == 0 {
-						if ex := cCtx.StringSlice("exclude"); len(ex) > 0 {
+						if ex := c.StringSlice("exclude"); len(ex) > 0 {
 							cfg.SetExcludePatterns(ex)
 						}
 					}
-					mergeExtensionFlags(cCtx, cfg)
+					mergeExtensionFlags(c, cfg)
 
-					cmd := command.NewWhoUsesCommand(cfg, os.Stdout, runners, cCtx.Args().First())
-					cmd.Format = cCtx.String("format")
-					cmd.MaxDepth = cCtx.Int("max-depth")
-					cmd.Limit = cCtx.Int("limit")
+					cmd := command.NewWhoUsesCommand(cfg, os.Stdout, runners, c.Args().First())
+					cmd.Format = c.String("format")
+					cmd.MaxDepth = c.Int("max-depth")
+					cmd.Limit = c.Int("limit")
 					return cmd.Execute()
 				},
 			},
 			{
 				Name:  "deploy:github",
 				Usage: "Deploy AST-Metrics workflow to all repositories in a GitHub organization. It open a PR for each repository.",
-				Flags: []cliV2.Flag{
-					&cliV2.StringFlag{
+				Flags: []ucli.Flag{
+					&ucli.StringFlag{
 						Name:     "token",
 						Usage:    "GitHub personal access token (required)",
 						Required: true,
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:  "branch",
 						Usage: "Branch name to create (default: chore/ast-metrics-setup)",
 						Value: "chore/ast-metrics-setup",
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:  "workflow-path",
 						Usage: "Path to the workflow file (default: .github/workflows/ast-metrics.yml)",
 						Value: ".github/workflows/ast-metrics.yml",
 					},
-					&cliV2.BoolFlag{
+					&ucli.BoolFlag{
 						Name:  "include-forks",
 						Usage: "Include forked repositories",
 						Value: false,
 					},
 				},
-				Action: func(cCtx *cliV2.Context) error {
-					if cCtx.Args().Len() == 0 {
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					if c.Args().Len() == 0 {
 						return fmt.Errorf("usage: ast-metrics deploy:github --token <token> <org>")
 					}
-					org := cCtx.Args().First()
-					token := cCtx.String("token")
-					branch := cCtx.String("branch")
-					workflowPath := cCtx.String("workflow-path")
-					includeForks := cCtx.Bool("include-forks")
+					org := c.Args().First()
+					token := c.String("token")
+					branch := c.String("branch")
+					workflowPath := c.String("workflow-path")
+					includeForks := c.Bool("include-forks")
 
 					cmd := command.NewDeployGithubOrganizationCommand(org, token, branch, workflowPath, includeForks)
 					err := cmd.Execute()
@@ -1130,7 +1125,7 @@ func main() {
 				Name:    "init",
 				Aliases: []string{"i"},
 				Usage:   "Create a default configuration file",
-				Action: func(cCtx *cliV2.Context) error {
+				Action: func(ctx context.Context, c *ucli.Command) error {
 					// Run command
 					command := command.NewInitConfigurationCommand()
 					err := command.Execute()
@@ -1144,26 +1139,26 @@ func main() {
 			{
 				Name:  "mcp",
 				Usage: "Start MCP (Model Context Protocol) server for AI coding agents (stdio transport)",
-				Flags: []cliV2.Flag{
-					&cliV2.StringSliceFlag{
+				Flags: []ucli.Flag{
+					&ucli.StringSliceFlag{
 						Name:     "exclude",
 						Usage:    "Regular expression to exclude files from analysis",
 						Category: "File selection",
 					},
-					&cliV2.StringFlag{
+					&ucli.StringFlag{
 						Name:     "config",
 						Usage:    "Load configuration from file",
 						Category: "Configuration",
 					},
-					&cliV2.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
-					&cliV2.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
+					&ucli.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "rust-extensions", Usage: "Extra file extensions for Rust (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
 				},
-				Action: func(cCtx *cliV2.Context) error {
+				Action: func(ctx context.Context, c *ucli.Command) error {
 					// Redirect all logging to stderr (stdout is reserved for JSON-RPC)
 					logrus.SetOutput(os.Stderr)
 					logrus.SetLevel(logrus.WarnLevel)
@@ -1175,16 +1170,16 @@ func main() {
 					// Prepare configuration
 					config := configuration.NewConfiguration()
 					loader := configuration.NewConfigurationLoader()
-					if cCtx.String("config") != "" {
-						loader.FilenameToChecks = []string{cCtx.String("config")}
+					if c.String("config") != "" {
+						loader.FilenameToChecks = []string{c.String("config")}
 					}
-					config, err = loader.Loads(config)
+					config, err := loader.Loads(config)
 					if err != nil {
 						logrus.Warn("Cannot load configuration file: " + err.Error())
 					}
 
 					// Paths from args
-					paths := cCtx.Args()
+					paths := c.Args()
 					if paths.Len() > 0 {
 						pathsSlice := make([]string, paths.Len())
 						for i := 0; i < paths.Len(); i++ {
@@ -1197,14 +1192,14 @@ func main() {
 
 					// Exclude patterns
 					if len(config.ExcludePatterns) == 0 {
-						excludePatterns := cCtx.StringSlice("exclude")
+						excludePatterns := c.StringSlice("exclude")
 						if len(excludePatterns) > 0 {
 							config.SetExcludePatterns(excludePatterns)
 						}
 					}
 
 					// Merge extra file extensions from CLI flags into config
-					mergeExtensionFlags(cCtx, config)
+					mergeExtensionFlags(c, config)
 
 					// Create and start MCP server
 					s := mcpserver.NewMCPServer(version, config, runners)
@@ -1213,15 +1208,9 @@ func main() {
 			},
 		},
 	}
-	app.Suggest = true
-
-	if err := app.Run(os.Args); err != nil {
-		logrus.Error(err)
-		os.Exit(1)
-	}
 }
 
-func mergeExtensionFlags(cCtx *cliV2.Context, config *configuration.Configuration) {
+func mergeExtensionFlags(c *ucli.Command, config *configuration.Configuration) {
 	for _, pair := range []struct{ flag, lang string }{
 		{"php-extensions", "php"}, {"go-extensions", "go"},
 		{"python-extensions", "python"}, {"rust-extensions", "rust"},
@@ -1229,7 +1218,7 @@ func mergeExtensionFlags(cCtx *cliV2.Context, config *configuration.Configuratio
 		{"java-extensions", "java"}, {"csharp-extensions", "csharp"},
 		{"cpp-extensions", "cpp"},
 	} {
-		if v := cCtx.String(pair.flag); v != "" {
+		if v := c.String(pair.flag); v != "" {
 			if config.Extensions == nil {
 				config.Extensions = map[string][]string{}
 			}

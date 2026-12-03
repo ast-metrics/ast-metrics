@@ -1,13 +1,15 @@
 package main
 
 import (
+	"context"
 	"io"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/ast-metrics/ast-metrics/internal/cli"
-	cliV2 "github.com/urfave/cli/v2"
+	"github.com/ast-metrics/ast-metrics/internal/engine"
+	ucli "github.com/urfave/cli/v3"
 )
 
 // decision is what the interactivity helpers concluded for one invocation.
@@ -19,8 +21,8 @@ type decision struct {
 
 // decide runs the given command line through an application declaring the same
 // interactivity flags as the real one, and reports what the helpers concluded.
-// The flags are declared both globally and on the command, exactly like in
-// main(), so the lineage lookup is really exercised.
+// The interactivity flags live on the root command and are persistent, exactly
+// like in main(), so both "--tui analyze" and "analyze --tui" are exercised.
 func decide(t *testing.T, terminal bool, args ...string) decision {
 	t.Helper()
 
@@ -29,35 +31,31 @@ func decide(t *testing.T, terminal bool, args ...string) decision {
 	t.Cleanup(func() { hasTerminal = restore })
 
 	result := decision{}
-	record := func(cCtx *cliV2.Context) error {
-		result.interactive = isInteractiveSession(cCtx)
-		result.welcome = shouldShowWelcomeScreen(cCtx)
+	record := func(ctx context.Context, c *ucli.Command) error {
+		result.interactive = isInteractiveSession(c)
+		result.welcome = shouldShowWelcomeScreen(c)
 		result.called = true
 		return nil
 	}
 
-	interactivityFlags := func() []cliV2.Flag {
-		return []cliV2.Flag{
-			&cliV2.BoolFlag{Name: "tui", Aliases: []string{"interactive"}},
-			&cliV2.BoolFlag{Name: "non-interactive"},
-		}
-	}
-
-	app := &cliV2.App{
-		Name:   "ast-metrics",
-		Flags:  interactivityFlags(),
+	root := &ucli.Command{
+		Name: "ast-metrics",
+		Flags: []ucli.Flag{
+			&ucli.BoolFlag{Name: "tui", Aliases: []string{"interactive"}},
+			&ucli.BoolFlag{Name: "non-interactive"},
+		},
 		Action: record,
-		Commands: []*cliV2.Command{
+		Commands: []*ucli.Command{
 			{
 				Name:    "analyze",
 				Aliases: []string{"a"},
-				Flags:   append(interactivityFlags(), &cliV2.BoolFlag{Name: "ci"}),
+				Flags:   []ucli.Flag{&ucli.BoolFlag{Name: "ci"}},
 				Action:  record,
 			},
 		},
 	}
 
-	if err := app.Run(append([]string{"ast-metrics"}, args...)); err != nil {
+	if err := root.Run(context.Background(), append([]string{"ast-metrics"}, args...)); err != nil {
 		t.Fatalf("running %v: %v", args, err)
 	}
 	if !result.called {
@@ -142,20 +140,20 @@ func TestShortInteractiveFlagIsGone(t *testing.T) {
 	hasTerminal = func() bool { return true }
 	t.Cleanup(func() { hasTerminal = restore })
 
-	app := &cliV2.App{
+	root := &ucli.Command{
 		Name:      "ast-metrics",
 		Writer:    io.Discard,
 		ErrWriter: io.Discard,
-		Commands: []*cliV2.Command{
+		Commands: []*ucli.Command{
 			{
 				Name:   "analyze",
-				Flags:  []cliV2.Flag{&cliV2.BoolFlag{Name: "tui", Aliases: []string{"interactive"}}},
-				Action: func(cCtx *cliV2.Context) error { return nil },
+				Flags:  []ucli.Flag{&ucli.BoolFlag{Name: "tui", Aliases: []string{"interactive"}}},
+				Action: func(ctx context.Context, c *ucli.Command) error { return nil },
 			},
 		},
 	}
 
-	if err := app.Run([]string{"ast-metrics", "analyze", "-i", "."}); err == nil {
+	if err := root.Run(context.Background(), []string{"ast-metrics", "analyze", "-i", "."}); err == nil {
 		t.Fatal("expected -i to be rejected, so it cannot silently mean the opposite of what it used to")
 	}
 }
@@ -180,8 +178,6 @@ func TestWelcomeScreenRunsCommandsInTheDashboard(t *testing.T) {
 		}
 	}
 
-	// The flag has to come before the command name: it is declared on the
-	// application, not on the command.
 	if decide(t, true, args[1:]...).interactive != true {
 		t.Error("a command started from the welcome screen should show the dashboard")
 	}
@@ -221,6 +217,42 @@ func TestWelcomeScreenNeedsATerminalAndNoCommand(t *testing.T) {
 				t.Errorf("shouldShowWelcomeScreen() = %v, want %v", got, testCase.want)
 			}
 		})
+	}
+}
+
+// TestWelcomeScreenGetsAFreshCommandTree covers the loop the welcome screen
+// runs: a command carries the values parsed for its flags, so running the menu
+// entries on a single tree would leak one invocation's flags into the next, and
+// re-entering a command that is still running hangs.
+func TestWelcomeScreenGetsAFreshCommandTree(t *testing.T) {
+	// The commands print straight to stdout, which would drown the test output.
+	devNull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatalf("cannot silence stdout: %v", err)
+	}
+	original := os.Stdout
+	os.Stdout = devNull
+	t.Cleanup(func() {
+		os.Stdout = original
+		_ = devNull.Close()
+	})
+
+	runners := []engine.Engine{}
+
+	first := newRootCommand(runners)
+	if err := first.Run(context.Background(), []string{"ast-metrics", "--tui", "version"}); err != nil {
+		t.Fatalf("first invocation: %v", err)
+	}
+	if !first.Bool("tui") {
+		t.Fatal("the first invocation should have recorded --tui")
+	}
+
+	second := newRootCommand(runners)
+	if err := second.Run(context.Background(), []string{"ast-metrics", "version"}); err != nil {
+		t.Fatalf("second invocation: %v", err)
+	}
+	if second.Bool("tui") {
+		t.Error("the second invocation sees --tui although it was not asked for")
 	}
 }
 
