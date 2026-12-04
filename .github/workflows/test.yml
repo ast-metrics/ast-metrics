@@ -2,17 +2,38 @@ name: CI
 permissions:
   contents: read
 
-on: [push, pull_request]
+# A push to a branch with an open pull request used to fire twice, which
+# doubled the demand on the scarce macOS runners for no extra signal.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Superseded runs give their macOS slot back instead of queueing behind the
+# one that matters.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
+      # GitHub sometimes never assigns a macOS arm64 runner. When that happens
+      # the other platforms still have to report.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-15, windows-latest]
         # 1.26 is the minimum go.mod allows, 1.27 is what release binaries are
         # built with: both have to be covered.
         go: ["1.26", "1.27"]
+        exclude:
+          # Halves the macOS demand. What the Go minor changes is the
+          # compiler, not the platform, so covering 1.26 on Linux and Windows
+          # is enough; macOS keeps the version the released binaries use.
+          - os: macos-15
+            go: "1.26"
 
     defaults:
       run:
