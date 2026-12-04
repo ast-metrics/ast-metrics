@@ -1,0 +1,58 @@
+name: retry unassigned runners
+
+# macOS arm64 runners are rationed: GitHub gives up after about fifteen
+# minutes with "The job was not acquired by Runner of type hosted even after
+# multiple attempts", and the run turns red without a single test having run.
+# Such a job reports itself cancelled, never failed, so re-running on that
+# signature cannot paper over a real test failure.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+# One retry decision at a time per run, so two notifications cannot both
+# re-run it.
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+
+jobs:
+  rerun:
+    # Cheap filter only. The real ceiling is read from the API below, because
+    # a re-run notifies this workflow again and a stale payload would loop.
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-run the run when a job never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          # The attempt count comes from the run itself, not from the event
+          # payload: it is the one number a re-run is guaranteed to move, so
+          # reading it here is what makes the chain terminate.
+          attempt=$(gh run view "$RUN_ID" --json attempt --jq '.attempt')
+          if [ "$attempt" -ge 3 ]; then
+            echo "Attempt $attempt already: out of retries, leaving it red."
+            exit 0
+          fi
+          # Cancelled after a quarter of an hour of waiting is the acquisition
+          # deadline. Anything cancelled sooner was a human or a superseded
+          # run, and anything that actually ran reports failure instead.
+          starved=$(gh run view "$RUN_ID" --json jobs --jq '
+            [ .jobs[]
+              | select(.conclusion == "cancelled" and .startedAt != null and .completedAt != null)
+              | select((.completedAt | fromdate) - (.startedAt | fromdate) >= 780)
+            ] | length')
+          if [ "$starved" -eq 0 ]; then
+            echo "No starved job: the failure is real, a re-run would only repeat it."
+            exit 0
+          fi
+          echo "$starved job(s) never got a runner on attempt $attempt, re-running."
+          gh run rerun "$RUN_ID"
