@@ -47,13 +47,6 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version: "1.27" }
 
-      # The test step below runs the Ruby engine, which shells out to Prism.
-      - name: Setup Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.4"
-          bundler: none
-
       # Toolchains pour CGO
       - name: Toolchain (Linux)
         if: startsWith(matrix.os, 'ubuntu')

@@ -2,20 +2,18 @@ package ruby
 
 import (
 	"os"
+	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/configuration"
-	engine "github.com/ast-metrics/ast-metrics/internal/engine"
+	"github.com/ast-metrics/ast-metrics/internal/engine"
+	Treesitter "github.com/ast-metrics/ast-metrics/internal/engine/treesitter"
 	"github.com/ast-metrics/ast-metrics/internal/file"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 	"github.com/pterm/pterm"
 )
 
-// Language is the value written on pb.File.ProgrammingLanguage.
 const Language = "Ruby"
 
-// RubyRunner parses Ruby 3.4 and newer with Prism, the parser those Rubies
-// ship. Prism runs through the ruby executable on PATH, so the syntax that is
-// understood is the syntax of that Ruby.
 type RubyRunner struct {
 	progressbar   *pterm.SpinnerPrinter
 	Configuration *configuration.Configuration
@@ -36,10 +34,7 @@ func (r *RubyRunner) SetConfiguration(configuration *configuration.Configuration
 	r.Configuration = configuration
 }
 
-func (r *RubyRunner) Ensure() error {
-	// Ruby is checked per file. Failing Ensure would abort every language.
-	return nil
-}
+func (r *RubyRunner) Ensure() error { return nil }
 
 func (r RubyRunner) Finish() error {
 	if r.progressbar != nil {
@@ -62,18 +57,31 @@ func (r RubyRunner) Parse(path string) (*pb.File, error) {
 	if err != nil {
 		return &pb.File{Path: path, ProgrammingLanguage: Language}, err
 	}
-	parsed, err := parsePrism(path)
+
+	adapter := NewTreeSitterAdapter(src)
+	parsed, err := Treesitter.Parse(adapter, src)
 	if err != nil {
-		// A missing Ruby is a property of the machine, not of this file. Keep
-		// the file so the failure is visible, and let the other languages run.
-		return &pb.File{
-			Path:                path,
-			ProgrammingLanguage: Language,
-			Stmts:               engine.FactoryStmts(),
-			Errors:              []string{err.Error()},
-		}, nil
+		return &pb.File{Path: path, ProgrammingLanguage: Language}, err
 	}
-	return buildFile(path, src, parsed.Tree, parsed.Errors), nil
+	defer parsed.Close()
+	root := parsed.Root
+
+	v := Treesitter.NewVisitor(adapter, path, src)
+	v.Visit(root)
+	file := v.Result()
+	file.ProgrammingLanguage = Language
+	file.IsTest = isTestPath(path)
+	clearEmptyFileNamespace(file)
+	promoteModules(file, adapter, root)
+	if root != nil && root.HasError() {
+		file.Errors = append(file.Errors, "Parse error")
+	}
+	return file, nil
+}
+
+func isTestPath(path string) bool {
+	base := strings.ToLower(path)
+	return strings.HasSuffix(base, "_test.rb") || strings.HasSuffix(base, "_spec.rb")
 }
 
 func (r *RubyRunner) getFileList() file.FileList {

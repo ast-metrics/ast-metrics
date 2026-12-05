@@ -30,9 +30,9 @@ type projectIndex struct {
 	// others depend on.
 	types                    map[string]*projectType // qualified name -> type
 	typesByNamespaceAndShort map[string]*projectType
-	// typesByShort maps a bare name to its type when exactly one type of the
-	// project bears that short name. Ambiguous names are omitted: Ruby's
-	// top-level constant lookup is only safe when the project has one answer.
+	// typesByShort maps a unique short name to its type; ambiguous short
+	// names are omitted. Used as a last-resort lookup for languages that
+	// resolve bare names from the project top level.
 	typesByShort map[string]*projectType
 	typesOfFile  map[*pb.File][]*projectType
 	// scopes caches, per file, what its imports let a simple name stand for.
@@ -159,11 +159,10 @@ var namesLookedUpFromEnclosingScopes = map[string]bool{"C++": true}
 // the names their code uses.
 var languagesWhoseDependenciesNameAFile = map[string]bool{"C++": true, "Ruby": true}
 
-// languagesWithTopLevelConstantLookup lists the languages that resolve a bare
-// type name from the top level when imports and the enclosing nesting do not
-// bind it. Ruby constants work that way (and through autoload); a unique short
-// name in the project is that lookup, an ambiguous one stays unresolved.
-var languagesWithTopLevelConstantLookup = map[string]bool{"Ruby": true}
+// languagesResolvingBareNamesProjectWide lists the languages that resolve a
+// bare type name from the project's unique short names when imports and the
+// enclosing nesting do not bind it. An ambiguous short name stays unresolved.
+var languagesResolvingBareNamesProjectWide = map[string]bool{"Ruby": true}
 
 // namesAFile tells a dependency naming a file rather than a module or a type.
 func namesAFile(dependency *pb.StmtExternalDependency, file *pb.File) bool {
@@ -225,7 +224,7 @@ func (ix *projectIndex) resolveSimpleName(name string, file *pb.File) *projectTy
 			return t
 		}
 	}
-	if languagesWithTopLevelConstantLookup[file.GetProgrammingLanguage()] {
+	if languagesResolvingBareNamesProjectWide[file.GetProgrammingLanguage()] {
 		return ix.typesByShort[name]
 	}
 	return nil

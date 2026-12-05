@@ -6,9 +6,6 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine"
 )
 
-// Constant paths keep their qualifier on the class, its superclass, and the
-// dependencies they produce. A bare ClassNode name would drop Foo:: from
-// class Foo::Bar < Baz::Qux.
 func TestParseKeepsConstantPathQualifiers(t *testing.T) {
 	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, `
 class Foo::Bar < Baz::Qux
@@ -34,7 +31,7 @@ end
 		t.Errorf("extends = %v, expected Qux / Baz::Qux", c.Extends)
 	}
 	deps := map[string]bool{}
-	for _, d := range file.Stmts.StmtExternalDependencies {
+	for _, d := range engine.GetDependenciesInFile(file) {
 		full := d.ClassName
 		if d.Namespace != "" {
 			full = d.Namespace + "::" + d.ClassName

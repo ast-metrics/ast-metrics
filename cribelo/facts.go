@@ -728,33 +728,27 @@ func isExported(language, name, declaration string) bool {
 		return exportKeyword.MatchString(declaration) || !hiddenKeyword.MatchString(declaration)
 	case "Ruby":
 		// Methods are public unless the declaration says private or
-		// protected, or the nearest code line above it is that call.
+		// protected, or the nearest governing visibility line does.
 		return !hiddenKeyword.MatchString(declaration)
 	}
 	return exportKeyword.MatchString(declaration)
 }
 
-// declarationOf is the text isExported reads. Ruby visibility is a call on
-// its own line above the def, so that line is part of the declaration.
+// declarationExpanders prepend language-specific context (visibility
+// sections, attributes) that the declaration line alone does not carry.
+var declarationExpanders = map[string]func(lines []string, start int, line string) string{
+	"Ruby": expandRubyDeclaration,
+}
+
+// declarationOf is the text isExported reads. An expander may pull in a
+// visibility section or attribute written beside the def.
 func declarationOf(language string, lines []string, start int) string {
 	line := sliceLines(lines, start, start)
-	if language != "Ruby" {
-		return line
-	}
-	for i := start - 2; i >= 0; i-- {
-		trimmed := strings.TrimSpace(lines[i])
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		if rubyVisibility.MatchString(trimmed) {
-			return lines[i] + "\n" + line
-		}
-		break
+	if expand, ok := declarationExpanders[language]; ok {
+		return expand(lines, start, line)
 	}
 	return line
 }
-
-var rubyVisibility = regexp.MustCompile(`^(private|protected|public)$`)
 
 // nameIndex knows, for every identifier called somewhere in the project,
 // the files that call it. It is built on demand and once.
@@ -895,7 +889,7 @@ func signatureFacts(gs graphs, head, base *Parsed, codeChanges []Change, names f
 func isEntryPoint(name string) bool {
 	short := strings.ToLower(ShortName(name))
 	switch short {
-	case "main", "init", "__construct", "__destruct", "__invoke", "__tostring", "__get", "__set", "constructor", "new", "default", "drop", "fmt", "dispose", "finalize", "tostring", "equals", "hashcode", "gethashcode", "setup", "teardown", "run":
+	case "main", "init", "initialize", "__construct", "__destruct", "__invoke", "__tostring", "__get", "__set", "constructor", "new", "default", "drop", "fmt", "dispose", "finalize", "tostring", "equals", "hashcode", "gethashcode", "setup", "teardown", "run":
 		return true
 	}
 	return strings.HasPrefix(short, "test")

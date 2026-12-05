@@ -163,7 +163,7 @@ func (r *scopedFileDependencyResolver) IsLibrary(source *pb.File, module string)
 	return r.requires[source.GetPath()][module] && !r.relatives[source.GetPath()][module]
 }
 
-// IsStandardLibrary reports features that ship with Ruby 3.4, including the
+// IsStandardLibrary reports features that ship with Ruby, including the
 // default gems that are loaded by require without a Gemfile.
 func (r *scopedFileDependencyResolver) IsStandardLibrary(module string) bool {
 	return standardLibraries[module]

@@ -278,17 +278,28 @@ func GetFunctionsOutsideClassesInFile(file *pb.File) []*pb.StmtFunction {
 	return functions
 }
 
+// classDedupKey identifies one class declaration. Engines attach a class to
+// several parents (namespace and file), and an AST reloaded from the cache may
+// hold each attachment as a separate copy. Copies share their name and start
+// offset; two reopenings (Ruby `class Foo; end; class Foo; end`) share a name
+// but never a start offset, so both must be kept.
 func classDedupKey(class *pb.StmtClass) string {
 	if class == nil {
 		return ""
 	}
+	name := ""
 	if class.Name != nil {
 		if q := strings.TrimSpace(class.Name.Qualified); q != "" {
-			return "q:" + q
+			name = "q:" + q
+		} else if s := strings.TrimSpace(class.Name.Short); s != "" {
+			name = "s:" + s
 		}
-		if s := strings.TrimSpace(class.Name.Short); s != "" {
-			return "s:" + s
-		}
+	}
+	if class.Location != nil {
+		return fmt.Sprintf("%s@%d", name, class.Location.StartFilePos)
+	}
+	if name != "" {
+		return name
 	}
 	return fmt.Sprintf("ptr:%p", class)
 }

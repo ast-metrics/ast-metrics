@@ -204,11 +204,11 @@ func TestGetClassesInFile_IncludesANestedClassOnce(t *testing.T) {
 
 func TestCountLinesOfCode_RubyBlockCommentStartsAtColumnZero(t *testing.T) {
 	syn := CommentSyntax{
-		Line:         []string{"#"},
-		BlockOpen:    "=begin",
-		BlockClose:   "=end",
-		BlockAtStart: true,
-		Quote:        []rune{'"', '\''},
+		Line:              []string{"#"},
+		BlockOpen:         "=begin",
+		BlockClose:        "=end",
+		BlockAtColumnZero: true,
+		Quote:             []rune{'"', '\''},
 	}
 	source := []string{
 		"=begin",
@@ -248,6 +248,28 @@ func TestGetClassesInFile_DeduplicatesEquivalentClassesByQualifiedName(t *testin
 	classes := GetClassesInFile(file)
 	if len(classes) != 1 {
 		t.Errorf("expected 1 deduplicated class by qualified name, got %d", len(classes))
+	}
+}
+
+func TestGetClassesInFile_KeepsReopenedClassesWithDistinctLocations(t *testing.T) {
+	first := &pb.StmtClass{
+		Name:     &pb.Name{Short: "Foo", Qualified: "Foo"},
+		Location: &pb.StmtLocationInFile{StartFilePos: 0},
+		Stmts:    &pb.Stmts{StmtFunction: []*pb.StmtFunction{{Name: &pb.Name{Short: "a"}, Location: &pb.StmtLocationInFile{StartFilePos: 10}}}},
+	}
+	second := &pb.StmtClass{
+		Name:     &pb.Name{Short: "Foo", Qualified: "Foo"},
+		Location: &pb.StmtLocationInFile{StartFilePos: 40},
+		Stmts:    &pb.Stmts{StmtFunction: []*pb.StmtFunction{{Name: &pb.Name{Short: "b"}, Location: &pb.StmtLocationInFile{StartFilePos: 50}}}},
+	}
+	file := &pb.File{Stmts: &pb.Stmts{StmtClass: []*pb.StmtClass{first, second}}}
+	classes := GetClassesInFile(file)
+	if len(classes) != 2 {
+		t.Fatalf("expected both reopenings, got %d", len(classes))
+	}
+	fns := GetFunctionsInFile(file)
+	if len(fns) != 2 {
+		t.Fatalf("expected methods from both reopenings, got %d", len(fns))
 	}
 }
 

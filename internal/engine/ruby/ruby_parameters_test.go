@@ -8,9 +8,6 @@ import (
 	"github.com/ast-metrics/ast-metrics/pb"
 )
 
-// assertParameters checks the parameters of one function of the analyzed file,
-// the names as much as the count: max_parameters_per_method reports the count,
-// and a name counted twice is a parameter that does not exist.
 func assertParameters(t *testing.T, src string, function string, expected ...string) {
 	t.Helper()
 
