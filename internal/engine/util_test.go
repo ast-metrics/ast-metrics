@@ -188,6 +188,47 @@ func TestGetClassesInFile_DeduplicatesNamespaceAndFileEntries(t *testing.T) {
 	}
 }
 
+func TestGetClassesInFile_IncludesANestedClassOnce(t *testing.T) {
+	inner := &pb.StmtClass{Name: &pb.Name{Short: "Inner", Qualified: "Outer::Inner"}}
+	outer := &pb.StmtClass{
+		Name:  &pb.Name{Short: "Outer", Qualified: "Outer"},
+		Stmts: &pb.Stmts{StmtClass: []*pb.StmtClass{inner}},
+	}
+	file := &pb.File{Stmts: &pb.Stmts{StmtClass: []*pb.StmtClass{outer, inner}}}
+
+	classes := GetClassesInFile(file)
+	if len(classes) != 2 {
+		t.Fatalf("expected outer and inner once each, got %d", len(classes))
+	}
+}
+
+func TestCountLinesOfCode_RubyBlockCommentStartsAtColumnZero(t *testing.T) {
+	syn := CommentSyntax{
+		Line:         []string{"#"},
+		BlockOpen:    "=begin",
+		BlockClose:   "=end",
+		BlockAtStart: true,
+		Quote:        []rune{'"', '\''},
+	}
+	source := []string{
+		"=begin",
+		"doc",
+		"=end",
+		"def f",
+		"  x =begin",
+		"    1",
+		"  end",
+		"end",
+	}
+	loc := CountLinesOfCode(source, 1, len(source), syn)
+	if loc.CommentLinesOfCode != 3 {
+		t.Errorf("expected the =begin block only, got %d comment lines", loc.CommentLinesOfCode)
+	}
+	if loc.NonCommentLinesOfCode != 5 {
+		t.Errorf("expected the method to stay code, got %d code lines", loc.NonCommentLinesOfCode)
+	}
+}
+
 func TestGetClassesInFile_DeduplicatesEquivalentClassesByQualifiedName(t *testing.T) {
 	classInNamespace := &pb.StmtClass{Name: &pb.Name{Short: "Foo", Qualified: "Acme\\Foo"}}
 	classInFile := &pb.StmtClass{Name: &pb.Name{Short: "Foo", Qualified: "Acme\\Foo"}}

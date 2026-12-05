@@ -78,6 +78,8 @@ func (v ScreenByProgrammingLanguage) GetScreenName() string {
 		emoji = "🟦 "
 	case "C++":
 		emoji = "🔷 "
+	case "Ruby":
+		emoji = "💎 "
 	}
 
 	count := 0

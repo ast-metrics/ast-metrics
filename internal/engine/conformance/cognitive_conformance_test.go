@@ -87,6 +87,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(int a) { while (a > 0) { if (a > 1) { if (a > 2) { a--; } } a--; } return a; } }\n",
 			langCSharp: "class C { int f(int a) { while (a > 0) { if (a > 1) { if (a > 2) { a--; } } a--; } return a; } }\n",
 			langRust:   "fn f(a: i32) -> i32 { let mut a = a; while a > 0 { if a > 1 { if a > 2 { a -= 1 } } a -= 1 } a }\n",
+
+			langRuby: "def f(a)\n  while a > 0\n    if a > 1\n      if a > 2\n        a -= 1\n      end\n    end\n    a -= 1\n  end\n  a\nend\n",
 		},
 	},
 	{
@@ -101,6 +103,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(int a) { while (a > 0) { if (a > 2) { a -= 2; } else if (a > 1) { a--; } else { a = 0; } } return a; } }\n",
 			langCSharp: "class C { int f(int a) { while (a > 0) { if (a > 2) { a -= 2; } else if (a > 1) { a--; } else { a = 0; } } return a; } }\n",
 			langRust:   "fn f(a: i32) -> i32 { let mut a = a; while a > 0 { if a > 2 { a -= 2 } else if a > 1 { a -= 1 } else { a = 0 } } a }\n",
+
+			langRuby: "def f(a)\n  while a > 0\n    if a > 2\n      a -= 2\n    elsif a > 1\n      a -= 1\n    else\n      a = 0\n    end\n  end\n  a\nend\n",
 		},
 	},
 	{
@@ -115,6 +119,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(int a, int b) { if (a > 0 && b > 0 && a < b) { return 1; } return 0; } }\n",
 			langCSharp: "class C { int f(int a, int b) { if (a > 0 && b > 0 && a < b) { return 1; } return 0; } }\n",
 			langRust:   "fn f(a: i32, b: i32) -> i32 { if a > 0 && b > 0 && a < b { return 1 } 0 }\n",
+
+			langRuby: "def f(a, b)\n  if a > 0 && b > 0 && a < b\n    return 1\n  end\n  0\nend\n",
 		},
 	},
 	{
@@ -129,6 +135,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(int a) { if (a > 2) { a = 1; } else { if (a > 1) { a = 2; } } return a; } }\n",
 			langCSharp: "class C { int f(int a) { if (a > 2) { a = 1; } else { if (a > 1) { a = 2; } } return a; } }\n",
 			langRust:   "fn f(a: i32) -> i32 { let mut a = a; if a > 2 { a = 1 } else { if a > 1 { a = 2 } } a }\n",
+
+			langRuby: "def f(a)\n  if a > 2\n    a = 1\n  else\n    if a > 1\n      a = 2\n    end\n  end\n  a\nend\n",
 		},
 	},
 	{
@@ -143,6 +151,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(int a) { while (a > 0) { if (a > 2) { a = 1; } else { a--; if (a > 1) { a = 2; } if (a > 3) { a = 3; } } } return a; } }\n",
 			langCSharp: "class C { int f(int a) { while (a > 0) { if (a > 2) { a = 1; } else { a--; if (a > 1) { a = 2; } if (a > 3) { a = 3; } } } return a; } }\n",
 			langRust:   "fn f(a: i32) -> i32 { let mut a = a; while a > 0 { if a > 2 { a = 1 } else { a -= 1; if a > 1 { a = 2 } if a > 3 { a = 3 } } } a }\n",
+
+			langRuby: "def f(a)\n  while a > 0\n    if a > 2\n      a = 1\n    else\n      a -= 1\n      if a > 1\n        a = 2\n      end\n      if a > 3\n        a = 3\n      end\n    end\n  end\n  a\nend\n",
 		},
 	},
 	{
@@ -155,6 +165,8 @@ var cognitiveScenarios = []scenario{
 			langTS:     "function f(a: number): number { if (a > 0 ? a > 1 : a > 2) { return 1 } return 0 }\n",
 			langJava:   "class C { int f(int a) { if (a > 0 ? a > 1 : a > 2) { return 1; } return 0; } }\n",
 			langCSharp: "class C { int f(int a) { if (a > 0 ? a > 1 : a > 2) { return 1; } return 0; } }\n",
+
+			langRuby: "def f(a)\n  if a > 0 ? a > 1 : a > 2\n    return 1\n  end\n  0\nend\n",
 		},
 	},
 	{
@@ -167,6 +179,8 @@ var cognitiveScenarios = []scenario{
 			langTS:     "function f(a: number): number { if (a > 5) { return 1 } else if (a > 0 ? a > 1 : a > 2) { return 2 } else { return 3 } }\n",
 			langJava:   "class C { int f(int a) { if (a > 5) { return 1; } else if (a > 0 ? a > 1 : a > 2) { return 2; } else { return 3; } } }\n",
 			langCSharp: "class C { int f(int a) { if (a > 5) { return 1; } else if (a > 0 ? a > 1 : a > 2) { return 2; } else { return 3; } } }\n",
+
+			langRuby: "def f(a)\n  if a > 5\n    return 1\n  elsif a > 0 ? a > 1 : a > 2\n    return 2\n  else\n    return 3\n  end\nend\n",
 		},
 	},
 	{
@@ -203,6 +217,8 @@ var cognitiveScenarios = []scenario{
 			langTS:     "function f(a: number): number { while (a > 0 ? a > 1 : a > 2) { a-- } return a }\n",
 			langJava:   "class C { int f(int a) { while (a > 0 ? a > 1 : a > 2) { a--; } return a; } }\n",
 			langCSharp: "class C { int f(int a) { while (a > 0 ? a > 1 : a > 2) { a--; } return a; } }\n",
+
+			langRuby: "def f(a)\n  while a > 0 ? a > 1 : a > 2\n    a -= 1\n  end\n  a\nend\n",
 		},
 	},
 	{
@@ -217,6 +233,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(boolean a, boolean b, boolean c, boolean d) { if (a || b && c || d) { return 1; } return 0; } }\n",
 			langCSharp: "class C { int f(bool a, bool b, bool c, bool d) { if (a || b && c || d) { return 1; } return 0; } }\n",
 			langRust:   "fn f(a: bool, b: bool, c: bool, d: bool) -> i32 { if a || b && c || d { return 1 } 0 }\n",
+
+			langRuby: "def f(a, b, c, d)\n  if a || b && c || d\n    return 1\n  end\n  0\nend\n",
 		},
 	},
 	{
@@ -231,6 +249,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(boolean a, boolean b, boolean c, boolean d) { if ((a && b) && c) { return 1; } return 0; } }\n",
 			langCSharp: "class C { int f(bool a, bool b, bool c, bool d) { if ((a && b) && c) { return 1; } return 0; } }\n",
 			langRust:   "fn f(a: bool, b: bool, c: bool, d: bool) -> i32 { if (a && b) && c { return 1 } 0 }\n",
+
+			langRuby: "def f(a, b, c, d)\n  if (a && b) && c\n    return 1\n  end\n  0\nend\n",
 		},
 	},
 	{
@@ -245,6 +265,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(boolean a, boolean b, boolean c, boolean d) { if (a && (b && c)) { return 1; } return 0; } }\n",
 			langCSharp: "class C { int f(bool a, bool b, bool c, bool d) { if (a && (b && c)) { return 1; } return 0; } }\n",
 			langRust:   "fn f(a: bool, b: bool, c: bool, d: bool) -> i32 { if a && (b && c) { return 1 } 0 }\n",
+
+			langRuby: "def f(a, b, c, d)\n  if a && (b && c)\n    return 1\n  end\n  0\nend\n",
 		},
 	},
 	{
@@ -259,6 +281,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(boolean a, boolean b, boolean c, boolean d) { if (a && (b || c)) { return 1; } return 0; } }\n",
 			langCSharp: "class C { int f(bool a, bool b, bool c, bool d) { if (a && (b || c)) { return 1; } return 0; } }\n",
 			langRust:   "fn f(a: bool, b: bool, c: bool, d: bool) -> i32 { if a && (b || c) { return 1 } 0 }\n",
+
+			langRuby: "def f(a, b, c, d)\n  if a && (b || c)\n    return 1\n  end\n  0\nend\n",
 		},
 	},
 	{
@@ -273,6 +297,8 @@ var cognitiveScenarios = []scenario{
 			langJava:   "class C { int f(boolean a, boolean b, boolean c, boolean d) { if (a && g(b && c)) { return 1; } return 0; } }\n",
 			langCSharp: "class C { int f(bool a, bool b, bool c, bool d) { if (a && g(b && c)) { return 1; } return 0; } }\n",
 			langRust:   "fn f(a: bool, b: bool, c: bool, d: bool) -> i32 { if a && g(b && c) { return 1 } 0 }\n",
+
+			langRuby: "def f(a, b, c, d)\n  if a && g(b && c)\n    return 1\n  end\n  0\nend\n",
 		},
 	},
 }

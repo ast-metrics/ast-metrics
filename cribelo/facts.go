@@ -726,9 +726,35 @@ func isExported(language, name, declaration string) bool {
 			return true
 		}
 		return exportKeyword.MatchString(declaration) || !hiddenKeyword.MatchString(declaration)
+	case "Ruby":
+		// Methods are public unless the declaration says private or
+		// protected, or the nearest code line above it is that call.
+		return !hiddenKeyword.MatchString(declaration)
 	}
 	return exportKeyword.MatchString(declaration)
 }
+
+// declarationOf is the text isExported reads. Ruby visibility is a call on
+// its own line above the def, so that line is part of the declaration.
+func declarationOf(language string, lines []string, start int) string {
+	line := sliceLines(lines, start, start)
+	if language != "Ruby" {
+		return line
+	}
+	for i := start - 2; i >= 0; i-- {
+		trimmed := strings.TrimSpace(lines[i])
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if rubyVisibility.MatchString(trimmed) {
+			return lines[i] + "\n" + line
+		}
+		break
+	}
+	return line
+}
+
+var rubyVisibility = regexp.MustCompile(`^(private|protected|public)$`)
 
 // nameIndex knows, for every identifier called somewhere in the project,
 // the files that call it. It is built on demand and once.
@@ -827,7 +853,7 @@ func signatureFacts(gs graphs, head, base *Parsed, codeChanges []Change, names f
 			if fn.Location == nil {
 				continue
 			}
-			decl := sliceLines(lines, int(fn.Location.StartLine), int(fn.Location.StartLine))
+			decl := declarationOf(language, lines, int(fn.Location.StartLine))
 			if !isExported(language, name, decl) {
 				continue
 			}

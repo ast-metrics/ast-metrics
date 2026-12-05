@@ -10,6 +10,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -96,6 +97,18 @@ impl Mentions { fn name() -> &'static str { "Clock" } }
 class Uses { Clock now() { return Clock(); } };
 
 class Mentions { const char* name() { return "Clock"; } };
+`},
+		{"Ruby", &ruby.RubyRunner{}, `class Uses
+  def now
+    Clock.new
+  end
+end
+
+class Mentions
+  def name
+    "Clock"
+  end
+end
 `},
 	}
 

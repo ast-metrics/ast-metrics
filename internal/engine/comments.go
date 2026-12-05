@@ -40,6 +40,11 @@ type CommentSyntax struct {
 	// when the language has none.
 	BlockOpen  string
 	BlockClose string
+	// BlockAtStart tells that the block opens only when the raw line begins
+	// with BlockOpen at column 0, followed by end of line or whitespace, and
+	// closes the same way. Ruby's =begin/=end work this way: a mid-line
+	// "=begin" is the keyword begin, not a comment.
+	BlockAtStart bool
 	// DocString lists the delimiters of a documentation string, opened and
 	// closed by the same token (Python's `"""` and `'''`). Such a block is
 	// documentation, so its content is not scanned as code.
@@ -140,6 +145,19 @@ type scanner struct {
 
 // classify returns what the line holds, and advances the scanner state.
 func (s *scanner) classify(raw string) lineKind {
+	if s.syn.BlockAtStart && s.syn.BlockOpen != "" {
+		if s.openComment != "" {
+			if columnZeroToken(raw, s.openComment) {
+				s.openComment = ""
+			}
+			return lineComment
+		}
+		if columnZeroToken(raw, s.syn.BlockOpen) {
+			s.openComment = s.syn.BlockClose
+			return lineComment
+		}
+	}
+
 	line := strings.TrimSpace(raw)
 
 	if s.openComment != "" {
@@ -291,10 +309,27 @@ func (s *scanner) delimiterAt(text string) (opener, closer string, kind delimite
 			return quote, quote, delimiterRaw
 		}
 	}
-	if s.syn.BlockOpen != "" && strings.HasPrefix(text, s.syn.BlockOpen) {
+	if s.syn.BlockOpen != "" && !s.syn.BlockAtStart && strings.HasPrefix(text, s.syn.BlockOpen) {
 		return s.syn.BlockOpen, s.syn.BlockClose, delimiterComment
 	}
 	return "", "", delimiterNone
+}
+
+// columnZeroToken reports whether raw begins with token in column 0 and the
+// token ends the line or is followed by whitespace. Indented text does not match.
+func columnZeroToken(raw, token string) bool {
+	if token == "" || !strings.HasPrefix(raw, token) {
+		return false
+	}
+	if len(raw) == len(token) {
+		return true
+	}
+	switch raw[len(token)] {
+	case ' ', '\t', '\r':
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *scanner) isQuote(c rune) bool {

@@ -14,6 +14,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -120,6 +121,16 @@ func architectureSamples() []architectureSample {
 			},
 			modules:  [3]string{"acme::product::artifact", "acme::product::clearing", "acme::product::shared"},
 			packages: [3]string{"acme::product::artifact", "acme::product::clearing", "acme::product::shared"},
+		},
+		{
+			language: "Ruby", engine: &ruby.RubyRunner{},
+			files: [3][2]string{
+				{"src/artifact/entrypoint.rb", "module Artifact\n  class Entrypoint\n    def initialize(c)\n      @c = Clearing.new\n    end\n  end\nend\n"},
+				{"src/clearing/clearing.rb", "module Clearing\n  class Clearing\n    def run\n      Util.go\n    end\n  end\nend\n"},
+				{"src/shared/util.rb", "module Shared\n  class Util\n    def self.go\n    end\n  end\nend\n"},
+			},
+			modules:  [3]string{"Artifact", "Clearing", "Shared"},
+			packages: [3]string{"Artifact", "Clearing", "Shared"},
 		},
 	}
 }

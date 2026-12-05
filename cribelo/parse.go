@@ -14,6 +14,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 	filefinder "github.com/ast-metrics/ast-metrics/internal/file"
@@ -26,6 +27,7 @@ func newRunners() []engine.Engine {
 	return []engine.Engine{
 		&php.PhpRunner{}, &golang.GolangRunner{}, &python.PythonRunner{}, &rust.RustRunner{},
 		&typescript.TypeScriptRunner{}, &java.JavaRunner{}, &csharp.CSharpRunner{},
+		&ruby.RubyRunner{},
 	}
 }
 

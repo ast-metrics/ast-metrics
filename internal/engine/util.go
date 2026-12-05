@@ -133,18 +133,46 @@ func GetClassesInFile(file *pb.File) []*pb.StmtClass {
 		classes = append(classes, class)
 	}
 
-	if file.Stmts.StmtNamespace != nil {
-		for _, namespace := range file.Stmts.StmtNamespace {
-			if namespace == nil || namespace.Stmts == nil {
-				continue
-			}
-			for _, class := range namespace.Stmts.StmtClass {
-				addClass(class)
-			}
+	seenNamespace := map[*pb.StmtNamespace]struct{}{}
+	seenClass := map[*pb.StmtClass]struct{}{}
+	var walkNamespace func(*pb.StmtNamespace)
+	var walkClass func(*pb.StmtClass)
+	walkNamespace = func(namespace *pb.StmtNamespace) {
+		if namespace == nil || namespace.Stmts == nil {
+			return
+		}
+		if _, ok := seenNamespace[namespace]; ok {
+			return
+		}
+		seenNamespace[namespace] = struct{}{}
+		for _, class := range namespace.Stmts.StmtClass {
+			walkClass(class)
+		}
+		for _, nested := range namespace.Stmts.StmtNamespace {
+			walkNamespace(nested)
 		}
 	}
-	for _, class := range file.Stmts.StmtClass {
+	walkClass = func(class *pb.StmtClass) {
+		if class == nil {
+			return
+		}
+		if _, ok := seenClass[class]; ok {
+			return
+		}
+		seenClass[class] = struct{}{}
 		addClass(class)
+		if class.Stmts == nil {
+			return
+		}
+		for _, nested := range class.Stmts.StmtClass {
+			walkClass(nested)
+		}
+	}
+	for _, namespace := range file.Stmts.StmtNamespace {
+		walkNamespace(namespace)
+	}
+	for _, class := range file.Stmts.StmtClass {
+		walkClass(class)
 	}
 	return classes
 }
