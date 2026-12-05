@@ -60,7 +60,7 @@ func (k Kind) Label() string {
 // analyzedExtensions are the languages the engines parse.
 var analyzedExtensions = map[string]bool{
 	".go": true, ".php": true, ".py": true, ".rs": true,
-	".ts": true, ".tsx": true, ".java": true, ".cs": true,
+	".ts": true, ".tsx": true, ".java": true, ".cs": true, ".rb": true,
 }
 
 var generatedPathPatterns = []string{
@@ -74,6 +74,7 @@ var generatedHeaderPattern = regexp.MustCompile(`(?i)(code generated[^\n]*do not
 var testPathPatterns = []string{
 	"_test.go", "Test.php", "Tests.php", "_test.py", ".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx",
 	"Test.java", "Tests.java", "IT.java", "Test.cs", "Tests.cs", "_test.rs",
+	"_test.rb", "_spec.rb",
 }
 
 // IsTestPath guesses from the path alone whether a file holds tests. The

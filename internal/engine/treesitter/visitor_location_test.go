@@ -10,6 +10,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -112,6 +113,17 @@ func TestVisitor_PopulatesLocations(t *testing.T) {
 				"}\n", // 8
 			funcName: "bar", funcLine: 4,
 			className: "Foo", classLine: 3,
+		},
+		{
+			lang:   "ruby",
+			runner: &ruby.RubyRunner{},
+			code: "class Foo\n" + // 1
+				"  def bar\n" + // 2
+				"    1\n" + // 3
+				"  end\n" + // 4
+				"end\n", // 5
+			funcName: "bar", funcLine: 2,
+			className: "Foo", classLine: 1,
 		},
 		{
 			lang:   "typescript",

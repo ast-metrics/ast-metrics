@@ -11,6 +11,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -150,6 +151,21 @@ public:
         this->items[qty] = qty;
     }
 };
+`,
+		},
+		{
+			language: "Ruby",
+			runner:   &ruby.RubyRunner{},
+			access:   ".",
+			source: `class Cart
+  def keys
+    return count(self.items)
+  end
+
+  def add(name, qty)
+    self.items[qty] = qty
+  end
+end
 `,
 		},
 		{

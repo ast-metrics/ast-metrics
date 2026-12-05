@@ -32,6 +32,9 @@ classified_output
 *.plk
 .venv
 
+# Local toolchain pins (mise). Not part of the build.
+.mise.toml
+
 # AI Helpers
 .claude/
 .mcp.json

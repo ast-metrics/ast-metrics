@@ -14,7 +14,7 @@ Deterministic: same code, same verdict. Works offline: no data leaves your machi
 Fast: 20,000+ lines of code analyzed per second, on a laptop.
 <br />
 <br />
-<code>Go</code> · <code>PHP</code> · <code>Python</code> · <code>Rust</code> · <code>Java</code> · <code>C#</code> · <code>TypeScript</code> · <code>C++</code>
+<code>Go</code> · <code>PHP</code> · <code>Python</code> · <code>Rust</code> · <code>Java</code> · <code>C#</code> · <code>TypeScript</code> · <code>C++</code> · <code>Ruby</code>
 </p>
 <br />
 
@@ -131,7 +131,9 @@ ast-metrics mcp .
 
 ## Supported languages
 
-Go, PHP, Python, Rust, Java, C#, TypeScript and C++.
+Go, PHP, Python, Rust, Java, C#, TypeScript, C++ and Ruby.
+
+Ruby 3.4 and newer is read with [Prism](https://github.com/ruby/prism), the parser those Rubies ship. The `ruby` executable has to be on `PATH` (3.4 or newer); the engine does not carry a second Ruby parser. `require_relative` is resolved from the requiring file. A bare `require` names the load path, so a standard library or a gem stays a library.
 
 C++ is read from its syntax alone, without a preprocessor or the build. A `.h`
 file is analyzed when its content looks like C++, so plain C headers are left

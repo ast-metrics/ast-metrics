@@ -13,6 +13,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -92,6 +93,14 @@ func librarySamples() []librarySample {
 				{"src/billing/mod.rs", "use crate::log::Logger;\npub struct Service { logger: Logger }\n"},
 			},
 			module: "tracing", query: "tracing",
+		},
+		{
+			language: "Ruby", engine: &ruby.RubyRunner{},
+			files: [2][2]string{
+				{"src/log/logger.rb", "require \"logger\"\nclass AppLogger\n  def inner\n    Logger.new\n  end\nend\n"},
+				{"src/billing/service.rb", "require_relative \"../log/logger\"\nclass Service\n  def run\n    AppLogger.new\n  end\nend\n"},
+			},
+			module: "logger", query: "logger",
 		},
 		{
 			language: "C++", engine: &cpp.CppRunner{},

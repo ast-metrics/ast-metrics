@@ -28,7 +28,7 @@ import (
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
-var allLanguages = []string{langGo, langPHP, langPython, langTS, langJava, langCSharp, langRust, langCpp}
+var allLanguages = []string{langGo, langPHP, langPython, langTS, langJava, langCSharp, langRust, langCpp, langRuby}
 
 // parse runs the engine and the analyzers over src, as a real run would.
 func parse(t *testing.T, lang, src string) *pb.File {
@@ -83,6 +83,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "class C { void f() {\n\t} }\n",
 			langRust:   "fn f() {\n}\n",
 			langCpp:    "void f() {\n}\n",
+
+			langRuby: "def f\nend\n",
 		},
 	},
 	{
@@ -98,6 +100,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "class C { void f() {\n\t\tint a = 1;\n\t\tG(a);\n\t\tG(a);\n\t} }\n",
 			langRust:   "fn f() {\n\tlet a = 1;\n\tg(a);\n\tg(a);\n}\n",
 			langCpp:    "void f() {\n\tint a = 1;\n\tg(a);\n\tg(a);\n}\n",
+
+			langRuby: "def f\n  a = 1\n  puts a\n  puts a\nend\n",
 		},
 	},
 	{
@@ -113,6 +117,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "class C { void f() {\n\t\tG(\n\t\t\t1,\n\t\t\t2\n\t\t);\n\t} }\n",
 			langRust:   "fn f() {\n\tg(\n\t\t1,\n\t\t2,\n\t);\n}\n",
 			langCpp:    "void f() {\n\tg(\n\t\t1,\n\t\t2\n\t);\n}\n",
+
+			langRuby: "def f\n  g(\n    1,\n    2\n  )\nend\n",
 		},
 	},
 	{
@@ -128,6 +134,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "class C { void f() {\n\t\tint a = 1; G(a);\n\t} }\n",
 			langRust:   "fn f() {\n\tlet a = 1; g(a);\n}\n",
 			langCpp:    "void f() {\n\tint a = 1; g(a);\n}\n",
+
+			langRuby: "def f\n  a = 1; puts a\nend\n",
 		},
 	},
 	{
@@ -143,6 +151,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "class C { int f(int a) {\n\t\tint r = 0;\n\t\tif (a > 0) {\n\t\t\tr = 1;\n\t\t} else {\n\t\t\tr = 2;\n\t\t}\n\t\treturn r;\n\t} }\n",
 			langRust:   "fn f(a: i32) -> i32 {\n\tlet mut r = 0;\n\tif a > 0 {\n\t\tr = 1;\n\t} else {\n\t\tr = 2;\n\t}\n\treturn r;\n}\n",
 			langCpp:    "int f(int a) {\n\tint r = 0;\n\tif (a > 0) {\n\t\tr = 1;\n\t} else {\n\t\tr = 2;\n\t}\n\treturn r;\n}\n",
+
+			langRuby: "def f(a)\n  r = 0\n  if a > 0\n    r = 1\n  else\n    r = 2\n  end\n  r\nend\n",
 		},
 	},
 	{
@@ -158,6 +168,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "class C { int f(int a) {\n\t\tint r = 0;\n\t\tif (a > 0) {\n\t\t\tr = 1;\n\t\t} else if (a < 0) {\n\t\t\tr = 2;\n\t\t} else {\n\t\t\tr = 3;\n\t\t}\n\t\treturn r;\n\t} }\n",
 			langRust:   "fn f(a: i32) -> i32 {\n\tlet mut r = 0;\n\tif a > 0 {\n\t\tr = 1;\n\t} else if a < 0 {\n\t\tr = 2;\n\t} else {\n\t\tr = 3;\n\t}\n\treturn r;\n}\n",
 			langCpp:    "int f(int a) {\n\tint r = 0;\n\tif (a > 0) {\n\t\tr = 1;\n\t} else if (a < 0) {\n\t\tr = 2;\n\t} else {\n\t\tr = 3;\n\t}\n\treturn r;\n}\n",
+
+			langRuby: "def f(a)\n  r = 0\n  if a > 0\n    r = 1\n  elsif a < 0\n    r = 2\n  else\n    r = 3\n  end\n  r\nend\n",
 		},
 	},
 	{
@@ -173,6 +185,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "class C { int f() {\n\t\tint t = 0;\n\t\tfor (int i = 0; i < 3; i++) {\n\t\t\tt += i;\n\t\t}\n\t\treturn t;\n\t} }\n",
 			langRust:   "fn f() -> i32 {\n\tlet mut t = 0;\n\tfor i in 0..3 {\n\t\tt += i;\n\t}\n\treturn t;\n}\n",
 			langCpp:    "int f() {\n\tint t = 0;\n\tfor (int i = 0; i < 3; ++i) {\n\t\tt += i;\n\t}\n\treturn t;\n}\n",
+
+			langRuby: "def f\n  t = 0\n  for i in 0...3\n    t += i\n  end\n  t\nend\n",
 		},
 	},
 	{
@@ -194,6 +208,8 @@ var llocScenarios = []llocScenario{
 			// describe the same program rather than the same syntax
 			langRust: "fn f(a: i32) -> i32 {\n\tmatch a {\n\t\t1 => {\n\t\t\treturn 1;\n\t\t}\n\t\t2 => {\n\t\t\treturn 2;\n\t\t}\n\t\t_ => {\n\t\t\treturn 3;\n\t\t}\n\t}\n}\n",
 			langCpp:  "int f(int a) {\n\tswitch (a) {\n\tcase 1:\n\t\treturn 1;\n\tcase 2:\n\t\treturn 2;\n\tdefault:\n\t\treturn 3;\n\t}\n}\n",
+
+			langRuby: "def f(a)\n  case a\n  when 1\n    return 1\n  when 2\n    return 2\n  else\n    return 3\n  end\nend\n",
 		},
 	},
 	{
@@ -206,6 +222,8 @@ var llocScenarios = []llocScenario{
 			langJava:   "class C { void f() {\n\t\ttry {\n\t\t\tg();\n\t\t} catch (RuntimeException e) {\n\t\t\th();\n\t\t} catch (Error e) {\n\t\t\ti();\n\t\t}\n\t} }\n",
 			langCSharp: "class C { void f() {\n\t\ttry {\n\t\t\tG();\n\t\t} catch (System.Exception e) {\n\t\t\tH();\n\t\t} catch {\n\t\t\tI();\n\t\t}\n\t} }\n",
 			langCpp:    "void f() {\n\ttry {\n\t\tg();\n\t} catch (A& e) {\n\t\th();\n\t} catch (B& e) {\n\t\ti();\n\t}\n}\n",
+
+			langRuby: "def f\n  begin\n    g\n  rescue A\n    h\n  rescue B\n    i\n  end\nend\n",
 		},
 	},
 	{
@@ -225,6 +243,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "using System;\n\nnamespace N {\n\tclass C {\n\t\tprivate int x;\n\t\tconst int K = 1;\n\t\tpublic int Prop { get; set; }\n\n\t\t[Obsolete]\n\t\tpublic int f() {\n\t\t\treturn K;\n\t\t}\n\t}\n}\n",
 			langRust:   "use std::fmt;\n\nconst K: i32 = 1;\nstatic V: i32 = 2;\n\nstruct T {\n\tx: i32,\n}\n\nimpl T {\n\tfn f(&self) -> i32 {\n\t\treturn K;\n\t}\n}\n",
 			langCpp:    "#include <vector>\nclass C { int x; static const int K = 1; void f() { g(); } };\n",
+
+			langRuby: "module N\n  class C\n    K = 1\n    def f\n      K\n    end\n  end\nend\n",
 		},
 	},
 	{
@@ -240,6 +260,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "class C {\n\t/// One.\n\t/// Two.\n\t/// Three.\n\tint f() {\n\t\treturn 1;\n\t}\n}\n",
 			langRust:   "/// One.\n/// Two.\n/// Three.\nfn f() -> i32 {\n\treturn 1;\n}\n",
 			langCpp:    "/// One.\n/// Two.\n/// Three.\nint f() {\n\treturn 1;\n}\n",
+
+			langRuby: "# One.\n# Two.\n# Three.\ndef f\n  1\nend\n",
 		},
 	},
 	{
@@ -255,6 +277,8 @@ var llocScenarios = []llocScenario{
 			langCSharp: "class C {\n\tint g() {\n\t\tint a = 1;\n\t\tint b = 2;\n\t\treturn a + b;\n\t}\n\tint f() {\n\t\treturn 1;\n\t}\n}\n",
 			langRust:   "fn g() -> i32 {\n\tlet a = 1;\n\tlet b = 2;\n\treturn a + b;\n}\nfn f() -> i32 {\n\treturn 1;\n}\n",
 			langCpp:    "int g() { int a=1; int b=2; return a+b; }\nint f() {\n\treturn 1;\n}\n",
+
+			langRuby: "def g\n  a = 1\n  b = 2\n  a + b\nend\ndef f\n  1\nend\n",
 		},
 	},
 }
@@ -342,6 +366,10 @@ var documentedFixture = map[string]struct {
 	},
 	langCpp: {
 		src: "// doc line one\n// doc line two\nint f(int a) {\n\tint b = a + 1; // trailing note\n\n\t/* block one\n\t   block two */\n\tif (b > 0) {\n\t\tb = b - 1;\n\t}\n\treturn b;\n}\n",
+		loc: 12, cloc: 4, ncloc: 7, lloc: 4,
+	},
+	langRuby: {
+		src: "# doc line one\n# doc line two\ndef f(a)\n  b = a + 1 # trailing note\n\n  # block one\n  # block two\n  if b > 0\n    b = b - 1\n  end\n  b\nend\n",
 		loc: 12, cloc: 4, ncloc: 7, lloc: 4,
 	},
 }

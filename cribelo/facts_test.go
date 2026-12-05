@@ -234,6 +234,12 @@ func TestIsExported(t *testing.T) {
 	assert.True(t, isExported("Rust", "run", "pub(crate) fn run() {"))
 	assert.True(t, isExported("Java", "Foo::run", "    public static void run() {"))
 	assert.False(t, isExported("Java", "Foo::run", "    void run() {"))
+	assert.True(t, isExported("Ruby", "Foo::run", "  def run"))
+	assert.False(t, isExported("Ruby", "Foo::run", "  private def run"))
+	assert.False(t, isExported("Ruby", "Foo::run", "private\n  def run"))
+	lines := []string{"class Foo", "  private", "", "  # note", "  def run", "  end"}
+	assert.False(t, isExported("Ruby", "Foo::run", declarationOf("Ruby", lines, 5)))
+	assert.True(t, isExported("Ruby", "Foo::run", declarationOf("Ruby", []string{"  def run"}, 1)))
 }
 
 func TestSortFacts(t *testing.T) {

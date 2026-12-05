@@ -20,6 +20,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 	mcpserver "github.com/ast-metrics/ast-metrics/internal/mcp"
@@ -159,7 +160,8 @@ func main() {
 	runnerJava := java.JavaRunner{}
 	runnerCSharp := csharp.CSharpRunner{}
 	runnerCpp := cpp.CppRunner{}
-	runners := []engine.Engine{&runnerPhp, &runnerGolang, &runnerPython, &runnerRust, &runnerTypeScript, &runnerJava, &runnerCSharp, &runnerCpp}
+	runnerRuby := ruby.RubyRunner{}
+	runners := []engine.Engine{&runnerPhp, &runnerGolang, &runnerPython, &runnerRust, &runnerTypeScript, &runnerJava, &runnerCSharp, &runnerCpp, &runnerRuby}
 
 	if err := newRootCommand(runners).Run(context.Background(), os.Args); err != nil {
 		logrus.Error(err)
@@ -395,6 +397,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						Category: "File selection",
 					},
 					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "ruby-extensions", Usage: "Extra file extensions for Ruby (comma-separated)", Category: "File selection"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 
@@ -682,6 +685,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "ruby-extensions", Usage: "Extra file extensions for Ruby (comma-separated)", Category: "File selection"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 					if c.Bool("verbose") {
@@ -767,6 +771,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "ruby-extensions", Usage: "Extra file extensions for Ruby (comma-separated)", Category: "File selection"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 					if c.Bool("verbose") {
@@ -838,6 +843,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "ruby-extensions", Usage: "Extra file extensions for Ruby (comma-separated)", Category: "File selection"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 					if c.Bool("verbose") {
@@ -964,6 +970,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "ruby-extensions", Usage: "Extra file extensions for Ruby (comma-separated)", Category: "File selection"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 					if c.Bool("verbose") {
@@ -1157,6 +1164,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					&ucli.StringFlag{Name: "java-extensions", Usage: "Extra file extensions for Java (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "csharp-extensions", Usage: "Extra file extensions for C# (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "cpp-extensions", Usage: "Extra file extensions for C++ (comma-separated)", Category: "File selection"},
+					&ucli.StringFlag{Name: "ruby-extensions", Usage: "Extra file extensions for Ruby (comma-separated)", Category: "File selection"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 					// Redirect all logging to stderr (stdout is reserved for JSON-RPC)
@@ -1217,6 +1225,7 @@ func mergeExtensionFlags(c *ucli.Command, config *configuration.Configuration) {
 		{"typescript-extensions", "typescript"},
 		{"java-extensions", "java"}, {"csharp-extensions", "csharp"},
 		{"cpp-extensions", "cpp"},
+		{"ruby-extensions", "ruby"},
 	} {
 		if v := c.String(pair.flag); v != "" {
 			if config.Extensions == nil {

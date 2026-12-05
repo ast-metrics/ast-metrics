@@ -390,6 +390,8 @@ func languageOf(file *pb.File, rel string) string {
 		return "Java"
 	case ".cs":
 		return "C#"
+	case ".rb":
+		return "Ruby"
 	}
 	return ""
 }

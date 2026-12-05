@@ -25,6 +25,22 @@ func (gitAnalyzer *GitAnalyzer) Start(files []*pb.File) []ResultOfGitAnalysis {
 	return gitAnalyzer.CalculateCount(files)
 }
 
+// canonicalPath resolves symlinks so /tmp/project and /private/tmp/project
+// compare equal. A deleted file falls back to its directory, then to Abs.
+func canonicalPath(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	dir := filepath.Dir(path)
+	if resolvedDir, err := filepath.EvalSymlinks(dir); err == nil {
+		return filepath.Join(resolvedDir, filepath.Base(path))
+	}
+	if abs, err := filepath.Abs(path); err == nil {
+		return abs
+	}
+	return path
+}
+
 func (gitAnalyzer *GitAnalyzer) CalculateCount(files []*pb.File) []ResultOfGitAnalysis {
 
 	summaries := make([]ResultOfGitAnalysis, 0)
@@ -97,6 +113,10 @@ func (gitAnalyzer *GitAnalyzer) CalculateCount(files []*pb.File) []ResultOfGitAn
 			if !filepath.IsAbs(file.Path) {
 				absolutePath = filepath.Join(gitObject.Path, file.Path)
 			}
+			// git rev-parse resolves /tmp to /private/tmp on macOS. The file
+			// path often keeps the symlink. Both sides have to use one path
+			// or a commit never lands on the file it changed.
+			absolutePath = canonicalPath(absolutePath)
 
 			if _, ok := filesByPathInRepository[absolutePath]; !ok {
 				filesByPathInRepository[absolutePath] = file
@@ -122,8 +142,9 @@ func (gitAnalyzer *GitAnalyzer) CalculateCount(files []*pb.File) []ResultOfGitAn
 			// For each file in the commit
 			for _, file := range commit.Files {
 
-				// make file absolute
-				file = filepath.Join(gitObject.Path, file)
+				// make file absolute, through the same symlink resolution as the
+				// analyzed path
+				file = canonicalPath(filepath.Join(gitObject.Path, file))
 
 				// Get the file in the map filesByPathInRepository
 				// If the file is not in the map, continue
