@@ -80,8 +80,17 @@ func getAbsolutePath(repoRoot string) (string, error) {
 	return repoRootAbsolute, nil
 }
 
+// commitHeaderFormat describes the header line printed before the files of a
+// commit. %aN and %aE resolve the author through .mailmap, so the same person
+// committing under several names or addresses counts once. Unlike
+// --use-mailmap, they apply whatever the log.mailmap setting is. Fields are
+// separated by a NUL byte, the one byte neither a name nor a path can contain.
+const commitHeaderFormat = "# %h%x00%aN%x00%ct%x00%aE"
+
+const commitFieldSeparator = "\x00"
+
 func (git *GitRepository) ListAllCommitsSince(since string) ([]Commit, error) {
-	cmd := exec.Command("git", "--no-pager", "log", "--pretty=format:# %h|%an|%ct|%ae", "--name-only", "--since="+since)
+	cmd := exec.Command("git", "--no-pager", "log", "--pretty=format:"+commitHeaderFormat, "--name-only", "--since="+since)
 	cmd.Dir = git.Path
 
 	stdout, err := cmd.StdoutPipe()
@@ -99,9 +108,11 @@ func (git *GitRepository) ListAllCommitsSince(since string) ([]Commit, error) {
 	for scanner.Scan() {
 		line := scanner.Text()
 
-		if strings.HasPrefix(line, "#") {
-			commitInfos := strings.Split(line[2:], "|")
-			if len(commitInfos) < 3 {
+		// A path can hold a leading "# " but never a NUL byte, so both together
+		// identify a header line without ambiguity.
+		if strings.HasPrefix(line, "# ") && strings.Contains(line, commitFieldSeparator) {
+			commitInfos := strings.Split(line[2:], commitFieldSeparator)
+			if len(commitInfos) != 4 {
 				log.Println("Invalid commit line in git log")
 				continue
 			}
@@ -117,16 +128,10 @@ func (git *GitRepository) ListAllCommitsSince(since string) ([]Commit, error) {
 				commits = append(commits, currentCommit)
 			}
 
-			// The email is appended last, so a log without it still parses
-			email := ""
-			if len(commitInfos) > 3 {
-				email = commitInfos[3]
-			}
-
 			currentCommit = Commit{
 				Hash:      commitInfos[0],
 				Author:    commitInfos[1],
-				Email:     email,
+				Email:     commitInfos[3],
 				Timestamp: timestamp,
 			}
 			continue

@@ -144,8 +144,8 @@ type Aggregator struct {
 
 type TopCommitter struct {
 	Name string
-	// Email is only used to resolve an avatar. It stays empty when the git log
-	// does not expose it.
+	// Email is only used to resolve an avatar. It stays empty when git records
+	// no address for the author.
 	Email      string
 	Count      int
 	Percentage float64
@@ -158,8 +158,8 @@ type ResultOfGitAnalysis struct {
 	CountCommiters          int
 	CountCommitsForLanguage int
 	CountCommitsIgnored     int
-	// AuthorEmails maps an author display name to one of its commit addresses,
-	// so the report can resolve an avatar for the top contributors.
+	// AuthorEmails maps a canonical author name to its canonical address, so the
+	// report can resolve an avatar for the top contributors.
 	AuthorEmails  map[string]string
 	GitRepository Scm.GitRepository
 }
