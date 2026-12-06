@@ -125,9 +125,8 @@ func parentModuleQualified(q string, byQ map[string]*pb.StmtNamespace) *pb.StmtN
 	return byQ[best]
 }
 
-// claimModuleBodyDeps attaches type references written in a module body with
-// From set to that module. The shared visitor has no module scope, so those
-// deps would otherwise land on the file or an enclosing class.
+// claimModuleBodyDeps attaches type references in a module body to that module
+// (From set), since the shared visitor has no module scope.
 func claimModuleBodyDeps(file *pb.File, adapter *TreeSitterAdapter, body *sitter.Node, ns *pb.StmtNamespace) {
 	if file == nil || adapter == nil || body == nil || ns == nil || ns.Name == nil || ns.Stmts == nil {
 		return
@@ -218,8 +217,8 @@ func classBelongs(q, nsQ string) bool {
 	return q == nsQ || strings.HasPrefix(q, nsQ+"::")
 }
 
-// functionBelongs reports a method qualified as ns.short (or the legacy
-// ns::short form), not a method of a nested type such as ns::Other.method.
+// functionBelongs reports a method qualified as ns.short (or ns::short), not a
+// method of a nested type such as ns::Other.method.
 func functionBelongs(q, nsQ string) bool {
 	if q == nsQ {
 		return true

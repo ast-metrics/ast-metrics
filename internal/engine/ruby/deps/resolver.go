@@ -12,9 +12,8 @@ import (
 // Language is the value the Ruby engine writes in pb.File.ProgrammingLanguage.
 const Language = "Ruby"
 
-// requireRelativeKind is recorded on StmtExternalDependency.FunctionName by
-// the engine for require_relative. A bare require uses "require"; only the
-// relative form resolves beside the requiring file.
+// requireRelativeKind is the FunctionName the engine records for
+// require_relative; a bare require uses "require".
 const requireRelativeKind = "require_relative"
 
 func isRequireRelative(dep *pb.StmtExternalDependency) bool {
@@ -63,7 +62,7 @@ func (r *FileDependencyResolver) ForFiles(files []*pb.File) dependency.ScopedRes
 				resolver.relatives[path] = map[string]bool{}
 			}
 			resolver.requires[path][dep.GetNamespace()] = true
-			// Only require_relative resolves beside the file. A dotted
+			// Only require_relative resolves beside the file; a dotted
 			// require "./foo" still searches the load path.
 			if isRequireRelative(dep) {
 				resolver.relatives[path][dep.GetNamespace()] = true
@@ -104,9 +103,9 @@ func (r *scopedFileDependencyResolver) resolveRequire(source *pb.File, dep *pb.S
 	if isRequireRelative(dep) {
 		return r.relative(source.GetPath(), spec)
 	}
-	// A bare require searches the load path. The project is not on it unless
-	// the program adds it, which a syntax-level engine cannot see. A dotted
-	// require "./foo" is still a load-path lookup, not require_relative.
+	// The project is not on the load path, and a syntax-level engine cannot
+	// see a program that adds it. A dotted require "./foo" is still a
+	// load-path lookup, not require_relative.
 	return nil
 }
 
@@ -142,8 +141,8 @@ func (r *scopedFileDependencyResolver) resolveType(dep *pb.StmtExternalDependenc
 			}
 		}
 	}
-	// A bare name is the top-level constant only when the project has one.
-	// Two Error classes would otherwise both become dependencies.
+	// A bare name resolves to the top-level constant only when the project
+	// has exactly one; two Error classes would otherwise both become deps.
 	return r.types.GetUnambiguous(name)
 }
 
@@ -154,8 +153,8 @@ func parentScope(name string) string {
 	return ""
 }
 
-// IsLibrary reports a require that names a library. require_relative names a
-// file, and a missing one is a broken import rather than a library.
+// IsLibrary reports a require that names a library; require_relative names a
+// file, so a missing one is a broken import, not a library.
 func (r *scopedFileDependencyResolver) IsLibrary(source *pb.File, module string) bool {
 	if source == nil {
 		return false
