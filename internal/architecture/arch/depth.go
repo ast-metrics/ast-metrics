@@ -3,6 +3,7 @@ package arch
 import (
 	"math/bits"
 	"sort"
+	"strings"
 )
 
 // Change is one commit: who made it, and the files it touched.
@@ -24,9 +25,11 @@ type Together struct {
 	Linked bool `json:"linked,omitempty"`
 }
 
-// Coupling thresholds, those of the tools that read a history this way: a
-// commit that touches too much says nothing of what belongs together, and
-// neither do a handful of commits.
+// Coupling thresholds, the defaults of code-maat, the reference for reading
+// a history this way: a commit of more than thirty files says nothing
+// of what belongs together and is set aside, and a handful of commits says
+// nothing either. The degree is the commits two components share over the
+// commits each had on average.
 const (
 	changesetLimit = 30
 	sharedAtLeast  = 5
@@ -168,15 +171,47 @@ func (v *View) activity(portraits []Portrait) {
 	m := v.model
 	n := len(v.Nodes)
 	authors := make([]map[string]int, n)
-	shared := map[[2]int]int{}
+	shared, revisions := map[[2]int]int{}, make([]int, n)
+	// A commit counts for a component whatever it touches there: the
+	// templates, migrations and tests the map leaves out change with the
+	// code, and that is what is being read. Such a file belongs to the
+	// component of the nearest directory that holds code.
+	home := map[string]int{}
+	for i, f := range m.Files {
+		o := v.owner[i]
+		if o < 0 {
+			continue
+		}
+		// Every directory between the file and the place of its component
+		// is the component's: database/migrations, which holds no code,
+		// belongs with database/seeders to database.
+		place := Place(v.Nodes[o].ID)
+		for dir := f.Dir; ; dir = parent(dir) {
+			if _, known := home[dir]; known {
+				break
+			}
+			home[dir] = o
+			if dir == place || dir == "" || !strings.HasPrefix(dir, place+"/") {
+				break
+			}
+		}
+	}
 	for _, change := range m.changes {
 		touched := map[int]bool{}
-		files := 0
 		for _, path := range change.Files {
 			if i, ok := m.index[path]; ok {
-				files++
 				if o := v.owner[i]; o >= 0 {
 					touched[o] = true
+				}
+				continue
+			}
+			for dir := parent(path); ; dir = parent(dir) {
+				if o, ok := home[dir]; ok {
+					touched[o] = true
+					break
+				}
+				if dir == "" {
+					break
 				}
 			}
 		}
@@ -187,8 +222,11 @@ func (v *View) activity(portraits []Portrait) {
 			authors[o][change.Author]++
 			portraits[o].Commits++
 		}
-		if len(touched) < 2 || files > changesetLimit {
+		if len(change.Files) > changesetLimit {
 			continue
+		}
+		for o := range touched {
+			revisions[o]++
 		}
 		for a := range touched {
 			for b := range touched {
@@ -216,7 +254,7 @@ func (v *View) activity(portraits []Portrait) {
 	}
 	for pair, commits := range shared {
 		a, b := pair[0], pair[1]
-		degree := 200 * commits / (portraits[a].Commits + portraits[b].Commits)
+		degree := 200 * commits / (revisions[a] + revisions[b])
 		if commits < sharedAtLeast || degree < degreeAtLeast {
 			continue
 		}

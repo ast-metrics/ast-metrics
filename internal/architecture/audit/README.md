@@ -56,5 +56,10 @@ the direction of dependencies: how far a change reaches (the propagation
 cost of MacCormack, Rusnak and Baldwin, read from the files), what a
 component shows of itself (the files the others import), and what changes
 together in the history without an import saying so. They are covered by
-`arch/depth_test.go` on a project small enough to count by hand; none was
-compared with another tool yet.
+`arch/depth_test.go` on a project small enough to count by hand.
+
+What changes together is checked against code-maat, the reference for
+reading a history this way: `cochange_maat.py <page> <repo>` (`CODEMAAT`:
+the standalone jar) runs its coupling analysis over the same commits, with
+the components of the page as its groups, and lists the pairs side by side.
+The propagation cost was not compared with another tool yet.
