@@ -54,6 +54,39 @@ func Rules(v *arch.View, l *arch.Layers) string {
 			fmt.Fprintf(&b, "- `%s` imports `%s` (%s)\n", v.Nodes[e.From].Label, v.Nodes[e.To].Label, plural(e.Imports, "import", "imports"))
 		}
 	}
+	care(&b, v, portraits)
 	fmt.Fprintf(&b, "\nBefore you call a change done, run `ast-metrics analyze`. Its first line counts the dependencies against the layers: %d today. If your change raises that number, move the code instead of adding the import.\n", len(back))
 	return b.String()
+}
+
+// wide is the share of the rest of the code from which a component is
+// worth a warning: a change to it reaches a quarter of the project.
+const wide = 25
+
+// care adds what the imports alone do not say of a change: how far it
+// reaches, and what else has to change with it.
+func care(b *strings.Builder, v *arch.View, portraits []arch.Portrait) {
+	var far, together []string
+	for i, p := range portraits {
+		if p.Touches >= wide {
+			line := fmt.Sprintf("- `%s`: %d%% of the rest of the code depends on it, directly or not", v.Nodes[i].Label, p.Touches)
+			if p.Surface > 0 && v.Nodes[i].Files > 1 {
+				line += fmt.Sprintf(". The others import %d of its %d files: keep what those show as it is, or change their callers in the same commit", p.Surface, v.Nodes[i].Files)
+			}
+			far = append(far, line+".")
+		}
+		for _, t := range p.Together {
+			if !t.Linked && i < t.With {
+				together = append(together, fmt.Sprintf("- `%s` and `%s` (%d commits over the last year)", v.Nodes[i].Label, v.Nodes[t.With].Label, t.Commits))
+			}
+		}
+	}
+	if len(far) > 0 {
+		sort.Strings(far)
+		b.WriteString("\nA change to these reaches far. Run the whole test suite after touching them:\n\n" + strings.Join(far, "\n") + "\n")
+	}
+	if len(together) > 0 {
+		sort.Strings(together)
+		b.WriteString("\nThese change together though neither imports the other. When your change touches one, check whether the other has to follow:\n\n" + strings.Join(together, "\n") + "\n")
+	}
 }

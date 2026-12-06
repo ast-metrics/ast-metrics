@@ -65,6 +65,22 @@ transition:opacity .22s,background .18s,transform .22s cubic-bezier(.2,.7,.2,1),
 #arcs circle{fill:var(--ink);fill-opacity:.5}
 #arcs circle.back{fill:var(--red);fill-opacity:1}
 .key{margin:6px 0 0 120px;font-size:12px;color:var(--faint)}
+.lenses{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 26px 120px}
+.lenses button{appearance:none;border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;color:var(--soft);background:transparent;border-radius:99px;padding:5px 12px;transition:background .18s,color .18s}
+.lenses button:hover{color:var(--ink)}
+.lenses button.on{background:var(--tile);color:var(--ink);font-weight:600}
+#stage.lens .tile{background:color-mix(in oklab,var(--lens) var(--heat),var(--tile));box-shadow:none}
+#stage.lens .tile:hover,#stage.lens.focus .tile.self{background:color-mix(in oklab,var(--lens) calc(var(--heat) + 9%),var(--tile))}
+#stage.lens .tile .does,#stage.lens .tile .knot{display:none}
+.tile .val{position:absolute;top:9px;right:11px;font-size:11px;font-weight:600;color:color-mix(in oklab,var(--lens) 45%,var(--ink));font-variant-numeric:tabular-nums}
+#arcs path.unsaid{stroke:var(--ink);stroke-opacity:.5;stroke-width:1.6;stroke-dasharray:3 6!important;animation:none!important}
+.rank{list-style:none;margin:0;padding:0}
+.rank li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:7px 10px;margin:0 -10px;border-radius:9px;cursor:pointer;line-height:1.3}
+.rank li:hover{background:var(--tile)}
+.rank b{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank i{font-style:normal;color:var(--soft);font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.term{border-bottom:1px dotted var(--faint);cursor:help}
+@media (max-width:640px){.lenses{margin-left:0}}
 .key i{font-style:normal;color:var(--red)}
 
 /* the side */
@@ -473,6 +489,31 @@ function crumbs() {
 
 /* the map: bands of tiles. Rows are justified, so the width of a tile,
    like its area, follows the size of its code. */
+/* The same map, asked another question. A lens colours the components by
+   one measure and ranks them beside the map. */
+const LENSES = [
+  ['layers', 'Layers'],
+  ['reach', 'Blast radius', '#3e63dd', n => n.touches || 0, v => v + '%', 'darker spreads further'],
+  ['activity', 'Activity', '#e38b00', n => n.commits || 0, v => '' + v, 'darker changes more often · dashed lines change together without an import'],
+  ['knowledge', 'Knowledge', '#8e4ec6', n => n.commits >= 5 ? n.leadShare : 0, v => v + '%', 'darker rests on one person', v => Math.max(0, v - 40) / 60],
+];
+let lens = 'layers';
+const lensOf = () => LENSES.find(l => l[0] === lens);
+const lensed = l => view.nodes.some(n => l[3](n) > 0);
+/* the pairs that change together though neither imports the other */
+function unsaid() {
+  const pairs = [];
+  view.nodes.forEach((n, a) => (n.together || []).forEach(t => { if (!t.linked && a < t.with) pairs.push([a, t.with, t.commits]); }));
+  return pairs.sort((p, q) => q[2] - p[2]);
+}
+function look(key) {
+  lens = key;
+  const was = calm; calm = true;
+  selected = null; drawn = '';
+  build(); overview(); rest();
+  calm = was;
+}
+
 function build() {
   const bands = new Map(), paths = new Map(), habits = new Map();
   view.nodes.forEach((n, i) => {
@@ -500,7 +541,10 @@ function build() {
     capacity = Math.max(heaviest * 1.5, total / Math.max(bands.size, Math.ceil(view.nodes.length / (perRow - .6 + view.nodes.length / 30))));
     floor = Math.max(floor, capacity / (perRow + 1.5));
   }
-  let h = '', order = 0;
+  const offered = current === 'map' && !glance ? LENSES.filter(l => l[0] === 'layers' || lensed(l)) : [];
+  if (!offered.some(l => l[0] === lens)) lens = 'layers';
+  const shade = lens === 'layers' ? null : lensOf(), most = shade ? Math.max(1, ...view.nodes.map(shade[3])) : 1;
+  let h = offered.length > 1 ? '<div class="lenses" role="tablist" aria-label="What the map shows">' + offered.map(l => '<button role="tab" aria-selected="' + (l[0] === lens) + '" class="' + (l[0] === lens ? 'on' : '') + '" data-l="' + l[0] + '">' + l[1] + '</button>').join('') + '</div>' : '', order = 0;
   for (const [role, key, meaning, title] of ROLES) {
     const members = bands.get(role);
     if (!members) continue;
@@ -526,7 +570,9 @@ function build() {
         const room = Math.round(Math.min(name.length, 20) * (8 + 2.4 * share) + 34 + (leaving[i] ? 22 : 0));
         const width = (loose ? 'flex:0 1 calc(' + (100 * weight[i] / capacity).toFixed(2) + '% - 6px)' : 'flex:' + weight[i].toFixed(2) + ' 1 0') + ';min-width:' + (stage.clientWidth > 700 ? Math.max(room, loose ? 132 : 0) : 0) + 'px';
         const own = Math.round(Math.max(room + 70, (stage.clientWidth - 120) * weight[i] / capacity));
-        h += '<button class="tile r-' + key + '" data-n="' + i + '" data-own="' + own + '" style="' + width + ';animation-delay:' + (order++ * 12) + 'ms" title="' + esc(n.label) + ' · ' + size(n) + '">'
+        const value = shade ? shade[3](n) : 0;
+        h += '<button class="tile r-' + key + '" data-n="' + i + '" data-own="' + own + '" style="' + width + ';animation-delay:' + (order++ * 12) + 'ms' + (shade ? ';--heat:' + (value ? 9 + 46 * (shade[6] ? shade[6](value) : value / most) : 3).toFixed(0) + '%' : '') + '" title="' + esc(n.label) + ' · ' + size(n) + '">'
+          + (value ? '<span class="val">' + shade[4](value) + '</span>' : '')
           + (leaving[i] ? '<span class="knot" title="' + leaving[i] + (leaving[i] === 1 ? ' of its dependencies runs' : ' of its dependencies run') + ' against the layers">' + leaving[i] + '</span>' : '')
           + '<span class="name" style="font-size:' + (14 + 4.5 * share).toFixed(1) + 'px">' + esc(name) + '</span>'
           + (n.does ? '<span class="does">' + esc(cap(n.does)) + '</span>' : '')
@@ -537,7 +583,10 @@ function build() {
     h += '</div></div>';
   }
   const knots = view.lines.some(l => l.back);
-  stage.innerHTML = h + (view.lines.length ? '<p class="key">What is above uses what is below' + (knots ? ' · <i>red runs against it</i>' : '') + ' · width is code</p>' : '') + '<svg id="arcs"></svg>';
+  stage.innerHTML = h + (shade ? '<p class="key">' + cap(shade[5]) + ' · width is code</p>' : view.lines.length ? '<p class="key">What is above uses what is below' + (knots ? ' · <i>red runs against it</i>' : '') + ' · width is code</p>' : '') + '<svg id="arcs"></svg>';
+  stage.classList.toggle('lens', !!shade);
+  stage.style.setProperty('--lens', shade ? shade[2] : '');
+  stage.querySelectorAll('.lenses button').forEach(b => b.onclick = e => { e.stopPropagation(); look(b.dataset.l); });
   // Tiles rise once, when a map appears: the class goes before anything is
   // hovered again, or the animation would play at every hover.
   clearTimeout(risen);
@@ -617,7 +666,13 @@ function show(edges) {
   edges.forEach(k => { lit.add(view.lines[k].from); lit.add(view.lines[k].to); });
   draw(edges, lit, -1);
 }
-function rest() { if (selected !== null) focus(selected); else draw([], null, -1); }
+function rest() {
+  if (selected !== null) { focus(selected); return; }
+  draw([], null, -1);
+  if (lens !== 'activity' || current !== 'map') return;
+  const svg = $('arcs');
+  if (svg) svg.innerHTML = unsaid().map(([a, b]) => '<path class="unsaid" d="' + anchor(a, b, new Map())[0] + '"/>').join('');
+}
 function samples(l) {
   let h = '';
   for (const s of l.samples || []) h += '<em>' + esc(s[0]) + '</em> imports ' + esc(s[1]) + '<br>';
@@ -673,6 +728,22 @@ function overview() {
         + step.edges.map(e => samples(view.lines[e])).join('') + '</div></li>';
     });
     h += '</ol>';
+  } else if (lens !== 'layers') {
+    const shade = lensOf(), term = (word, tip) => '<span class="term" data-tip="' + esc(tip) + '">' + word + '</span>';
+    const ranked = view.nodes.map((n, i) => [i, shade[3](n)]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 7);
+    const list = say => '<ol class="rank">' + ranked.map(([i, value]) => '<li data-n="' + i + '"><b>' + esc(split(view.nodes[i].label)[1]) + '</b><i>' + say(view.nodes[i], value) + '</i></li>').join('') + '</ol>';
+    if (lens === 'reach') {
+      const cost = (view.meta.match(/reaches ([\d.]+%) of the files/) || [])[1];
+      h += '<h2>How far a change goes</h2><p>A change to a component can break whatever depends on it, directly or not. The darker a component, the more of the code that is.</p>' + list((n, v) => v + '% of the rest')
+        + (cost ? '<p>' + term('Propagation cost', 'The share of the files a change to one file can reach on average, through every chain of imports. MacCormack, Rusnak and Baldwin measure it to compare architectures: the lower, the cheaper a change.') + ': ' + cost + ' of the files, on average.</p>' : '');
+    } else if (lens === 'activity') {
+      const pairs = unsaid();
+      h += '<h2>Where the work happens</h2><p>Commits over the last year. Where a component both changes often and is hard to read, it is a ' + term('hotspot', 'Code that changes often and is complex: where the effort of making it simpler pays back first.') + '.</p>' + list((n, v) => v + (v === 1 ? ' commit' : ' commits'));
+      if (pairs.length) h += '<h2>Change together, unsaid</h2><p>These change in the same commits, yet neither imports the other: a ' + term('change coupling', 'Two parts of the code that keep changing in the same commits depend on each other, whatever the imports say. Here: at least 5 commits shared, and 30% of the commits each had.') + ' the code does not show.</p><ol class="rank">'
+        + pairs.slice(0, 6).map(([a, b, commits]) => '<li data-n="' + a + '"><b>' + esc(split(view.nodes[a].label)[1]) + ' · ' + esc(split(view.nodes[b].label)[1]) + '</b><i>' + commits + ' commits</i></li>').join('') + '</ol>';
+    } else {
+      h += '<h2>Who knows it</h2><p>The share of last year\'s commits its main author made. Where one person made nearly all of them, the component is a ' + term('knowledge island', 'Code one person wrote almost alone. Its bus factor is one: if that person leaves, what they know of it leaves with them.') + '.</p>' + list((n, v) => v + '% ' + esc(n.lead));
+    }
   } else if (view.lines.length) {
     if (steps.length) {
       const step = steps[0], from = split(view.nodes[view.lines[step.edges[0]].from].label)[1];
@@ -682,13 +753,24 @@ function overview() {
     } else {
       h += '<h2>Nothing to untangle</h2><p class="calm">The layers hold.</p><p>Give the rules to whoever writes the next change, and it stays so.</p>';
     }
+    // The component a change reaches the furthest from, when one person carries it.
+    const risky = view.nodes.map((n, i) => [i, n]).filter(([, n]) => n.touches >= 25 && n.commits >= 10 && n.leadShare >= 70).sort((a, b) => b[1].touches - a[1].touches)[0];
+    if (risky) h += '<h2>Worth knowing</h2><div class="first" id="risky" style="cursor:pointer"><b>' + esc(split(risky[1].label)[1]) + '</b><span>A change there reaches ' + risky[1].touches + '% of the code, and ' + (risky[1].authors > 1 ? 'one person made ' + risky[1].leadShare + '% of its commits' : 'one person made all its commits') + ' last year.</span></div>';
     const here = new Set(view.nodes.map(n => n.role));
     h += '<h2>How to read it</h2><ul class="legend">' + ROLES.filter(r => here.has(r[0])).map(r => '<li class="r-' + r[1] + '"><div><b>' + r[3] + '</b><span>' + r[2] + '</span></div></li>').join('') + '</ul>'
       + '<p>Pick a component to see why it sits there.</p>';
   }
   panel.innerHTML = h;
+  panel.querySelectorAll('ol.rank>li').forEach(li => {
+    const i = +li.dataset.n;
+    li.onmouseenter = () => draw([], new Set([i]), i);
+    li.onmouseleave = () => rest();
+    li.onclick = () => select(i);
+  });
   const toway = $('toway');
   if (toway) toway.onclick = () => tab('way');
+  const risky = $('risky');
+  if (risky) risky.onclick = () => select(view.nodes.findIndex(n => split(n.label)[1] === risky.querySelector('b').textContent));
   panel.querySelectorAll('ol.plan>li').forEach(li => {
     const step = view.plan[+li.dataset.k];
     li.onmouseenter = () => show(step.edges);
@@ -783,6 +865,8 @@ document.onkeydown = e => {
   go(up);
 };
 route();
+const asked = new URLSearchParams(location.search).get('lens');
+if (asked && LENSES.some(l => l[0] === asked)) look(asked);
 const pick = new URLSearchParams(location.search).get('pick');
 if (pick) { const i = view.nodes.findIndex(n => n.label === pick); if (i >= 0) select(i); }
 </script>
