@@ -12,6 +12,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/ast-metrics/ast-metrics/codegraph"
 )
@@ -55,6 +56,11 @@ type Model struct {
 	// left counts, per directory, the files left out under it: generated
 	// or vendored, data, tests.
 	left map[string][3]int
+	// studied tells a model whose views say more than the map: see Study.
+	studied bool
+	changes []Change
+	reverse sync.Once
+	in      [][]int32
 }
 
 var fileIsModule = map[string]bool{"Python": true, "Rust": true, "TypeScript": true}

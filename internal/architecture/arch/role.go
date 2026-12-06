@@ -43,6 +43,20 @@ type Portrait struct {
 	// Reach those it depends on, the dependencies against the layers set
 	// aside.
 	Rest, Reach int
+	// Surface counts the files of the component the others import.
+	Surface int `json:"surface,omitempty"`
+	// Touches is the share, in percent, of the rest of the code that
+	// depends on the component, directly or not: what a change to it can
+	// reach. It is told by a model that was studied, as is what follows.
+	Touches int `json:"touches,omitempty"`
+	// Commits and Authors count who changed the component over the period
+	// studied; Lead made the most commits, LeadShare percent of them.
+	Commits   int    `json:"commits,omitempty"`
+	Authors   int    `json:"authors,omitempty"`
+	Lead      string `json:"lead,omitempty"`
+	LeadShare int    `json:"leadShare,omitempty"`
+	// Together are the components that change in the same commits.
+	Together []Together `json:"together,omitempty"`
 }
 
 // A habit is a family of libraries that tells what the code importing
@@ -175,6 +189,7 @@ func (v *View) Portraits(l *Layers) []Portrait {
 	}
 	v.speaks(portraits)
 	v.doors(portraits)
+	v.depth(portraits)
 	return portraits
 }
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
@@ -68,6 +69,8 @@ func Read(path string, opts Options) (*Report, error) {
 	if len(m.Files) == 0 {
 		return nil, fmt.Errorf("no source file found in %s", r.Root)
 	}
+	lately := changes(r)
+	m.Study(lately)
 	view := m.Map("", budget)
 	layers := view.Layers()
 	name := filepath.Base(r.Root)
@@ -80,6 +83,9 @@ func Read(path string, opts Options) (*Report, error) {
 		case err != nil:
 			report.Note = "The history was left out: " + err.Error() + "."
 		default:
+			if story.Head != nil {
+				story.Head.Study(lately)
+			}
 			report.HTML = history.HTML(name, story)
 			report.Trend = trend(r, story, opts)
 			return report, nil
@@ -87,4 +93,35 @@ func Read(path string, opts Options) (*Report, error) {
 	}
 	report.HTML = render.NewPage(name, time.Now().Format("2 January 2006"), m, budget).HTML()
 	return report, nil
+}
+
+// changes reads the commits of the last year: who made each, and the files
+// it touched. Merges are left out, as is everything outside a repository.
+func changes(r *repo.Repo) []arch.Change {
+	if !r.Git {
+		return nil
+	}
+	// A shallow clone holds the last commits only: what it tells of a
+	// year would be wrong, so it tells nothing.
+	if shallow, err := r.Git_("rev-parse", "--is-shallow-repository"); err != nil || strings.TrimSpace(shallow) == "true" {
+		return nil
+	}
+	out, err := r.Git_("log", fmt.Sprintf("--since=%d", time.Now().Add(-Year).Unix()), "--no-merges", "--name-only", "--format=%x01%aN")
+	if err != nil {
+		return nil
+	}
+	var found []arch.Change
+	for _, entry := range strings.Split(out, "\x01") {
+		author, files, _ := strings.Cut(entry, "\n")
+		change := arch.Change{Author: strings.TrimSpace(author)}
+		for _, name := range strings.Split(files, "\n") {
+			if name = strings.TrimSpace(name); name != "" {
+				change.Files = append(change.Files, name)
+			}
+		}
+		if change.Author != "" && len(change.Files) > 0 {
+			found = append(found, change)
+		}
+	}
+	return found
 }

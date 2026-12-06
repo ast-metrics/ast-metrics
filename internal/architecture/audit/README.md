@@ -48,3 +48,13 @@ One difference is by design and shows in the last two: a function declared
 inside another is scored on its own here, where those tools fold it into the
 function around it. The totals of a file meet; the function that carries
 the score does not.
+
+## What a studied model adds, and what it was checked against
+
+Three measures come from what architects of large systems look at besides
+the direction of dependencies: how far a change reaches (the propagation
+cost of MacCormack, Rusnak and Baldwin, read from the files), what a
+component shows of itself (the files the others import), and what changes
+together in the history without an import saying so. They are covered by
+`arch/depth_test.go` on a project small enough to count by hand; none was
+compared with another tool yet.

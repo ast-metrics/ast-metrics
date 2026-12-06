@@ -703,11 +703,19 @@ function select(i) {
   const n = view.nodes[i], [path, name] = split(n.label);
   let h = '<div class="sheet"><button class="close" title="Close">×</button><h3>' + (path ? '<small class="mono">' + esc(path) + '</small>' : '') + esc(name) + '</h3>'
     + '<span class="chip ' + cls(n.role) + '">' + esc(n.role) + '</span><p class="why">' + esc(n.why) + '</p><p class="size">' + size(n) + (n.leftNote ? '<br>' + esc(n.leftNote) : '') + '</p>';
+  /* what a change to it costs, and who makes them */
+  const facts = [];
+  if (n.touches) facts.push('A change here can reach ' + n.touches + '% of the rest of the code.');
+  if (n.surface && n.files > 1) facts.push('The others import ' + n.surface + ' of its ' + n.files + ' files.');
+  if (n.commits) facts.push(n.commits + (n.commits > 1 ? ' commits' : ' commit') + ' over the last year, by ' + (n.authors > 1 ? n.authors + ' people' : esc(n.lead))
+    + (n.authors > 1 && n.commits >= 5 && n.leadShare >= 50 ? ', ' + n.leadShare + '% of them by ' + esc(n.lead) : '') + '.');
+  if (facts.length) h += '<p class="why">' + facts.join(' ') + '</p>';
   if (n.open) h += '<button class="open">Look inside</button>';
   if (n.speaks) h += '<h2>What it does</h2><ul class="does-list">' + n.speaks.map(s => '<li>' + esc(cap(s.what)) + '<span class="mono">' + esc(s.libraries.join(', ')) + '</span></li>').join('') + '</ul>';
   const uses = [], used = [];
   view.lines.forEach((l, k) => { if (l.from === i) uses.push([k, l.to]); if (l.to === i) used.push([k, l.from]); });
   h += ties(uses, 'Uses') + ties(used, 'Used by');
+  if (n.together) h += '<h2>Changes together with</h2><ol class="ties">' + n.together.map(t => '<li style="cursor:default" class="' + cls(view.nodes[t.with].role) + '"><div class="line"><b><span class="dot"></span>' + esc(view.nodes[t.with].label) + '</b><i>' + (t.linked ? '' : 'no import · ') + t.commits + ' commits</i></div></li>').join('') + '</ol>';
   if (n.doors) h += '<h2>What the others come for</h2><ol class="ties">' + n.doors.map(d => '<li style="cursor:default"><div class="line"><b class="mono" style="font-size:12.5px">' + esc(d.path) + '</b><i>' + d.by + '</i></div></li>').join('') + '</ol>';
   panel.innerHTML = h + '</div>';
   panel.scrollTop = 0;

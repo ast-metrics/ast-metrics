@@ -106,6 +106,13 @@ func (p *Page) add(id, title, subject string, v *arch.View, open map[string]bool
 	portraits := v.Portraits(l)
 	pv := pageView{Title: title}
 	pv.Lead, pv.Insight, pv.Meta = story(subject, v, l, portraits)
+	// The cost of a change is a fact of the whole project: it is said on
+	// its map, not inside every directory.
+	if cost := -1.0; m != nil && id == p.home {
+		if cost = m.Propagation(); cost >= 0 {
+			pv.Meta += fmt.Sprintf(" · a change reaches %s of the files", percent(cost))
+		}
+	}
 	tangled := map[int]bool{}
 	for _, t := range l.Tangles {
 		for _, i := range t {
@@ -321,4 +328,12 @@ func thousands(n int) string {
 		s = s[:i] + "," + s[i:]
 	}
 	return s
+}
+
+// percent writes a share, with a decimal under ten.
+func percent(share float64) string {
+	if share < 10 {
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", share), ".0") + "%"
+	}
+	return fmt.Sprintf("%.0f%%", share)
 }
