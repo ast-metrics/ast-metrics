@@ -124,7 +124,7 @@
         const half = group.key === 'tests' || group.key === 'people';
         section.innerHTML = '<div class="trend-section-head"><span class="trend-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="' + group.icon + '"/></svg></span>'
             + '<div><h2 class="trend-section-title">' + group.label + '</h2><p class="card-sub">' + group.sub + '</p></div><div class="trend-tally">' + tally + '</div></div>'
-            + '<div class="grid gap-4 sm:grid-cols-2' + (half ? '' : ' xl:grid-cols-4') + '"></div>'
+            + '<div class="grid gap-4 sm:grid-cols-2' + (half ? '' : moved.length === 5 ? ' xl:grid-cols-5' : ' xl:grid-cols-4') + '"></div>'
             + (still.length ? '<div class="trend-steady">' + still.map(s => { const p = T.points(s); return '<span class="item">' + s.label + ' <b>' + s.show(p[p.length - 1].v) + (s.unit ? ' ' + s.unit : '') + '</b><em>steady</em>' + T.tip(s) + '</span>'; }).join('') + '</div>' : '');
         host.appendChild(section);
         const grid = section.querySelector('.grid');

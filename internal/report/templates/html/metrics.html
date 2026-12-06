@@ -235,6 +235,14 @@ document.addEventListener('alpine:init', () => {
                 <span class="row-value">{{ currentView.CyclomaticComplexityPerMethod.Avg|floatformat:2 }}
                     {% if currentView.CyclomaticComplexityPerMethod.Max > 0 %}<span class="text-xs text-gray-500 font-sans font-normal">min {{ currentView.CyclomaticComplexityPerMethod.Min|floatformat:0 }} · max {{ currentView.CyclomaticComplexityPerMethod.Max|floatformat:0 }}</span>{% endif %}</span>
             </div>
+            {% if currentView.CognitiveComplexityPerMethod.Counter > 0 %}
+            <div class="data-row">
+                <span class="row-name flex-1 flex items-center gap-1.5">Cognitive complexity per method
+                    <span tabindex="0" data-tip="How hard a method is to follow: every break in the flow counts, and counts more when it is nested. A method above 15 is worth splitting." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-value">{{ currentView.CognitiveComplexityPerMethod.Avg|floatformat:2 }}
+                    <span class="text-xs text-gray-500 font-sans font-normal">min {{ currentView.CognitiveComplexityPerMethod.Min|floatformat:0 }} · max {{ currentView.CognitiveComplexityPerMethod.Max|floatformat:0 }}</span></span>
+            </div>
+            {% endif %}
             <div class="data-row">
                 <span class="row-name flex-1 flex items-center gap-1.5">Cyclomatic complexity per class
                     <span tabindex="0" data-tip="Average of the summed complexity of each class's methods." class="text-gray-300 text-xs">ⓘ</span></span>

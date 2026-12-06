@@ -27,7 +27,10 @@ type Measure struct {
 	// Complexity is the cyclomatic complexity of a method, MethodSize its
 	// lines, Cohesion the LCOM4 of a class and Maintainability its index,
 	// each on average. Isolation scores the tests, from 0 to 100.
-	Complexity      float64 `json:"complexity"`
+	Complexity float64 `json:"complexity"`
+	// Cognitive is the cognitive complexity of a method, on average: zero
+	// when no language of the project scores it.
+	Cognitive       float64 `json:"cognitive"`
 	MethodSize      float64 `json:"methodSize"`
 	Cohesion        float64 `json:"cohesion"`
 	Maintainability float64 `json:"maintainability"`
@@ -65,7 +68,7 @@ type Lead struct {
 }
 
 // trendVersion changes when what a moment holds does.
-const trendVersion = "1"
+const trendVersion = "2"
 
 // trend measures every point of a story but the last, which is the code
 // being analyzed: its measure is the caller's. A commit never changes, so

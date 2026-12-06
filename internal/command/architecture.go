@@ -132,7 +132,7 @@ func exists(path string) bool {
 func measureOf(a analyzer.Aggregated) architecture.Measure {
 	m := architecture.Measure{
 		Files: a.NbFiles, Lines: int(a.Loc.Sum), Classes: a.NbClasses, Methods: a.NbMethods, Tests: a.NbTestFiles,
-		Complexity: a.CyclomaticComplexityPerMethod.Avg, MethodSize: a.LocPerMethod.Avg,
+		Complexity: a.CyclomaticComplexityPerMethod.Avg, Cognitive: a.CognitiveComplexityPerMethod.Avg, MethodSize: a.LocPerMethod.Avg,
 		Cohesion: a.Lcom4PerClass.Avg, Maintainability: a.MaintainabilityIndex.Avg,
 		People: a.BusFactor,
 	}
