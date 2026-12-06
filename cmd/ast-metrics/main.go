@@ -839,7 +839,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 				Usage: "Run lint then full analysis with reports (CI mode)",
 				Flags: []ucli.Flag{
 					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
-					&ucli.BoolFlag{Name: "architecture", Usage: "Read the architecture from the imports. On by default; --architecture=false leaves it out", Value: true, Category: "Analysis"},
+					&ucli.BoolFlag{Name: "architecture", Usage: "Read the architecture from the imports and add it to the HTML report. Off in CI unless asked for", Category: "Analysis"},
 					&ucli.BoolFlag{Name: "history", Usage: "Tell how the architecture and the numbers of the report got there over the last year. The first run reads a year of commits", Category: "Analysis"},
 					&ucli.BoolFlag{Name: "classify", Usage: "Classify the classes by role with the local AI models", Category: "Analysis"},
 					&ucli.StringFlag{Name: "architecture-rules", Usage: "Write the architecture as instructions for a team or a coding agent to this file", Category: "Analysis"},
@@ -909,11 +909,11 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					// Merge extra file extensions from CLI flags into config
 					mergeExtensionFlags(c, cfg)
 
-					// The architecture is read unless it is turned off; its history
-					// and the AI classifier take asking.
+					// A CI run checks the code against its rules: the architecture,
+					// its history and the AI classifier all take asking.
 					cfg.History = c.Bool("history")
 					cfg.Architecture = c.Bool("architecture") || cfg.History
-					cfg.ArchitecturePage = c.IsSet("architecture") && c.Bool("architecture") || cfg.History
+					cfg.ArchitecturePage = cfg.Architecture
 					cfg.Classify = c.Bool("classify")
 					cfg.ArchitectureRules = c.String("architecture-rules")
 					// Reports from flags
