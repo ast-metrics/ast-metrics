@@ -354,7 +354,35 @@ func (m *Model) Cover(dir string, ids []string) *View {
 			byDir[f.Dir] = o
 		}
 		owner[i] = o
-		if o >= 0 {
+	}
+	return m.link(v, owner)
+}
+
+// Group builds the view of components that are sets of files rather than
+// directories: the layers a project declares by rule, to compare with. of
+// names the component of a file, or nothing for a file left out.
+func (m *Model) Group(names []string, of func(path string) string) *View {
+	v := &View{model: m}
+	at := map[string]int{}
+	for _, name := range names {
+		at[name] = len(v.Nodes)
+		v.Nodes = append(v.Nodes, Node{ID: name, Label: name})
+	}
+	owner := make([]int, len(m.Files))
+	for i, f := range m.Files {
+		owner[i] = -1
+		if o, found := at[of(f.Path)]; found {
+			owner[i] = o
+		}
+	}
+	return m.link(v, owner)
+}
+
+// link gives a view its sizes and the dependencies between its components,
+// from the component each file belongs to.
+func (m *Model) link(v *View, owner []int) *View {
+	for i, f := range m.Files {
+		if o := owner[i]; o >= 0 {
 			v.Nodes[o].Lines += f.Lines
 			v.Nodes[o].Files++
 		}

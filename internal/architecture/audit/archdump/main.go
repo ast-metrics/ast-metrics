@@ -2,7 +2,7 @@
 // the files, the imports resolved between them, and the layers of the map.
 // It is what the readings are checked against reference tools with.
 //
-//	go run ./internal/architecture/audit/archdump [-cover a,b,c] <path>
+//	go run ./internal/architecture/audit/archdump [-cover a,b,c | -groups file.json] <path>
 //
 // -cover levels the given directories instead of the components of the map,
 // to compare with layers a project declares.
@@ -46,6 +46,7 @@ type dump struct {
 
 func main() {
 	cover := flag.String("cover", "", "directories to level, comma separated, instead of the map")
+	groups := flag.String("groups", "", "a JSON file naming the component of each file, to level those instead")
 	flag.Parse()
 	if flag.NArg() != 1 {
 		fmt.Fprintln(os.Stderr, "usage: archdump [-cover a,b,c] <path>")
@@ -74,6 +75,28 @@ func main() {
 		ids := strings.Split(*cover, ",")
 		sort.Strings(ids)
 		view = m.Cover("", ids)
+	}
+	if *groups != "" {
+		data, err := os.ReadFile(*groups)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		of := map[string]string{}
+		if err := json.Unmarshal(data, &of); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		seen := map[string]bool{}
+		var names []string
+		for _, name := range of {
+			if !seen[name] {
+				seen[name] = true
+				names = append(names, name)
+			}
+		}
+		sort.Strings(names)
+		view = m.Group(names, func(path string) string { return of[path] })
 	}
 	layers := view.Layers()
 	for i, n := range view.Nodes {

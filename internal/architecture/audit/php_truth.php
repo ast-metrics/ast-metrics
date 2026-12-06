@@ -23,4 +23,4 @@ foreach ($files as $f) {
 }
 $edges = fn($names) => (function () use ($names, $declared) { $out = []; foreach ($names as $f => $list) foreach (array_unique($list) as $n) { $t = $declared[strtolower(ltrim($n, '\\'))] ?? []; if (count($t) === 1 && $t[0] !== $f) $out["$f\t{$t[0]}"] = [$f, $t[0]]; } return array_values($out); })();
 $ambiguous = count(array_filter($declared, fn($t) => count($t) > 1));
-echo json_encode(['files' => array_values($files), 'used' => $edges($uses), 'imported' => $edges($imports), 'ambiguous' => $ambiguous]);
+echo json_encode(['declares' => array_map(fn($t) => $t[0], $declared), 'files' => array_values($files), 'used' => $edges($uses), 'imported' => $edges($imports), 'ambiguous' => $ambiguous]);
