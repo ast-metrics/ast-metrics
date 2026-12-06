@@ -4,8 +4,25 @@ import (
 	sitter "github.com/tree-sitter/go-tree-sitter"
 )
 
-// parenthesizedExpression is the node type of `(e)` in every supported grammar.
 const parenthesizedExpression = "parenthesized_expression"
+
+// GroupingAware names the nodes that wrap an expression the way parentheses
+// do: they change nothing about control flow, so a boolean run continues
+// through them. Most grammars call that node parenthesized_expression; Ruby
+// spells it parenthesized_statements.
+type GroupingAware interface {
+	IsGrouping(*sitter.Node) bool
+}
+
+func (v *Visitor) isGrouping(n *sitter.Node) bool {
+	if n == nil {
+		return false
+	}
+	if ga, ok := v.ad.(GroupingAware); ok {
+		return ga.IsGrouping(n)
+	}
+	return n.Kind() == parenthesizedExpression
+}
 
 // Cognitive complexity model shared by every language.
 //
@@ -151,12 +168,19 @@ func (v *Visitor) continuesChain(n, ch *sitter.Node) bool {
 // plain else. A branch that does not start with the `else` keyword is the block
 // held in the `alternative` field by grammars without an else node (Go, Java,
 // C#): an if among its statements is nested in the else, not an else-if.
+//
+// Same-line only: an if that opens on a later row is nested in the else body
+// (brace-less languages write a plain if there), not a continuation of the chain.
 func (v *Visitor) elseIfIn(n *sitter.Node) *sitter.Node {
-	if first := n.Child(0); first == nil || first.Kind() != "else" {
+	first := n.Child(0)
+	if first == nil || first.Kind() != "else" {
 		return nil
 	}
 	for i := uint(0); i < n.NamedChildCount(); i++ {
 		if ch := n.NamedChild(i); v.cognitiveKind(ch) == DecIf {
+			if ch.StartPosition().Row != first.StartPosition().Row {
+				return nil
+			}
 			return ch
 		}
 	}
@@ -167,7 +191,7 @@ func (v *Visitor) elseIfIn(n *sitter.Node) *sitter.Node {
 // parentheses aside, and so was already counted with the outermost.
 func (v *Visitor) insideRun(n *sitter.Node) bool {
 	parent := n.Parent()
-	for parent != nil && parent.Kind() == parenthesizedExpression {
+	for parent != nil && v.isGrouping(parent) {
 		parent = parent.Parent()
 	}
 	return parent != nil && v.ad.Decision(parent) == DecLogical
@@ -181,7 +205,7 @@ func (v *Visitor) operatorRuns(n *sitter.Node) int32 {
 	previous := ""
 	var walk func(e *sitter.Node)
 	walk = func(e *sitter.Node) {
-		for e != nil && e.Kind() == parenthesizedExpression && e.NamedChildCount() == 1 {
+		for e != nil && v.isGrouping(e) && e.NamedChildCount() == 1 {
 			e = e.NamedChild(0)
 		}
 		if e == nil || v.ad.Decision(e) != DecLogical {

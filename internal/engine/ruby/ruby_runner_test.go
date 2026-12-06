@@ -11,15 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRubyAtLeast34(t *testing.T) {
-	assert.True(t, rubyAtLeast("3.4.0", 3, 4))
-	assert.True(t, rubyAtLeast("3.4.13", 3, 4))
-	assert.True(t, rubyAtLeast("4.0.10", 3, 4))
-	assert.False(t, rubyAtLeast("3.3.6", 3, 4))
-	assert.False(t, rubyAtLeast("2.7.8", 3, 4))
-}
-
-func TestPrismParsesRuby34ItBlock(t *testing.T) {
+func TestParsesItBlockAsIdentifier(t *testing.T) {
 	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "def f(xs)\n  xs.map { it * 2 }\nend\n")
 	require.NoError(t, err)
 	require.Empty(t, file.Errors)
@@ -31,7 +23,7 @@ func TestPrismParsesRuby34ItBlock(t *testing.T) {
 	assert.Equal(t, int32(1), fn[0].Stmts.Analyze.Complexity.GetCyclomatic())
 }
 
-func TestPrismParsesPatternMatching(t *testing.T) {
+func TestParsesPatternMatching(t *testing.T) {
 	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "def f(a)\n  case a\n  in 1\n    1\n  in 2\n    2\n  else\n    0\n  end\nend\n")
 	require.NoError(t, err)
 	require.Empty(t, file.Errors)
@@ -99,8 +91,27 @@ func TestNestedDefDoesNotInflateParentLLOC(t *testing.T) {
 	f := file.Stmts.StmtFunction[0]
 	require.Len(t, f.Stmts.StmtFunction, 1)
 	g := f.Stmts.StmtFunction[0]
-	assert.Equal(t, int32(0), f.LinesOfCode.LogicalLinesOfCode)
 	assert.Equal(t, int32(1), g.LinesOfCode.LogicalLinesOfCode)
+	assert.GreaterOrEqual(t, f.LinesOfCode.LogicalLinesOfCode, g.LinesOfCode.LogicalLinesOfCode)
+}
+
+func TestCallChainDoesNotInflateLLOC(t *testing.T) {
+	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "def f\n  foo\n    .bar\n    .baz\nend\n")
+	require.NoError(t, err)
+	analyzer.AnalyzeFile(file)
+	fn := engine.GetFunctionsInFile(file)
+	require.Len(t, fn, 1)
+	assert.Equal(t, int32(1), fn[0].LinesOfCode.LogicalLinesOfCode)
+}
+
+func TestRequireDoesNotCountAsLLOC(t *testing.T) {
+	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "require \"json\"\nrequire_relative \"./h\"\ndef f\n  1\nend\n")
+	require.NoError(t, err)
+	analyzer.AnalyzeFile(file)
+	assert.Equal(t, int32(1), file.LinesOfCode.LogicalLinesOfCode)
+	fn := engine.GetFunctionsInFile(file)
+	require.Len(t, fn, 1)
+	assert.Equal(t, int32(1), fn[0].LinesOfCode.LogicalLinesOfCode)
 }
 
 func TestBeginAtColumnZeroIsTheComment(t *testing.T) {

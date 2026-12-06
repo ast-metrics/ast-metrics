@@ -269,6 +269,12 @@ type InterfaceAware interface {
 	IsInterface(*sitter.Node) bool
 }
 
+// InheritanceAware lets an adapter report the types a class declaration
+// extends from the node itself (a superclass clause, a base class list).
+type InheritanceAware interface {
+	Superclasses(*sitter.Node) []*pb.Name
+}
+
 // QualifiedNameAware lets an adapter compute the short and qualified names of
 // a class or a function from the node itself, including any enclosing scope
 // the generic traversal cannot know about (C++ namespace blocks, which are
@@ -458,6 +464,9 @@ func (v *Visitor) Visit(node *sitter.Node) {
 		cl := c.LinesOfCode.CommentLinesOfCode
 		c.Stmts.Analyze.Volume.Cloc = &cl
 
+		if ia, ok := v.ad.(InheritanceAware); ok {
+			c.Extends = ia.Superclasses(node)
+		}
 		v.attachClass(c)
 		// the dependencies written on the declaration itself: what the class
 		// extends and implements, its attributes
@@ -741,6 +750,16 @@ func (v *Visitor) recordImports(node *sitter.Node, withScope bool) {
 		scope = v.curStmts()
 	}
 	for _, it := range items {
+		// A file-path import carries Form and no Name: Module is a path, not a type.
+		if it.Form != "" && it.Name == "" {
+			if v.file != nil && v.file.Stmts != nil {
+				v.file.Stmts.StmtExternalDependencies = append(v.file.Stmts.StmtExternalDependencies, &pb.StmtExternalDependency{
+					Namespace:    it.Module,
+					FunctionName: it.Form,
+				})
+			}
+			continue
+		}
 		dep := &pb.StmtExternalDependency{ClassName: it.Name, Namespace: it.Module, From: from}
 		if class != nil {
 			class.Stmts.StmtExternalDependencies = append(class.Stmts.StmtExternalDependencies, dep)

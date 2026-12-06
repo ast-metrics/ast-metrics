@@ -23,7 +23,7 @@ func TestVisitor_curStmts_ClassLevel(t *testing.T) {
 	class := &pb.StmtClass{
 		Stmts: &pb.Stmts{},
 	}
-	
+
 	visitor := &Visitor{
 		file:     &pb.File{Stmts: &pb.Stmts{}},
 		classStk: []*pb.StmtClass{class},
@@ -39,7 +39,7 @@ func TestVisitor_curStmts_FunctionLevel(t *testing.T) {
 	function := &pb.StmtFunction{
 		Stmts: &pb.Stmts{},
 	}
-	
+
 	visitor := &Visitor{
 		file:    &pb.File{Stmts: &pb.Stmts{}},
 		funcStk: []*pb.StmtFunction{function},

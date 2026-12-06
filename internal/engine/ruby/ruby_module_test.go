@@ -6,8 +6,6 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine"
 )
 
-// A Ruby module is the namespace of the file. Classes nested in it keep the
-// module in their qualified name, the way PHP classes keep their namespace.
 func TestParseTreatsModuleAsNamespace(t *testing.T) {
 	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, `
 module Artifact
@@ -39,14 +37,14 @@ end
 		t.Errorf("class = %q/%q, expected Entrypoint / Artifact::Entrypoint", class.Name.Short, class.Name.Qualified)
 	}
 	found := false
-	for _, d := range file.Stmts.StmtExternalDependencies {
+	for _, d := range engine.GetDependenciesInFile(file) {
 		if d.ClassName == "Clearing" {
 			found = true
 			break
 		}
 	}
 	if !found {
-		t.Errorf("expected a dependency on Clearing, got %v", file.Stmts.StmtExternalDependencies)
+		t.Errorf("expected a dependency on Clearing, got %v", engine.GetDependenciesInFile(file))
 	}
 }
 
@@ -74,16 +72,121 @@ end
 	}
 }
 
-// require / require_relative name a file. Their kind is not From: From is the
-// enclosing scope everywhere else, and a From of "require" would become a
-// package node on the architecture graph.
+const (
+	requireKind         = "require"
+	requireRelativeKind = "require_relative"
+)
+
+func TestParsePutsModuleMethodsOnTheNamespace(t *testing.T) {
+	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, `
+module Artifact
+  def helper
+    1
+  end
+  module Nested
+    def inner
+      2
+    end
+  end
+end
+`)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(file.Stmts.StmtNamespace) != 1 {
+		t.Fatalf("expected 1 namespace, got %d", len(file.Stmts.StmtNamespace))
+	}
+	ns := file.Stmts.StmtNamespace[0]
+	if len(ns.Stmts.StmtFunction) != 1 || ns.Stmts.StmtFunction[0].Name.Short != "helper" || ns.Stmts.StmtFunction[0].Name.Qualified != "Artifact.helper" {
+		t.Fatalf("expected Artifact.helper on the module, got %v", ns.Stmts.StmtFunction)
+	}
+	if len(file.Stmts.StmtFunction) != 0 {
+		t.Fatalf("module methods must leave file.Stmts, got %v", file.Stmts.StmtFunction)
+	}
+	inner := ns.Stmts.StmtNamespace
+	if len(inner) != 1 || len(inner[0].Stmts.StmtFunction) != 1 || inner[0].Stmts.StmtFunction[0].Name.Qualified != "Artifact::Nested.inner" {
+		t.Fatalf("expected Artifact::Nested.inner on the inner module, got %v", inner)
+	}
+}
+
+func TestModuleInsideClassIsNamespace(t *testing.T) {
+	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, `
+class Outer
+  module Inner
+    Clearing
+    def helper
+      1
+    end
+  end
+end
+`)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(file.Stmts.StmtClass) != 1 || file.Stmts.StmtClass[0].Name.Qualified != "Outer" {
+		t.Fatalf("expected class Outer on file, got %v", file.Stmts.StmtClass)
+	}
+	outer := file.Stmts.StmtClass[0]
+	if len(outer.Stmts.StmtFunction) != 0 {
+		t.Fatalf("Inner.helper must leave Outer, got %v", outer.Stmts.StmtFunction)
+	}
+	found := false
+	for _, n := range file.Stmts.StmtNamespace {
+		if n != nil && n.Name != nil && n.Name.Qualified == "Outer::Inner" {
+			found = true
+			if len(n.Stmts.StmtFunction) != 1 || n.Stmts.StmtFunction[0].Name.Qualified != "Outer::Inner.helper" {
+				t.Fatalf("expected Outer::Inner.helper, got %v", n.Stmts.StmtFunction)
+			}
+			okDep := false
+			for _, d := range n.Stmts.StmtExternalDependencies {
+				if d.ClassName == "Clearing" && d.From == "Outer::Inner" {
+					okDep = true
+				}
+			}
+			if !okDep {
+				t.Fatalf("expected Clearing From=Outer::Inner, got %v", n.Stmts.StmtExternalDependencies)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected namespace Outer::Inner, got %v", file.Stmts.StmtNamespace)
+	}
+}
+
+func TestSingletonClassDoesNotFabricateEmptyClass(t *testing.T) {
+	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, `
+class Foo
+  class << self
+    def bar
+      1
+    end
+  end
+end
+`)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(file.Stmts.StmtClass) != 1 {
+		t.Fatalf("expected 1 class, got %d (%v)", len(file.Stmts.StmtClass), file.Stmts.StmtClass)
+	}
+	foo := file.Stmts.StmtClass[0]
+	if foo.Name.Short != "Foo" {
+		t.Fatalf("expected Foo, got %q", foo.Name.Short)
+	}
+	for _, c := range foo.Stmts.StmtClass {
+		if c != nil && (c.Name == nil || c.Name.Short == "") {
+			t.Fatalf("fabricated empty class under Foo: %v", c)
+		}
+	}
+}
+
 func TestRequireKindIsNotFrom(t *testing.T) {
 	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "require \"json\"\nrequire_relative \"./helper\"\n")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
 	if len(file.Stmts.StmtExternalDependencies) != 2 {
-		t.Fatalf("expected 2 requires, got %d", len(file.Stmts.StmtExternalDependencies))
+		t.Fatalf("expected 2 requires, got %d (%v)", len(file.Stmts.StmtExternalDependencies), file.Stmts.StmtExternalDependencies)
 	}
 	for _, dep := range file.Stmts.StmtExternalDependencies {
 		if dep.From != "" || dep.ClassName != "" {

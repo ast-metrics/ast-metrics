@@ -34,8 +34,6 @@ To run automated tests, use the following command:
 go test ./...
 ```
 
-Ruby 3.4 or newer has to be on `PATH`. The Ruby engine tests call `ruby -rprism` and fail when that executable is missing or older.
-
 ## 📂 How is the source code organized?
 
 The main directories of the application are as follows:

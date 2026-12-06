@@ -50,18 +50,8 @@ jobs:
           go-version: ${{ matrix.go }}
           cache-dependency-path: go.sum
 
-      # Ruby engine tests call `ruby -rprism` and do not skip. Prism ships
-      # with Ruby 3.4 and newer; hosted images do not guarantee that.
-      - name: Setup Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.4"
-          bundler: none
-
       - name: Display Go version
-        run: |
-          go version
-          ruby -v
+        run: go version
 
       # Tidying here would repair a missing or wrong require before the tests
       # see it: download what go.mod names, and fail when it is not tidy.
