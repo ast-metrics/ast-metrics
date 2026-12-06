@@ -49,7 +49,7 @@ func NewAnalyzeCommand(configuration *configuration.Configuration, outWriter *bu
 }
 
 func (v *AnalyzeCommand) runArchitectureClassification(allResults []*pb.File, projectAggregated *analyzer.ProjectAggregated) {
-	if v.Configuration == nil || !v.Configuration.Architecture || len(v.Configuration.SourcesToAnalyzePath) == 0 {
+	if v.Configuration == nil || !v.Configuration.Classify || len(v.Configuration.SourcesToAnalyzePath) == 0 {
 		return
 	}
 
@@ -202,12 +202,19 @@ func (v *AnalyzeCommand) Execute() error {
 			v.moonSpinner.UpdateText("Reading the architecture...")
 		}
 		written, summary, err := v.writeArchitecture(reporters, projectAggregated.Combined)
-		if err != nil {
+		switch {
+		case err == nil:
+			architectureReports = written
+			architectureSummary = summary
+		case v.Configuration.ArchitecturePage || v.Configuration.ArchitectureRules != "":
+			// It was asked for: not having it is a failure.
 			cli.PrintError("Cannot read the architecture: " + err.Error())
 			return err
+		default:
+			// It comes with every analysis: a project it cannot read (no
+			// source it knows, for one) is analyzed without it.
+			log.Debug("architecture left out: ", err)
 		}
-		architectureReports = written
-		architectureSummary = summary
 	}
 
 	generatedReports := []report.GeneratedReport{}

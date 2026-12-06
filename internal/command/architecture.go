@@ -19,7 +19,8 @@ import (
 const ArchitecturePage = "ast-metrics-architecture.html"
 
 // writeArchitecture reads the architecture of the first analyzed path and
-// writes what was asked for: the page, and the rules. It returns the files
+// writes what was asked for: the page, in the HTML report when there is one,
+// and the rules. It returns the files
 // written and the architecture in a sentence.
 func (v *AnalyzeCommand) writeArchitecture(reporters []report.Reporter, today analyzer.Aggregated) ([]report.GeneratedReport, string, error) {
 	path := "."
@@ -59,7 +60,7 @@ func (v *AnalyzeCommand) writeArchitecture(reporters []report.Reporter, today an
 			}
 		}
 	}
-	if v.Configuration.Architecture && !inReport {
+	if v.Configuration.Architecture && v.Configuration.ArchitecturePage && !inReport {
 		if err := os.WriteFile(ArchitecturePage, []byte(read.HTML), 0o644); err != nil {
 			return nil, "", err
 		}

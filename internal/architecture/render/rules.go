@@ -54,6 +54,6 @@ func Rules(v *arch.View, l *arch.Layers) string {
 			fmt.Fprintf(&b, "- `%s` imports `%s` (%s)\n", v.Nodes[e.From].Label, v.Nodes[e.To].Label, plural(e.Imports, "import", "imports"))
 		}
 	}
-	fmt.Fprintf(&b, "\nBefore you call a change done, run `ast-metrics analyze --architecture`. Its first line counts the dependencies against the layers: %d today. If your change raises that number, move the code instead of adding the import.\n", len(back))
+	fmt.Fprintf(&b, "\nBefore you call a change done, run `ast-metrics analyze`. Its first line counts the dependencies against the layers: %d today. If your change raises that number, move the code instead of adding the import.\n", len(back))
 	return b.String()
 }
