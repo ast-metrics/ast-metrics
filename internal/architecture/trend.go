@@ -68,7 +68,7 @@ type Lead struct {
 }
 
 // trendVersion changes when what a moment holds does.
-const trendVersion = "2"
+const trendVersion = "3"
 
 // trend measures every point of a story but the last, which is the code
 // being analyzed: its measure is the caller's. A commit never changes, so
