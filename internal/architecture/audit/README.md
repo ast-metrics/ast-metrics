@@ -32,3 +32,19 @@ running against the layers, and the exceptions they list must be.
 `archdump -cover` levels the declared modules instead of the components of
 the map, and `-groups` any set of files, so that the comparison is on the
 layering itself and not on how the map cuts the project.
+
+## Checking cognitive complexity against reference tools
+
+`cogdump <dir>` writes the score of every function. Each script compares it,
+function by function, with the tool the language's community uses.
+
+| Language   | Reference                                   | Script                       |
+|------------|---------------------------------------------|------------------------------|
+| Go         | gocognit                                    | `cog_go.py <repo>` (`GOCOGNIT`) |
+| TypeScript | SonarSource's `sonarjs/cognitive-complexity` | `cog_ts.py <repo> <dir>` (`ESLINTDIR`: where ESLint, the plugin and a flat config are) |
+| Python     | complexipy                                  | `cog_py.py <repo> <dir>` (`COMPLEXIPY`) |
+
+One difference is by design and shows in the last two: a function declared
+inside another is scored on its own here, where those tools fold it into the
+function around it. The totals of a file meet; the function that carries
+the score does not.
