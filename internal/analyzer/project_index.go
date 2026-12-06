@@ -151,20 +151,15 @@ func (ix *projectIndex) targetTypeOf(dependency *pb.StmtExternalDependency, file
 // languages write a qualified name absolute, or resolve it in their engine.
 var namesLookedUpFromEnclosingScopes = map[string]bool{"C++": true}
 
-// languagesWhoseDependenciesNameAFile lists the languages whose file-level
-// dependencies name a file rather than a module or a type: a C++ #include, a
-// Ruby require / require_relative. The engine's resolver brings them back to
-// the file they name, for the file graph and the libraries, but they name no
-// namespace: the namespace graph and the coupling read those languages from
-// the names their code uses.
+// A file-level dependency can name a file (C++ #include, Ruby require) instead
+// of a type. Such a dependency feeds the file graph, not the namespace graph.
 var languagesWhoseDependenciesNameAFile = map[string]bool{"C++": true, "Ruby": true}
 
-// languagesResolvingBareNamesProjectWide lists the languages that resolve a
-// bare type name from the project's unique short names when imports and the
-// enclosing nesting do not bind it. An ambiguous short name stays unresolved.
+// languagesResolvingBareNamesProjectWide resolve a bare type name from the
+// project's unique short names when imports and nesting do not bind it.
 var languagesResolvingBareNamesProjectWide = map[string]bool{"Ruby": true}
 
-// namesAFile tells a dependency naming a file rather than a module or a type.
+// namesAFile tells a dependency that names a file rather than a type.
 func namesAFile(dependency *pb.StmtExternalDependency, file *pb.File) bool {
 	return dependency != nil && dependency.ClassName == "" && languagesWhoseDependenciesNameAFile[file.GetProgrammingLanguage()]
 }
