@@ -55,3 +55,29 @@ func TestAnchor(t *testing.T) {
 		}
 	}
 }
+
+// src/shared/index.ts is the module src/shared, but what it imports is
+// relative to src/shared, not to src: a barrel must find its own files.
+func TestAnchorFromAnIndexFileStartsInItsDirectory(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	index := filepath.Join(root, "src", "shared", "index.ts")
+	if err := os.MkdirAll(filepath.Dir(index), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	from, found := NewCache().Locate(index)
+	if !found || from.Module != "src/shared" {
+		t.Fatalf("Locate = %+v, %v", from, found)
+	}
+	for specifier, expected := range map[string]string{
+		"./core/index.js":  "src/shared/core",
+		"./button":         "src/shared/button",
+		"../artifact/main": "src/artifact/main",
+	} {
+		if got := Anchor(from, specifier); got != expected {
+			t.Errorf("Anchor(%q) = %q, expected %q", specifier, got, expected)
+		}
+	}
+}

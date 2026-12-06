@@ -30,9 +30,17 @@ type Configuration struct {
 	// if not empty, compare the current analysis with the one in this branch / commit
 	CompareWith string `yaml:"comparewith,omitempty"`
 
-	// Architecture enables the optional AI-based architecture classification.
-	// It is intentionally CLI-only because loading the classifier is expensive.
+	// Architecture writes the page of the architecture read from the
+	// imports, and enables the optional AI-based classification. It is
+	// intentionally CLI-only because loading the classifier is expensive.
 	Architecture bool `yaml:"-"`
+
+	// History adds the story of the last year to the architecture page.
+	History bool `yaml:"-"`
+
+	// ArchitectureRules is the file the architecture is written to as
+	// instructions for a team or a coding agent.
+	ArchitectureRules string `yaml:"-"`
 
 	// Extra file extensions per language (e.g. {"php": [".inc", ".module"]})
 	Extensions map[string][]string `yaml:"extensions,omitempty"`

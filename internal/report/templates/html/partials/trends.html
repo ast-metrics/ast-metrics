@@ -1,0 +1,212 @@
+<!-- Trends: what the code weighed at every moment of its last year. One
+     definition of the series and of their drawing, shared by the page of
+     trends and the front page. -->
+<style>
+    .trend-chart { position: relative; width: 100%; }
+    .trend-chart svg { display: block; width: 100%; overflow: visible; }
+    .trend-chart .line { fill: none; stroke: #4f46e5; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .trend-chart .area { fill: url(#trend-fill); }
+    .trend-chart .last { fill: #4f46e5; stroke: #fff; stroke-width: 2; }
+    .trend-chart.better .line { stroke: #16a34a; }
+    .trend-chart.better .last { fill: #16a34a; }
+    .trend-chart.better .area { fill: url(#trend-fill-better); }
+    .trend-chart.worse .line { stroke: #ef4444; }
+    .trend-chart.worse .last { fill: #ef4444; }
+    .trend-chart.worse .area { fill: url(#trend-fill-worse); }
+    .trend-chart.steady .line { stroke: #94a3b8; }
+    .trend-chart.steady .last { fill: #94a3b8; }
+    .trend-chart.steady .area { fill: url(#trend-fill-steady); }
+    .trend-chart .grid { stroke: #eef2f7; stroke-width: 1; }
+    .trend-chart .base { stroke: #e2e8f0; stroke-width: 1; }
+    .trend-chart text { font-size: 10.5px; fill: #94a3b8; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+    .trend-chart .goal { stroke: #22c55e; stroke-width: 1; stroke-dasharray: 3 4; opacity: .7; }
+    .trend-chart .goal-label { fill: #16a34a; }
+    .trend-chart .mark { stroke: #818cf8; stroke-width: 1.25; stroke-dasharray: 3 3; }
+    .trend-chart .mark-dot { fill: #fff; stroke: #4f46e5; stroke-width: 2; }
+    .trend-chart .guide { stroke: #64748b; stroke-width: 1; }
+    .trend-chip { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 11.5px; font-weight: 600;
+        padding: 2px 8px; border-radius: 99px; white-space: nowrap; background: #f1f5f9; color: #64748b; }
+    .trend-chip.better { background: #dcfce7; color: #15803d; }
+    .trend-chip.worse { background: #fee2e2; color: #b91c1c; }
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+        <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#6366f1" stop-opacity=".2"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="trend-fill-better" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#22c55e" stop-opacity=".2"/><stop offset="1" stop-color="#22c55e" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="trend-fill-worse" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ef4444" stop-opacity=".16"/><stop offset="1" stop-color="#ef4444" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="trend-fill-steady" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#94a3b8" stop-opacity=".14"/><stop offset="1" stop-color="#94a3b8" stop-opacity="0"/>
+        </linearGradient>
+    </defs>
+</svg>
+<script>
+window.astTrends = (function () {
+    const all = ({{ trendsJSON|safe }} || []).filter(m => m.files > 0);
+    // A project in its first weeks says nothing of what it became: the trend
+    // starts when the code reached a twentieth of what it is today.
+    const today = all.length ? all[all.length - 1].lines : 0;
+    const moments = all.filter(m => m.lines * 20 >= today);
+    const round = (v, digits) => Math.round(v * 10 ** digits) / 10 ** digits;
+    const clamp = v => Math.max(0, Math.min(100, v));
+    const compact = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n));
+    const whole = v => String(Math.round(v));
+    // better says which way is the good one, goal where the front page wants
+    // the number, and score puts a value on the scale the front page judges
+    // it on, so that moves of different numbers can be weighed together.
+    const series = [
+        { key: 'ccn', help: 'Average number of independent paths through a method. The more paths, the harder it is to read and to test.', group: 'code', label: 'Complexity per method', said: 'complexity per method', get: m => round(m.complexity, 2), better: 'low', show: v => v.toFixed(2), goal: 5, target: 'target below 5', score: v => clamp((15 - v) / 13 * 100) },
+        { key: 'size', help: 'Average number of lines of a method.', group: 'code', label: 'Method size', said: 'method size', get: m => round(m.methodSize, 1), better: 'low', show: v => v.toFixed(0), unit: 'lines', goal: 20, target: 'target below 20', score: v => clamp((60 - v) / 50 * 100) },
+        { key: 'lcom', help: 'LCOM4: how many unrelated groups of methods a class holds, on average. 1 means every class does one thing.', group: 'code', label: 'Focused classes', said: 'cohesion', get: m => round(m.cohesion, 2), better: 'low', show: v => v.toFixed(1), unit: 'LCOM4', target: 'target close to 1', score: v => clamp((4 - v) / 3 * 100) },
+        { key: 'mi', help: 'Maintainability index, from 0 to 100: it falls as the code gets longer, more complex and less commented.', group: 'code', label: 'Ease of maintenance', said: 'maintainability', get: m => round(m.maintainability, 1), better: 'high', show: v => v.toFixed(0), goal: 85, target: 'target above 85', score: v => clamp((v - 40) / 60 * 100) },
+        { key: 'against', help: 'Imports that point from a component to one that is built on top of it. Each one ties two layers into a cycle. The layers are computed from the imports themselves.', group: 'shape', label: 'Imports against the layers', said: 'imports against the layers', get: m => m.against, better: 'low', show: whole, goal: 0, target: 'target 0', score: v => clamp(100 - v) },
+        { key: 'cycles', help: 'Components that import each other, directly or through others: none of them can be changed, tested or reused alone.', group: 'shape', label: 'Components caught in cycles', said: 'components caught in cycles', get: m => m.tangled, better: 'low', show: whole, goal: 0, target: 'target 0' },
+        { key: 'components', help: 'Directories of code the map of the architecture shows as components.', group: 'shape', label: 'Components', said: 'components', get: m => m.components || null, better: 'none', show: whole, target: 'as the map shows them' },
+        { key: 'lines', help: 'Lines of every analyzed file, tests included.', group: 'shape', label: 'Lines of code', said: 'the code', get: m => m.lines, better: 'none', show: compact, target: 'every analyzed file' },
+        { key: 'tests', help: 'How much a test exercises one thing at a time, from 0 to 100. Tests that touch many classes break for unrelated reasons.', group: 'tests', label: 'Test isolation', said: 'test isolation', get: m => m.tests > 0 ? round(m.isolation, 1) : null, better: 'high', show: v => v.toFixed(0), goal: 80, target: 'target 80 or more', score: v => clamp(v) },
+        { key: 'testFiles', help: 'Number of test files.', group: 'tests', label: 'Test files', said: 'test files', get: m => m.tests, better: 'none', show: compact, target: 'files of tests' },
+        { key: 'bus', help: 'Bus factor: the fewest people who together sign half of the changes of the twelve months before. At 1, the project rests on one person.', group: 'people', label: 'People who carry the project', said: 'the people who carry it', get: m => m.people || null, better: 'high', show: whole, goal: 3, target: 'bus factor, target 3 or more', score: v => v >= 4 ? 100 : ({ 1: 15, 2: 50, 3: 80 }[Math.round(v)] || 0) },
+        { key: 'top', help: 'Share of the changes of the twelve months before that the first contributor signs.', group: 'people', label: 'Share of the first contributor', said: 'the share of the first contributor', get: m => m.topShare ? round(m.topShare, 0) : null, better: 'low', show: v => v.toFixed(0) + '%', target: 'of the changes over twelve months' },
+    ];
+    const groups = [
+        { key: 'code', label: 'The code', sub: 'How hard it is to read and to change.', icon: 'M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5' },
+        { key: 'shape', label: 'Its shape', sub: 'How much there is, and how it holds together.', icon: 'M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0 4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0-5.571 3-5.571-3' },
+        { key: 'tests', label: 'Its tests', sub: 'What protects it.', icon: 'M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z' },
+        { key: 'people', label: 'Its people', sub: 'Who knows it.', icon: 'M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z' },
+    ];
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const day = iso => new Date(iso + 'T00:00:00Z');
+    const month = iso => day(iso).toLocaleDateString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+    // The points of a series: the moments where it has a value.
+    const points = s => moments.map(m => ({ at: m.date, v: s.get(m), lead: m.lead })).filter(p => p.v !== null && p.v !== undefined && !Number.isNaN(p.v));
+    const find = key => series.find(s => s.key === key);
+
+    // move tells how a series went from its first point to its last.
+    function move(s) {
+        const p = points(s);
+        if (p.length < 2) return null;
+        const from = p[0].v, to = p[p.length - 1].v;
+        const shown = s.show(from) !== s.show(to);
+        let way = 'same';
+        if (shown && s.better !== 'none') way = (to < from) === (s.better === 'low') ? 'better' : 'worse';
+        return { from, to, since: p[0].at, way, shown, weight: s.score ? s.score(to) - s.score(from) : 0 };
+    }
+
+    // The series the code is judged on that moved, the heaviest move first.
+    function movers() {
+        return series.filter(s => s.score).map(s => ({ s, m: move(s) })).filter(x => x.m && x.m.shown && Math.abs(x.m.weight) >= 2)
+            .sort((a, b) => Math.abs(b.m.weight) - Math.abs(a.m.weight));
+    }
+
+    // chip says a move in an arrow and a number, green or red by what it means.
+    function chip(s) {
+        const m = move(s);
+        if (!m) return '';
+        if (!m.shown) return '<span class="trend-chip" title="Unchanged since ' + month(m.since) + '">steady</span>';
+        const diff = m.to - m.from;
+        return '<span class="trend-chip ' + (s.better === 'none' ? '' : m.way) + '" title="' + s.show(m.from) + ' in ' + month(m.since) + '">' + (diff > 0 ? '▲' : '▼') + ' ' + s.show(Math.abs(diff)) + '</span>';
+    }
+
+    // jump finds the one step that made most of the way of a series, when
+    // there is one: the month to look at, and its largest commit.
+    function jump(s) {
+        const p = points(s);
+        if (p.length < 4) return null;
+        let total = 0, best = 0, at = 0;
+        for (let i = 1; i < p.length; i++) {
+            const step = Math.abs(p[i].v - p[i - 1].v);
+            total += step;
+            if (step > best) { best = step; at = i; }
+        }
+        if (!at || best < 0.5 * total || s.show(p[at].v) === s.show(p[at - 1].v)) return null;
+        return { i: at, from: p[at - 1], to: p[at], lead: p[at].lead };
+    }
+    function told(s) {
+        const j = jump(s);
+        if (!j) return '';
+        let h = '<b>' + month(j.to.at) + '</b> ' + s.show(j.from.v) + ' → ' + s.show(j.to.v);
+        if (j.lead && j.lead.subject) h += '<span class="block truncate" title="' + esc(j.lead.subject) + ' · ' + esc(j.lead.author) + ' · ' + esc(j.lead.sha.slice(0, 8)) + ' · +' + j.lead.added + ' −' + j.lead.removed + ' lines">Largest commit: ' + esc(j.lead.subject) + '</span>';
+        return h;
+    }
+
+    // chart draws a series in an element, as wide as the element is. With an
+    // axis it says its months and its range; hover tells every point.
+    const drawn = new Map();
+    function chart(el, s, o) {
+        const given = o;
+        // Drawn again whenever its room changes: a grid settles after its cards are filled.
+        if (!drawn.has(el)) { drawn.set(el, 0); new ResizeObserver(() => { if (el.clientWidth !== drawn.get(el)) chart(el, s, given); }).observe(el); }
+        drawn.set(el, el.clientWidth);
+        o = Object.assign({ height: 96, axis: true, mark: true }, o);
+        const p = points(s), m = move(s);
+        el.classList.add('trend-chart');
+        const tone = !m || !m.shown ? 'steady' : s.better === 'none' ? '' : m.way;
+        ['steady', 'better', 'worse'].forEach(c => el.classList.toggle(c, c === tone));
+        if (p.length < 2) { el.innerHTML = ''; return; }
+        const w = Math.max(80, el.clientWidth), h = o.height;
+        const left = 2, right = o.axis ? 38 : 6, top = 8, bottom = o.axis ? 20 : 6;
+        // A line that fills its box whatever it holds makes a mountain of a
+        // tenth of a point: the box spans a seventh of the value at least.
+        let lo = Math.min(...p.map(x => x.v)), hi = Math.max(...p.map(x => x.v));
+        const least = Math.max(Math.abs(hi + lo) / 2 * 0.15, 1e-9);
+        if (hi - lo < least) { const mid = (hi + lo) / 2; lo = mid - least / 2; hi = mid + least / 2; }
+        // And it never touches its edges: a line that ends on the floor reads as a zero.
+        const air = (hi - lo) * (o.axis ? 0.22 : 0.3);
+        lo -= air; hi += air;
+        const t = p.map(q => day(q.at).getTime()), t0 = t[0], t1 = t[t.length - 1];
+        const xt = time => left + (t1 > t0 ? (time - t0) / (t1 - t0) : 1) * (w - left - right);
+        const x = i => xt(t[i]), y = v => top + (hi - v) / (hi - lo) * (h - top - bottom);
+        const floor = h - bottom;
+        let g = '';
+        if (o.axis) {
+            // One tick a month, and as many names as there is room for.
+            const starts = [];
+            const d = new Date(t0); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1);
+            for (; d.getTime() <= t1; d.setUTCMonth(d.getUTCMonth() + 1)) starts.push(new Date(d));
+            const every = Math.max(1, Math.ceil(starts.length / Math.max(2, Math.floor((w - right) / 76))));
+            starts.forEach((start, k) => {
+                const at = xt(start.getTime());
+                g += '<line class="grid" x1="' + at.toFixed(1) + '" x2="' + at.toFixed(1) + '" y1="' + top + '" y2="' + floor + '"/>';
+                if (k % every === 0 && at > 14 && at < w - right - 10) {
+                    const name = start.toLocaleDateString('en', { month: 'short', timeZone: 'UTC' }) + (start.getUTCMonth() === 0 || k === 0 ? ' ' + start.getUTCFullYear() : '');
+                    g += '<text text-anchor="middle" x="' + at.toFixed(1) + '" y="' + (h - 5) + '">' + name + '</text>';
+                }
+            });
+            g += '<line class="base" x1="' + left + '" x2="' + (w - right) + '" y1="' + floor + '" y2="' + floor + '"/>';
+            const high = Math.max(...p.map(q => q.v)), low = Math.min(...p.map(q => q.v));
+            g += '<text x="' + (w - right + 7) + '" y="' + (y(high) + 3.5).toFixed(1) + '">' + s.show(high) + '</text>';
+            if (s.show(low) !== s.show(high)) g += '<text x="' + (w - right + 7) + '" y="' + (y(low) + 3.5).toFixed(1) + '">' + s.show(low) + '</text>';
+            if (s.goal !== undefined && s.goal > lo && s.goal < hi) g += '<line class="goal" x1="' + left + '" x2="' + (w - right) + '" y1="' + y(s.goal).toFixed(1) + '" y2="' + y(s.goal).toFixed(1) + '"><title>Target</title></line>';
+        }
+        const line = p.map((q, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(q.v).toFixed(1)).join(' ');
+        g += '<path class="area" d="' + line + ' L' + x(p.length - 1).toFixed(1) + ' ' + floor + ' L' + x(0).toFixed(1) + ' ' + floor + ' Z"/>';
+        const j = o.mark ? jump(s) : null;
+        if (j) g += '<line class="mark" x1="' + x(j.i).toFixed(1) + '" x2="' + x(j.i).toFixed(1) + '" y1="2" y2="' + floor + '"/>';
+        g += '<line class="guide" y1="' + top + '" y2="' + floor + '" style="display:none"/><path class="line" d="' + line + '"/>';
+        if (j) g += '<circle class="mark-dot" cx="' + x(j.i).toFixed(1) + '" cy="' + y(j.to.v).toFixed(1) + '" r="4.5"/>';
+        g += '<circle class="last" cx="' + x(p.length - 1).toFixed(1) + '" cy="' + y(p[p.length - 1].v).toFixed(1) + '" r="4"/>';
+        el.innerHTML = '<svg height="' + h + '" role="img" aria-label="' + esc(s.label) + ' from ' + month(p[0].at) + ' to ' + month(p[p.length - 1].at) + '">' + g + '</svg>';
+        if (!o.hover) return;
+        const svg = el.firstChild, guide = svg.querySelector('.guide');
+        svg.style.cursor = 'crosshair';
+        svg.onmousemove = e => {
+            const at = e.clientX - svg.getBoundingClientRect().left;
+            let near = 0;
+            for (let i = 1; i < p.length; i++) if (Math.abs(x(i) - at) < Math.abs(x(near) - at)) near = i;
+            guide.setAttribute('x1', x(near)); guide.setAttribute('x2', x(near)); guide.style.display = '';
+            o.hover(p[near]);
+        };
+        svg.onmouseleave = () => { guide.style.display = 'none'; o.hover(null); };
+    }
+
+    // tip is the mark that explains a series when it is pointed at.
+    const tip = s => s.help ? '<span class="text-slate-300 text-xs" tabindex="0" data-tip="' + esc(s.help) + '">&#9432;</span>' : '';
+
+    return { tip, moments, series, groups, find, points, move, movers, chip, jump, told, chart, month, esc };
+})();
+</script>

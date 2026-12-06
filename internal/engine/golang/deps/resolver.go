@@ -110,6 +110,13 @@ func (r *scopedFileDependencyResolver) Resolve(source *pb.File, dep *pb.StmtExte
 	if targets := r.packages.Get(importPath); len(targets) > 0 {
 		return targets, true
 	}
+	// Under a go.mod, the import path says everything: what is not a package
+	// of an analyzed module is a library, however its path ends. Guessing by
+	// suffix there binds "github.com/cli/go-gh/v2/pkg/auth" to the pkg/auth
+	// of the project itself.
+	if r.moduleOfFile[source.GetPath()] != "" {
+		return nil, true
+	}
 
 	// Longest first, so "example.com/demo/internal/model" prefers a package
 	// sitting in ".../demo/internal/model" over one in ".../model". The last

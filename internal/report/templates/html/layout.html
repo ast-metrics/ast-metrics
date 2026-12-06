@@ -723,8 +723,20 @@
                         <span>Overview</span>
                     </a>
 
+                    {% if hasTrends %}
+                    <a href="trends{{ scopeSuffix }}.html"
+                       class="nav-link {% if page == 'trends.html' %}nav-link--active{% endif %}"
+                               data-nav-tip="How the numbers of the overview moved over the last year."
+                       {% if page == 'trends.html' %}aria-current="page"{% endif %}>
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941" />
+                        </svg>
+                        <span>Trends</span>
+                    </a>
+                    {% endif %}
+
                     {% set inCode = page == 'explorer.html' or page == 'classes.html' or page == 'metrics.html' or page == 'testquality.html' %}
-                    {% set inArchi = page == 'dependencies.html' or page == 'communities.html' or page == 'classification.html' %}
+                    {% set inArchi = page == 'architecture.html' or page == 'dependencies.html' or page == 'communities.html' or page == 'classification.html' %}
                     {% set inHealth = page == 'linters.html' or page == 'risks.html' %}
 
                     <!-- What the code is made of -->
@@ -762,6 +774,10 @@
                             </svg>
                         </summary>
                         <div class="nav-sublist">
+                            {% if hasArchitecture %}
+                            <a href="architecture{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'architecture.html' %}nav-sublink--active{% endif %}" data-nav-tip="The components in layers, what runs against them, the way out, and how it got there."
+                               {% if page == 'architecture.html' %}aria-current="page"{% endif %}>Map and history</a>
+                            {% endif %}
                             <a href="dependencies{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'dependencies.html' %}nav-sublink--active{% endif %}" data-nav-tip="Who depends on whom, package by package."
                                {% if page == 'dependencies.html' %}aria-current="page"{% endif %}>Dependencies</a>
                             <a href="communities{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'communities.html' %}nav-sublink--active{% endif %}" data-nav-tip="The modules the code forms on its own, where they leak, what to cut first. Advanced."
@@ -966,7 +982,7 @@
         <main class="col-span-full lg:col-span-6">
             <div class="report-canvas py-8 px-6 md:px-8">
 
-                <script src="{{ dataScriptPath }}"></script>
+                {% if page != "architecture.html" %}<script src="{{ dataScriptPath }}"></script>{% endif %}
                 {% if linterScriptPath and page == "linters.html" %}<script src="{{ linterScriptPath }}"></script>{% endif %}
 
                 {% block content %}{% endblock %}
@@ -974,7 +990,7 @@
 
         </main>
 
-        {% include "partials/file_explorer_sidebar.html" %}
+        {% if page != "architecture.html" %}{% include "partials/file_explorer_sidebar.html" %}{% endif %}
     </div>
 
 
