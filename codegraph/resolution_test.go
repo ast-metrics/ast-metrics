@@ -142,3 +142,23 @@ func TestPhpResolvesAnUnqualifiedNameInItsNamespace(t *testing.T) {
 		"src/Exception/InvalidArgumentException.php": nil,
 	})
 }
+
+// Found on axum: an item two paths re-export resolved to one or the other
+// from one run to the next.
+func TestRustReadsTheSameGraphEveryTime(t *testing.T) {
+	files := map[string]string{
+		"a/Cargo.toml":   "[package]\nname = \"a\"\n",
+		"a/src/lib.rs":   "pub mod serve;\npub mod user;\npub use self::serve::serve;\npub use b::serve::serve as other;\n",
+		"a/src/serve.rs": "pub use b::serve::{serve, Listener};\npub fn local() {}\n",
+		"a/src/user.rs":  "use crate::serve;\nuse crate::serve::Listener;\npub fn run(l: Listener) { serve(l); }\n",
+		"b/Cargo.toml":   "[package]\nname = \"b\"\n",
+		"b/src/lib.rs":   "pub mod serve;\n",
+		"b/src/serve.rs": "pub struct Listener;\npub fn serve(_l: Listener) {}\n",
+	}
+	first := imports(t, files).Imports
+	for i := 0; i < 25; i++ {
+		if again := imports(t, files).Imports; !reflect.DeepEqual(first, again) {
+			t.Fatalf("run %d read %v, the first read %v", i+2, again, first)
+		}
+	}
+}
