@@ -83,8 +83,14 @@ func newModuleNamespace(file *pb.File, adapter *TreeSitterAdapter, n *sitter.Nod
 	if short == "" {
 		return nil
 	}
-	if chain := adapter.moduleClassChain(n); chain != "" && !strings.Contains(qualified, "::") {
-		qualified = adapter.qualify(chain, short)
+	// The qualified name must include the enclosing module/class chain, exactly
+	// as moduleClassChain does for the classes and methods declared inside this
+	// module. Otherwise a `module A::B` nested in another module or class gets a
+	// name that disagrees with the qualified names of its own contents (which
+	// include the chain), and the reparenting leaves the module empty while its
+	// classes stay in the outer scope.
+	if chain := adapter.moduleClassChain(n); chain != "" {
+		qualified = adapter.qualify(chain, qualified)
 	}
 	ns := &pb.StmtNamespace{
 		Name:        &pb.Name{Short: short, Qualified: qualified},

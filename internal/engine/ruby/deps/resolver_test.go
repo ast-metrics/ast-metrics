@@ -101,6 +101,30 @@ func TestAmbiguousConstantStaysUnresolved(t *testing.T) {
 	}
 }
 
+func TestQualifiedForeignConstantDoesNotFallBackToShortName(t *testing.T) {
+	user := &pb.File{
+		Path:                "/app/user.rb",
+		ProgrammingLanguage: Language,
+		Stmts:               &pb.Stmts{StmtClass: []*pb.StmtClass{{Name: &pb.Name{Short: "User", Qualified: "User"}}}},
+	}
+	svc := &pb.File{
+		Path:                "/app/svc.rb",
+		ProgrammingLanguage: Language,
+		Stmts: &pb.Stmts{StmtExternalDependencies: []*pb.StmtExternalDependency{{
+			ClassName: "User",
+			Namespace: "SomeGem",
+		}}},
+	}
+	scoped := NewFileDependencyResolver().ForFiles([]*pb.File{user, svc})
+	got, handled := scoped.Resolve(svc, svc.Stmts.StmtExternalDependencies[0])
+	if !handled {
+		t.Fatal("constant was not claimed")
+	}
+	if len(got) != 0 {
+		t.Fatalf("SomeGem::User resolved to %v; a foreign namespace must not fall back to the project's User", got)
+	}
+}
+
 func TestBareRequireIsAStandardLibrary(t *testing.T) {
 	source := &pb.File{
 		Path:                "/app/app.rb",

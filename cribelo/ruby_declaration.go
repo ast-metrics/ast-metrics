@@ -75,13 +75,11 @@ func rubySymbolVisibilityAfter(lines []string, defStart int, method string) stri
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		if i+1 != defStart {
-			if strings.HasPrefix(trimmed, "def ") || rubyInlineVisDef.MatchString(trimmed) {
-				return ""
-			}
-			if strings.HasPrefix(trimmed, "class ") || strings.HasPrefix(trimmed, "module ") {
-				return ""
-			}
+		if strings.HasPrefix(trimmed, "def ") || rubyInlineVisDef.MatchString(trimmed) {
+			return ""
+		}
+		if strings.HasPrefix(trimmed, "class ") || strings.HasPrefix(trimmed, "module ") {
+			return ""
 		}
 		if !rubySymbolVisibility.MatchString(trimmed) {
 			continue

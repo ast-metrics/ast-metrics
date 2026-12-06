@@ -406,6 +406,51 @@ func TestFactMarkdown(t *testing.T) {
 	assert.Equal(t, []Fact{fact}, FactsOf([]Fact{fact, {Path: "b.go"}}, "a.go"))
 }
 
+func TestRubySymbolVisibilityAfterCurrentBehavior(t *testing.T) {
+	// A method hidden by a following `private :sym` symbol list.
+	symbol := []string{
+		"class Foo",
+		"  def foo",
+		"  end",
+		"  private :foo",
+		"end",
+	}
+	assert.False(t, isExported("Ruby", "Foo::foo", declarationOf("Ruby", symbol, 2)))
+
+	// A method under a sticky `private` section.
+	section := []string{
+		"class Foo",
+		"  private",
+		"  def secret",
+		"  end",
+		"end",
+	}
+	assert.False(t, isExported("Ruby", "Foo::secret", declarationOf("Ruby", section, 3)))
+
+	// A normal public method.
+	public := []string{
+		"class Foo",
+		"  def run",
+		"  end",
+		"end",
+	}
+	assert.True(t, isExported("Ruby", "Foo::run", declarationOf("Ruby", public, 2)))
+
+	// An intervening def stops a later `private :first` from hiding `first`:
+	// the symbol list only governs the immediately preceding def.
+	intervening := []string{
+		"class Foo",
+		"  def first",
+		"  end",
+		"  def second",
+		"  end",
+		"  private :second",
+		"end",
+	}
+	assert.True(t, isExported("Ruby", "Foo::first", declarationOf("Ruby", intervening, 2)))
+	assert.False(t, isExported("Ruby", "Foo::second", declarationOf("Ruby", intervening, 4)))
+}
+
 func TestRubySymbolVisibilitySetterAndOperator(t *testing.T) {
 	lines := []string{
 		"class Foo",

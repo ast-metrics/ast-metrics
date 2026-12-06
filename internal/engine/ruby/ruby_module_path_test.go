@@ -20,6 +20,23 @@ func TestModuleQualifiedPath(t *testing.T) {
 	assert.Equal(t, "A::B::C", ns.Stmts.StmtClass[0].Name.Qualified)
 }
 
+// A `module A::B` written inside another module or class must be qualified with
+// the enclosing chain, the same way the classes and methods it declares are.
+// Otherwise the module namespace disagrees with its own contents and the
+// reparenting leaves it empty while its class stays in the outer scope.
+func TestNestedQualifiedModuleKeepsEnclosingChain(t *testing.T) {
+	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "module C\n  module A::B\n    class D\n    end\n  end\nend\n")
+	require.NoError(t, err)
+	require.Len(t, file.Stmts.StmtNamespace, 1)
+	outer := file.Stmts.StmtNamespace[0]
+	require.Equal(t, "C", outer.Name.Qualified)
+	require.Len(t, outer.Stmts.StmtNamespace, 1)
+	inner := outer.Stmts.StmtNamespace[0]
+	assert.Equal(t, "C::A::B", inner.Name.Qualified)
+	require.Len(t, inner.Stmts.StmtClass, 1)
+	assert.Equal(t, "C::A::B::D", inner.Stmts.StmtClass[0].Name.Qualified)
+}
+
 func TestSingletonMethodQualified(t *testing.T) {
 	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "class Foo\n  def self.bar; end\nend\n")
 	require.NoError(t, err)

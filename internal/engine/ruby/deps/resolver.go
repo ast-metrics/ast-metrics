@@ -130,9 +130,11 @@ func (r *scopedFileDependencyResolver) relative(source, spec string) []string {
 func (r *scopedFileDependencyResolver) resolveType(dep *pb.StmtExternalDependency) []string {
 	name := dep.GetClassName()
 	if ns := dep.GetNamespace(); ns != "" {
-		if targets := r.types.Get(ns + "::" + name); len(targets) > 0 {
-			return targets
-		}
+		// A qualified constant names its namespace exactly. When the project
+		// does not declare it, the constant is foreign (a gem's, e.g.
+		// SomeGem::User) and must not fall back to a project type that merely
+		// shares the leaf name.
+		return r.types.Get(ns + "::" + name)
 	}
 	if from := dep.GetFrom(); from != "" {
 		for scope := from; scope != ""; scope = parentScope(scope) {

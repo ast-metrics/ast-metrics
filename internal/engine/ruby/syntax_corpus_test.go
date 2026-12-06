@@ -90,7 +90,6 @@ func TestTreeSitterSyntaxCorpus(t *testing.T) {
 
 	var gaps []string
 	for _, c := range syntaxCases {
-		c := c
 		t.Run(c.name, func(t *testing.T) {
 			tree := parser.Parse([]byte(c.src), nil)
 			if tree == nil {

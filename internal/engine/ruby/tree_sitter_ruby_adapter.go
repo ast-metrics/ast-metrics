@@ -342,6 +342,11 @@ func (a *TreeSitterAdapter) IsGrouping(n *sitter.Node) bool {
 	return n != nil && n.Kind() == "parenthesized_statements"
 }
 
+// SameLineElseIf marks Ruby's brace-less grammar: an `else` whose `if` opens on
+// a later row is a nested if, not an else-if continuation (see Treesitter's
+// SameLineElseIf).
+func (a *TreeSitterAdapter) SameLineElseIf() {}
+
 // rubyStatements maps the Ruby grammar onto the shared logical-lines model.
 //
 // There is no expression_statement node: a bare call or literal is an
@@ -695,12 +700,18 @@ func (a *TreeSitterAdapter) ExtractMethodCalls(src []byte, startLine, endLine in
 	return calls
 }
 
+// operatorName reports whether a method name is a pure symbol (an operator
+// such as "+", "[]" or "<=>") rather than a named method. A name is named iff
+// it holds an identifier character: setters ("x=") and bang/question methods
+// ("save!", "empty?") carry a letter, the symbolic operators carry none. So
+// "!", "?" and "=" must not count as name characters, or the comparison and
+// assignment operators ("==", "<=>", "=~") read as named calls.
 func operatorName(name string) bool {
 	if name == "" {
 		return false
 	}
 	for _, r := range name {
-		if r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '!' || r == '?' || r == '=' {
+		if r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
 			return false
 		}
 	}
