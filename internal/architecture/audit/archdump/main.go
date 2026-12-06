@@ -1,0 +1,91 @@
+// Command archdump writes what the architecture reads of a project as JSON:
+// the files, the imports resolved between them, and the layers of the map.
+// It is what the readings are checked against reference tools with.
+//
+//	go run ./internal/architecture/audit/archdump [-cover a,b,c] <path>
+//
+// -cover levels the given directories instead of the components of the map,
+// to compare with layers a project declares.
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
+	"github.com/ast-metrics/ast-metrics/internal/architecture/repo"
+)
+
+type node struct {
+	ID    string `json:"id"`
+	Level int    `json:"level"`
+	Group int    `json:"group"`
+	Files int    `json:"files"`
+}
+
+type edge struct {
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Imports int    `json:"imports"`
+	Back    bool   `json:"back"`
+}
+
+type dump struct {
+	Root      string              `json:"root"`
+	Files     []string            `json:"files"`
+	Tests     []string            `json:"tests"`
+	Imports   map[string][]string `json:"imports"`
+	Libraries map[string][]string `json:"libraries"`
+	Nodes     []node              `json:"nodes"`
+	Edges     []edge              `json:"edges"`
+}
+
+func main() {
+	cover := flag.String("cover", "", "directories to level, comma separated, instead of the map")
+	flag.Parse()
+	if flag.NArg() != 1 {
+		fmt.Fprintln(os.Stderr, "usage: archdump [-cover a,b,c] <path>")
+		os.Exit(2)
+	}
+	r, err := repo.Open(flag.Arg(0))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	graph, err := r.Tree()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	out := dump{Root: r.Root, Imports: graph.Imports, Libraries: graph.Libraries}
+	for _, f := range graph.Files {
+		if f.Test {
+			out.Tests = append(out.Tests, f.Path)
+		}
+		out.Files = append(out.Files, f.Path)
+	}
+	m := arch.Build(graph, arch.Options{})
+	view := m.Map("", 20)
+	if *cover != "" {
+		ids := strings.Split(*cover, ",")
+		sort.Strings(ids)
+		view = m.Cover("", ids)
+	}
+	layers := view.Layers()
+	for i, n := range view.Nodes {
+		out.Nodes = append(out.Nodes, node{ID: n.ID, Level: layers.Level[i], Group: layers.Group[i], Files: n.Files})
+	}
+	for i, e := range view.Edges {
+		out.Edges = append(out.Edges, edge{From: view.Nodes[e.From].ID, To: view.Nodes[e.To].ID, Imports: e.Imports, Back: layers.Back[i]})
+	}
+	encoder := json.NewEncoder(os.Stdout)
+	encoder.SetIndent("", " ")
+	if err := encoder.Encode(out); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

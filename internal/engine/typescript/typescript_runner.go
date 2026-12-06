@@ -97,9 +97,14 @@ func (r TypeScriptRunner) nameTheModuleAfterItsPath(file *pb.File, path string) 
 		return
 	}
 	engine.RenameNamespace(file, location.Module)
+	// A dependency may be listed at more than one scope: anchoring it twice
+	// would read the root of the package, spelled ".", as the directory of
+	// the file.
+	anchored := make(map[*pb.StmtExternalDependency]bool)
 	for _, dependency := range engine.DependenciesAtEveryScope(file) {
-		if dependency != nil && dependency.Namespace != "" {
-			dependency.Namespace = module.Anchor(location, dependency.Namespace)
+		if dependency != nil && dependency.Namespace != "" && !anchored[dependency] {
+			anchored[dependency] = true
+			dependency.Namespace = module.Anchor(location, module.Outside(location, dependency.Namespace))
 		}
 	}
 }

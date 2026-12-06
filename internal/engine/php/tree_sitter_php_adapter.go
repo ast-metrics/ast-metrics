@@ -323,6 +323,46 @@ func (a *TreeSitterAdapter) Imports(n *sitter.Node) []Treesitter.ImportItem {
 			typesUnder(x.NamedChild(i))
 		}
 	}
+	// valuesUnder collects the classes named by the expressions under a
+	// node that no statement holds: the default value of a parameter or a
+	// property, the value of a constant, the arguments of an attribute.
+	var valuesUnder func(x *sitter.Node)
+	valuesUnder = func(x *sitter.Node) {
+		if x == nil {
+			return
+		}
+		switch x.Kind() {
+		case "object_creation_expression", "scoped_call_expression", "class_constant_access_expression", "scoped_property_access_expression":
+			if x.NamedChildCount() > 0 {
+				typeName(x.NamedChild(0))
+			}
+		case "anonymous_function", "anonymous_function_creation_expression", "arrow_function", "anonymous_class":
+			// visited on their own
+			return
+		}
+		for i := uint(0); i < x.NamedChildCount(); i++ {
+			valuesUnder(x.NamedChild(i))
+		}
+	}
+	// defaultsUnder reads the default values of a parameter list.
+	defaultsUnder := func(params *sitter.Node) {
+		if params == nil {
+			return
+		}
+		for i := uint(0); i < params.NamedChildCount(); i++ {
+			param := params.NamedChild(i)
+			for j := uint(0); j < param.NamedChildCount(); j++ {
+				switch ch := param.NamedChild(j); ch.Kind() {
+				case "named_type", "optional_type", "union_type", "intersection_type", "disjunctive_normal_form_type", "primitive_type", "variable_name", "visibility_modifier", "readonly_modifier":
+				case "attribute_list":
+					a.attributeNames(ch, &names)
+					valuesUnder(ch)
+				default:
+					valuesUnder(ch)
+				}
+			}
+		}
+	}
 	switch n.Kind() {
 	case "class_declaration", "enum_declaration", "trait_declaration", "interface_declaration":
 		// the declaration itself: what it extends and implements, and its
@@ -334,6 +374,21 @@ func (a *TreeSitterAdapter) Imports(n *sitter.Node) []Treesitter.ImportItem {
 				namesUnder(ch)
 			case "attribute_list":
 				a.attributeNames(ch, &names)
+				valuesUnder(ch)
+			}
+		}
+	case "const_declaration", "enum_case":
+		// the value of a constant, and its attributes
+		for i := uint(0); i < n.NamedChildCount(); i++ {
+			ch := n.NamedChild(i)
+			switch ch.Kind() {
+			case "named_type", "optional_type", "union_type", "intersection_type", "disjunctive_normal_form_type":
+				typesUnder(ch)
+			case "attribute_list":
+				a.attributeNames(ch, &names)
+				valuesUnder(ch)
+			default:
+				valuesUnder(ch)
 			}
 		}
 	case "method_declaration", "function_definition":
@@ -346,18 +401,28 @@ func (a *TreeSitterAdapter) Imports(n *sitter.Node) []Treesitter.ImportItem {
 				continue
 			case "attribute_list":
 				a.attributeNames(ch, &names)
+				valuesUnder(ch)
+			case "formal_parameters":
+				typesUnder(ch)
+				defaultsUnder(ch)
 			default:
 				typesUnder(ch)
 			}
 		}
-	case "arrow_function", "anonymous_function_creation_expression":
+	case "arrow_function", "anonymous_function", "anonymous_function_creation_expression":
 		// the closure is a node of the body: its signature is read here, its
 		// own body is visited after it
 		for i := uint(0); i < n.NamedChildCount(); i++ {
 			ch := n.NamedChild(i)
 			switch ch.Kind() {
-			case "formal_parameters", "named_type", "optional_type", "union_type", "intersection_type", "disjunctive_normal_form_type":
+			case "formal_parameters":
 				typesUnder(ch)
+				defaultsUnder(ch)
+			case "named_type", "optional_type", "union_type", "intersection_type", "disjunctive_normal_form_type":
+				typesUnder(ch)
+			case "attribute_list":
+				a.attributeNames(ch, &names)
+				valuesUnder(ch)
 			}
 		}
 	case "property_declaration":
@@ -368,6 +433,10 @@ func (a *TreeSitterAdapter) Imports(n *sitter.Node) []Treesitter.ImportItem {
 				typesUnder(ch)
 			case "attribute_list":
 				a.attributeNames(ch, &names)
+				valuesUnder(ch)
+			case "property_element":
+				// the default value
+				valuesUnder(ch)
 			}
 		}
 	case "catch_clause":
@@ -395,6 +464,17 @@ func (a *TreeSitterAdapter) Imports(n *sitter.Node) []Treesitter.ImportItem {
 			switch first.Kind() {
 			case "name", "qualified_name":
 				names = append(names, a.text(first))
+			case "anonymous_class":
+				// new class extends Base implements Contract {}
+				for i := uint(0); i < first.NamedChildCount(); i++ {
+					switch ch := first.NamedChild(i); ch.Kind() {
+					case "base_clause", "class_interface_clause":
+						namesUnder(ch)
+					case "attribute_list":
+						a.attributeNames(ch, &names)
+						valuesUnder(ch)
+					}
+				}
 			case "attribute_list", "base_clause", "class_interface_clause":
 				for i := uint(0); i < n.NamedChildCount(); i++ {
 					ch := n.NamedChild(i)
@@ -490,13 +570,9 @@ func (a *TreeSitterAdapter) resolveClassName(name string) string {
 			return full + name[i:]
 		}
 	}
-	// a few classes of the global namespace, written without a leading
-	// backslash by habit: kept as they are, so that a file that forgot the
-	// backslash still points at the class it means
-	switch name {
-	case "stdClass", "InvalidArgumentException":
-		return name
-	}
+	// PHP resolves an unqualified class name in the current namespace, and
+	// never falls back to the global one: InvalidArgumentException written
+	// in App\Exception is App\Exception\InvalidArgumentException.
 	if a.ns != "" {
 		return a.ns + "\\" + name
 	}
