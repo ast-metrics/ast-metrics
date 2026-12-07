@@ -90,6 +90,30 @@ func TestDefineMethodBlockIsAFunction(t *testing.T) {
 	assert.Equal(t, int32(2), fn[0].Stmts.Analyze.Complexity.GetCyclomatic())
 }
 
+func TestDefineMethodLambdaArgIsAFunction(t *testing.T) {
+	// A method can also be defined with a lambda-like second argument instead of
+	// a trailing block; all four forms carry the method body and parameters.
+	cases := map[string]string{
+		"arrow":    "define_method(:dynamic, ->(arg) {\n    if arg\n      1\n    end\n  })",
+		"lambda":   "define_method(:dynamic, lambda { |arg|\n    if arg\n      1\n    end\n  })",
+		"proc":     "define_method(:dynamic, proc { |arg|\n    if arg\n      1\n    end\n  })",
+		"Proc.new": "define_method(:dynamic, Proc.new { |arg|\n    if arg\n      1\n    end\n  })",
+	}
+	for name, call := range cases {
+		t.Run(name, func(t *testing.T) {
+			file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "class C\n  "+call+"\nend\n")
+			require.NoError(t, err)
+			analyzer.AnalyzeFile(file)
+			fn := engine.GetFunctionsInFile(file)
+			require.Len(t, fn, 1)
+			assert.Equal(t, "dynamic", fn[0].Name.Short)
+			assert.Equal(t, int32(2), fn[0].Stmts.Analyze.Complexity.GetCyclomatic())
+			require.Len(t, fn[0].Parameters, 1)
+			assert.Equal(t, "arg", fn[0].Parameters[0].Name)
+		})
+	}
+}
+
 func TestAssignmentOperatorsReachHalstead(t *testing.T) {
 	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "def f(a)\n  @a = 1\n  a += 1\nend\n")
 	require.NoError(t, err)

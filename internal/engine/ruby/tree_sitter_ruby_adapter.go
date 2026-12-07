@@ -76,7 +76,56 @@ func (a *TreeSitterAdapter) isDefineMethodCall(n *sitter.Node) bool {
 	default:
 		return false
 	}
-	return a.blockChild(n) != nil
+	return a.defineMethodBlock(n) != nil
+}
+
+// defineMethodBlock returns the block that carries a define_method body. The
+// method may be defined with a trailing block or with a lambda-like second
+// argument: `-> {}`, `lambda {}`, `proc {}` or `Proc.new {}`.
+func (a *TreeSitterAdapter) defineMethodBlock(n *sitter.Node) *sitter.Node {
+	if blk := a.blockChild(n); blk != nil {
+		return blk
+	}
+	arg := a.argument(n, 1)
+	if arg == nil {
+		return nil
+	}
+	if arg.Kind() == "lambda" {
+		return arg.ChildByFieldName("body")
+	}
+	if arg.Kind() == "call" && a.isLambdaLikeCall(arg) {
+		return a.blockChild(arg)
+	}
+	return nil
+}
+
+// isLambdaLikeCall reports whether n is a bare `lambda` / `proc` call or
+// `Proc.new`, which turn their block into a callable object.
+func (a *TreeSitterAdapter) isLambdaLikeCall(n *sitter.Node) bool {
+	m := n.ChildByFieldName("method")
+	if m == nil {
+		return false
+	}
+	switch a.text(m) {
+	case "lambda", "proc":
+		if r := n.ChildByFieldName("receiver"); r != nil && a.text(r) != "Kernel" {
+			return false
+		}
+		return true
+	case "new":
+		r := n.ChildByFieldName("receiver")
+		return r != nil && a.text(r) == "Proc"
+	}
+	return false
+}
+
+// argument returns the nth named argument of a call, or nil.
+func (a *TreeSitterAdapter) argument(n *sitter.Node, i int) *sitter.Node {
+	args := n.ChildByFieldName("arguments")
+	if args == nil || i < 0 || i >= int(args.NamedChildCount()) {
+		return nil
+	}
+	return args.NamedChild(uint(i))
 }
 
 // blockChild returns the `block` / `do_block` child of a call node.
@@ -159,7 +208,7 @@ func (a *TreeSitterAdapter) NodeBody(n *sitter.Node) *sitter.Node {
 		return nil
 	}
 	if a.isDefineMethodCall(n) {
-		if blk := a.blockChild(n); blk != nil {
+		if blk := a.defineMethodBlock(n); blk != nil {
 			if body := blk.ChildByFieldName("body"); body != nil {
 				return body
 			}
@@ -180,7 +229,14 @@ func (a *TreeSitterAdapter) NodeParams(n *sitter.Node) *sitter.Node {
 		return nil
 	}
 	if a.isDefineMethodCall(n) {
-		if blk := a.blockChild(n); blk != nil {
+		// `->(arg) {}` keeps its parameters on the lambda node; the other
+		// lambda-like forms keep them on the block.
+		if arg := a.argument(n, 1); arg != nil && arg.Kind() == "lambda" {
+			if p := arg.ChildByFieldName("parameters"); p != nil {
+				return p
+			}
+		}
+		if blk := a.defineMethodBlock(n); blk != nil {
 			if p := blk.ChildByFieldName("parameters"); p != nil {
 				return p
 			}
