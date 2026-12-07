@@ -56,7 +56,66 @@ func (a *TreeSitterAdapter) IsClass(n *sitter.Node) bool {
 	// Keyword tokens share Kind() "class" with the named class node.
 	return n != nil && n.IsNamed() && rubyClasses.Has(n)
 }
-func (a *TreeSitterAdapter) IsFunction(n *sitter.Node) bool { return rubyFunctions.Has(n) }
+func (a *TreeSitterAdapter) IsFunction(n *sitter.Node) bool {
+	return rubyFunctions.Has(n) || a.isDefineMethodCall(n)
+}
+
+// isDefineMethodCall reports whether n is a `define_method` / `define_singleton_method`
+// call that carries a block. Ruby defines a method at runtime from that block, so the
+// block is a method of its own and is treated as a function (as RuboCop's `dynamic`).
+func (a *TreeSitterAdapter) isDefineMethodCall(n *sitter.Node) bool {
+	if n == nil || n.Kind() != "call" {
+		return false
+	}
+	m := n.ChildByFieldName("method")
+	if m == nil {
+		return false
+	}
+	switch a.text(m) {
+	case "define_method", "define_singleton_method":
+	default:
+		return false
+	}
+	return a.blockChild(n) != nil
+}
+
+// blockChild returns the `block` / `do_block` child of a call node.
+func (a *TreeSitterAdapter) blockChild(n *sitter.Node) *sitter.Node {
+	if blk := n.ChildByFieldName("block"); blk != nil {
+		return blk
+	}
+	for i := uint(0); i < n.ChildCount(); i++ {
+		if k := n.Child(i).Kind(); k == "block" || k == "do_block" {
+			return n.Child(i)
+		}
+	}
+	return nil
+}
+
+// defineMethodName reads the method name from the first argument of a define_method
+// call: `:foo` -> "foo", `"foo"` -> "foo", falling back to "dynamic".
+func (a *TreeSitterAdapter) defineMethodName(n *sitter.Node) string {
+	args := n.ChildByFieldName("arguments")
+	if args != nil {
+		for i := uint(0); i < args.NamedChildCount(); i++ {
+			arg := args.NamedChild(i)
+			if arg == nil {
+				continue
+			}
+			switch arg.Kind() {
+			case "simple_symbol", "symbol":
+				if s := strings.TrimPrefix(a.text(arg), ":"); s != "" {
+					return s
+				}
+			case "string":
+				if s := a.stringValue(arg); s != "" {
+					return s
+				}
+			}
+		}
+	}
+	return "dynamic"
+}
 
 func (a *TreeSitterAdapter) text(n *sitter.Node) string {
 	if n == nil || a.src == nil {
@@ -68,6 +127,9 @@ func (a *TreeSitterAdapter) text(n *sitter.Node) string {
 func (a *TreeSitterAdapter) NodeName(n *sitter.Node) string {
 	if n == nil {
 		return ""
+	}
+	if a.isDefineMethodCall(n) {
+		return a.defineMethodName(n)
 	}
 	if name := n.ChildByFieldName("name"); name != nil {
 		return a.constLeaf(name)
@@ -96,6 +158,17 @@ func (a *TreeSitterAdapter) NodeBody(n *sitter.Node) *sitter.Node {
 	if n == nil {
 		return nil
 	}
+	if a.isDefineMethodCall(n) {
+		if blk := a.blockChild(n); blk != nil {
+			if body := blk.ChildByFieldName("body"); body != nil {
+				return body
+			}
+			if bb := firstChildOfType(blk, "block_body"); bb != nil {
+				return bb
+			}
+			return firstChildOfType(blk, "body_statement")
+		}
+	}
 	if body := n.ChildByFieldName("body"); body != nil {
 		return body
 	}
@@ -105,6 +178,14 @@ func (a *TreeSitterAdapter) NodeBody(n *sitter.Node) *sitter.Node {
 func (a *TreeSitterAdapter) NodeParams(n *sitter.Node) *sitter.Node {
 	if n == nil {
 		return nil
+	}
+	if a.isDefineMethodCall(n) {
+		if blk := a.blockChild(n); blk != nil {
+			if p := blk.ChildByFieldName("parameters"); p != nil {
+				return p
+			}
+			return firstChildOfType(blk, "block_parameters")
+		}
 	}
 	if p := n.ChildByFieldName("parameters"); p != nil {
 		return p
@@ -311,6 +392,11 @@ var rubyDecisions = &Treesitter.DecisionSpec{
 	Ops:      []string{"&&", "||", "and", "or"},
 	Shorthand: []string{
 		"if_modifier", "unless_modifier", "while_modifier", "until_modifier", "rescue_modifier",
+		// A safe-navigation call (`x&.y`) and a short-circuit assignment (`x ||= y`,
+		// `x &&= y`) open a branch, so they count for cyclomatic complexity, but
+		// they read as one expression: cognitive complexity neither counts nor
+		// nests them (SonarSource's null-coalescing rule).
+		"call", "operator_assignment",
 	},
 }
 
@@ -324,6 +410,23 @@ func (a *TreeSitterAdapter) Decision(n *sitter.Node) Treesitter.DecisionKind {
 			switch p.Kind() {
 			case "case", "case_match":
 				return Treesitter.DecDefault
+			}
+		}
+	}
+	// Safe navigation (`x&.y`) and short-circuit assignment (`x ||= y`, `x &&= y`)
+	// are real branches. The grammar spells them as a `call` / `operator_assignment`
+	// carrying an `operator` field rather than as a dedicated decision node, so they
+	// are recognised here. They count +1 cyclomatic and 0 cognitive (see Shorthand).
+	switch n.Kind() {
+	case "call":
+		if op := n.ChildByFieldName("operator"); op != nil && a.text(op) == "&." {
+			return Treesitter.DecIf
+		}
+	case "operator_assignment":
+		if op := n.ChildByFieldName("operator"); op != nil {
+			switch a.text(op) {
+			case "||=", "&&=":
+				return Treesitter.DecIf
 			}
 		}
 	}

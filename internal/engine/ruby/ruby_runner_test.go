@@ -48,13 +48,46 @@ func TestModifierIfIsADecision(t *testing.T) {
 	assert.Equal(t, int32(2), fn[0].Stmts.Analyze.Complexity.GetCyclomatic())
 }
 
-func TestOrWriteIsNotALogicalDecision(t *testing.T) {
+func TestOrWriteIsADecision(t *testing.T) {
 	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "def f\n  a ||= 1\nend\n")
 	require.NoError(t, err)
 	analyzer.AnalyzeFile(file)
 	fn := engine.GetFunctionsInFile(file)
 	require.Len(t, fn, 1)
-	assert.Equal(t, int32(1), fn[0].Stmts.Analyze.Complexity.GetCyclomatic())
+	assert.Equal(t, int32(2), fn[0].Stmts.Analyze.Complexity.GetCyclomatic())
+	assert.Equal(t, int32(0), fn[0].GetCognitiveComplexity())
+}
+
+func TestSafeNavigationIsADecision(t *testing.T) {
+	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "def f\n  x&.to_s\nend\n")
+	require.NoError(t, err)
+	analyzer.AnalyzeFile(file)
+	fn := engine.GetFunctionsInFile(file)
+	require.Len(t, fn, 1)
+	assert.Equal(t, int32(2), fn[0].Stmts.Analyze.Complexity.GetCyclomatic())
+	assert.Equal(t, int32(0), fn[0].GetCognitiveComplexity())
+}
+
+func TestSafeNavigationDoesNotInflateCognitiveRun(t *testing.T) {
+	// `x&.foo && y` is one boolean run (cognitive 1), not two: the `&.` call is
+	// not a logical operator, so operatorRuns must not read it as one.
+	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "def f\n  x&.foo && y\nend\n")
+	require.NoError(t, err)
+	analyzer.AnalyzeFile(file)
+	fn := engine.GetFunctionsInFile(file)
+	require.Len(t, fn, 1)
+	assert.Equal(t, int32(3), fn[0].Stmts.Analyze.Complexity.GetCyclomatic())
+	assert.Equal(t, int32(1), fn[0].GetCognitiveComplexity())
+}
+
+func TestDefineMethodBlockIsAFunction(t *testing.T) {
+	file, err := engine.CreateTestFileWithCode(&RubyRunner{}, "class C\n  define_method(:dynamic) do\n    if x\n      1\n    end\n  end\nend\n")
+	require.NoError(t, err)
+	analyzer.AnalyzeFile(file)
+	fn := engine.GetFunctionsInFile(file)
+	require.Len(t, fn, 1)
+	assert.Equal(t, "dynamic", fn[0].Name.Short)
+	assert.Equal(t, int32(2), fn[0].Stmts.Analyze.Complexity.GetCyclomatic())
 }
 
 func TestAssignmentOperatorsReachHalstead(t *testing.T) {
