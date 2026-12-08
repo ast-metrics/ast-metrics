@@ -501,10 +501,8 @@ func (a *TreeSitterAdapter) IsGrouping(n *sitter.Node) bool {
 	return n != nil && n.Kind() == "parenthesized_statements"
 }
 
-// SameLineElseIf marks Ruby's brace-less grammar: an `else` whose `if` opens on
-// a later row is a nested if, not an else-if continuation (see Treesitter's
-// SameLineElseIf).
-func (a *TreeSitterAdapter) SameLineElseIf() {}
+// NestedElseIf: `else if` is a nested if on any row. Only `elsif` continues the chain.
+func (a *TreeSitterAdapter) NestedElseIf() {}
 
 // rubyStatements maps the Ruby grammar onto the shared logical-lines model.
 //

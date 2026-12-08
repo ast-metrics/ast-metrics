@@ -5,9 +5,8 @@ package conformance
 // Grammars that require braces around a plain else (TypeScript, Rust, PHP)
 // always read `else` + `if` as an else-if continuation, on any row: a
 // conventionally formatted `} else if (x) {` and the same code with `if` on
-// the line after `else` must score the same. Only brace-less Ruby reads an
-// `else` whose `if` opens on a later row as a nested if (see SameLineElseIf in
-// internal/engine/treesitter/cognitive.go).
+// the line after `else` must score the same. Ruby has no `else if`: it is a
+// nested if on any row. `elsif` continues the chain.
 
 import "testing"
 
@@ -49,8 +48,7 @@ func TestElseIfRowDoesNotChangeScore(t *testing.T) {
 }
 
 func TestBracelessRubyElseThenIfIsNested(t *testing.T) {
-	// Ruby is brace-less: `else` then a bare `if` on the next line is a nested
-	// if inside the else, not an else-if. if 1, else 1, nested if at nesting 1: 2.
+	// `else` then `if` on the next line is nested: if + else + nested if.
 	const src = "def f(a)\n  if a > 0\n    1\n  else\n    if a < 0\n      2\n    end\n  end\nend\n"
 	if got, want := cognitiveOfF(t, langRuby, src), int32(4); got != want {
 		t.Errorf("ruby nested if in else: cognitive = %d, want %d", got, want)
@@ -60,5 +58,29 @@ func TestBracelessRubyElseThenIfIsNested(t *testing.T) {
 	const elsif = "def f(a)\n  if a > 0\n    1\n  elsif a < 0\n    2\n  else\n    3\n  end\nend\n"
 	if got, want := cognitiveOfF(t, langRuby, elsif), int32(3); got != want {
 		t.Errorf("ruby elsif: cognitive = %d, want %d", got, want)
+	}
+}
+
+func TestRubyElsifChainDoesNotDeepenLaterBranches(t *testing.T) {
+	// Next elsif/else sits in elsif.alternative. if + elsif + else + nested if.
+	// Nesting the alternative scores 6.
+	const src = "def f(a)\n  if a > 2\n    1\n  elsif a > 1\n    2\n  else\n    if a > 0\n      3\n    end\n  end\nend\n"
+	if got, want := cognitiveOfF(t, langRuby, src), int32(5); got != want {
+		t.Errorf("ruby if/elsif/else with a nested if: cognitive = %d, want %d", got, want)
+	}
+
+	// A second elsif must not add a level: if + elsif + elsif + else + nested if.
+	const deeper = "def f(a)\n  if a > 3\n    1\n  elsif a > 2\n    2\n  elsif a > 1\n    3\n  else\n    if a > 0\n      4\n    end\n  end\nend\n"
+	if got, want := cognitiveOfF(t, langRuby, deeper), int32(6); got != want {
+		t.Errorf("ruby if/elsif/elsif/else with a nested if: cognitive = %d, want %d", got, want)
+	}
+}
+
+func TestRubySameLineElseIfIsNested(t *testing.T) {
+	// Same-row `else if` still needs its own end: if + else + nested if.
+	// As a continuation it scores 2.
+	const src = "def f(a)\n  if a > 0; 1; else if a < 0; 2; end; end\nend\n"
+	if got, want := cognitiveOfF(t, langRuby, src), int32(4); got != want {
+		t.Errorf("ruby same-row else if: cognitive = %d, want %d", got, want)
 	}
 }

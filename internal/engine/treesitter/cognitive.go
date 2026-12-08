@@ -94,11 +94,14 @@ func (v *Visitor) cognitiveComplexity(fn *sitter.Node) int32 {
 			score++
 			body := ifBody(n)
 			children(n, func(ch *sitter.Node) {
-				if comesBefore(ch, body) {
+				switch {
+				case v.continuesChain(n, ch):
 					visit(ch, nesting, false)
-					return
+				case comesBefore(ch, body):
+					visit(ch, nesting, false)
+				default:
+					visit(ch, nesting+1, false)
 				}
-				visit(ch, nesting+1, false)
 			})
 		case DecLoop, DecSwitch, DecCatch, DecTernary:
 			score += 1 + nesting
@@ -163,14 +166,11 @@ func (v *Visitor) continuesChain(n, ch *sitter.Node) bool {
 	return alt != nil && alt.StartByte() == ch.StartByte() && alt.EndByte() == ch.EndByte()
 }
 
-// SameLineElseIf is implemented by adapters whose grammar reads an `else`
-// followed by an `if` on a later row as a nested if, not an else-if
-// continuation. Brace-less Ruby is such a grammar: `else` then a bare `if` on
-// the next line is a nested if. Grammars that require braces around a plain
-// else (TypeScript, Rust, PHP) always read `else` + `if` as an else-if, whatever
-// the row, so they do not implement it.
-type SameLineElseIf interface {
-	SameLineElseIf()
+// NestedElseIf marks a grammar with no `else if` continuation. Ruby: `else`
+// then `if` is a nested if on any row; `elsif` continues the chain. Braced
+// grammars (TypeScript, Rust, PHP) do not implement it.
+type NestedElseIf interface {
+	NestedElseIf()
 }
 
 // elseIfIn returns the if statement an else clause holds directly, the shape
@@ -178,21 +178,17 @@ type SameLineElseIf interface {
 // plain else. A branch that does not start with the `else` keyword is the block
 // held in the `alternative` field by grammars without an else node (Go, Java,
 // C#): an if among its statements is nested in the else, not an else-if.
-//
-// For an adapter that implements SameLineElseIf (brace-less Ruby), an if that
-// opens on a later row is nested in the else body, not a continuation of the
-// chain. Every other grammar reads `else` + `if` as an else-if on any row.
+// NestedElseIf never continues through `else` + `if`.
 func (v *Visitor) elseIfIn(n *sitter.Node) *sitter.Node {
+	if _, nested := v.ad.(NestedElseIf); nested {
+		return nil
+	}
 	first := n.Child(0)
 	if first == nil || first.Kind() != "else" {
 		return nil
 	}
-	_, sameLineOnly := v.ad.(SameLineElseIf)
 	for i := uint(0); i < n.NamedChildCount(); i++ {
 		if ch := n.NamedChild(i); v.cognitiveKind(ch) == DecIf {
-			if sameLineOnly && ch.StartPosition().Row != first.StartPosition().Row {
-				return nil
-			}
 			return ch
 		}
 	}
