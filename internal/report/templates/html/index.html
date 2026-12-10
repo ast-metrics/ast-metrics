@@ -25,6 +25,7 @@ AST Metrics - Overview
 {% endif %}
 <!-- end alert -->
 
+{% if hasTrends and scopeKind == "all" %}{% include "partials/trends.html" %}{% endif %}
 <!-- start: verdict / summary -->
 <script>
   // Raw aggregates injected by the template; the summary component below turns
@@ -50,6 +51,7 @@ AST Metrics - Overview
       items: [],
 
       init() {
+        this.$nextTick(() => { this.$refs.rows.style.minHeight = ''; this.$refs.verdict.style.minHeight = ''; });
         const d = window.__AST_SUMMARY_INPUT__ || {};
         const items = [];
 
@@ -175,6 +177,13 @@ AST Metrics - Overview
         }
       },
 
+      // The year of a metric in a line and a number, when the report has trends.
+      trend(key) {
+        const T = window.astTrends, s = T && T.find(key);
+        if (!s || !T.move(s)) return '';
+        return T.chip(s);
+      },
+
       dotClass(level) { return 'sev-' + (level || 'none'); },
       barClass(level) { return 'sev-' + (level || 'none'); },
     }
@@ -186,13 +195,14 @@ AST Metrics - Overview
     {{ currentView.ConcernedFiles|length }} {% if scopeKind != "all" %}{{ scopeLabel }} {% endif %}files
     &middot; analyzed on {{ datetime }}
   </p>
-  <h1 class="verdict-title max-w-4xl">
+  <h1 class="verdict-title max-w-4xl" style="min-height:3.45em" x-ref="verdict">
     <span x-text="headline"></span>
     <span class="verdict-muted block" x-show="subline" x-text="subline"></span>
   </h1>
 
-  <!-- One row per metric, healthy ones first -->
-  <div class="mt-8">
+  <!-- One row per metric, healthy ones first. The room of the rows is kept
+       while they load, so that nothing under them jumps. -->
+  <div class="mt-8" style="min-height:{% if currentView.TopCommitters|length > 0 %}342{% else %}285{% endif %}px" x-ref="rows">
     <template x-if="items.length === 0">
       <p class="text-sm text-gray-500 py-2">Not enough data to summarize this codebase.</p>
     </template>
@@ -206,7 +216,13 @@ AST Metrics - Overview
           </svg>
         </a>
         <span class="text-slate-300 text-xs shrink-0" tabindex="0" :data-tip="it.help + ' ' + it.detail + '.'">&#9432;</span>
+        {% if hasTrends and scopeKind == "all" %}
+        <a href="trends.html" class="hidden md:block shrink-0 ml-auto mr-5 w-20 text-right" x-html="trend(it.key)"
+           :aria-label="'How ' + it.label.toLowerCase() + ' moved over the year'"></a>
+        <div class="w-28 md:w-44 shrink-0 ml-auto md:ml-0">
+        {% else %}
         <div class="w-28 md:w-44 shrink-0 ml-auto">
+        {% endif %}
           <div class="meter" style="margin-top:0">
             <div class="meter-fill" :class="barClass(it.level)" :style="`width:${it.score}%`"></div>
           </div>
@@ -242,8 +258,70 @@ AST Metrics - Overview
 </div>
 <!-- end: verdict / summary -->
 
+{% if hasTrends and scopeKind == "all" %}
+<!-- start: what moved over the year -->
+<div id="home-trends" class="mt-6" style="display:none">
+    <div class="flex items-baseline justify-between gap-4 mb-3 px-1">
+        <p class="section-title" id="home-trends-title"></p>
+        <a href="trends.html" class="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">All trends</a>
+    </div>
+    <div class="grid gap-4 md:grid-cols-3" id="home-trends-grid"></div>
+</div>
+<script>
+(function () {
+    const T = window.astTrends;
+    if (!T || T.moments.length < 2) return;
+    const movers = T.movers().slice(0, 3), box = document.getElementById('home-trends'), grid = document.getElementById('home-trends-grid');
+    box.style.display = '';
+    document.getElementById('home-trends-title').textContent = (movers.length ? 'What moved since ' : 'Nothing moved since ') + T.month(T.moments[0].date);
+    // With nothing that moved, the three numbers the code is judged on first.
+    const shown = movers.length ? movers.map(x => x.s) : ['ccn', 'mi', 'against'].map(T.find).filter(s => T.points(s).length >= 2);
+    for (const s of shown) {
+        const m = T.move(s), card = document.createElement('a');
+        card.href = 'trends.html';
+        card.className = 'soft-card block min-w-0 hover:border-indigo-200 transition-colors';
+        card.style.padding = '1.125rem 1.25rem';
+        card.innerHTML = '<div class="flex items-start justify-between gap-2"><span class="text-sm font-semibold text-slate-900 flex items-center gap-1.5">' + s.label + T.tip(s) + '</span>' + T.chip(s) + '</div>'
+            + '<div class="flex items-baseline gap-2 mt-2 mb-2"><span class="font-mono text-2xl font-bold text-slate-900">' + s.show(m.to) + '</span>'
+            + '<span class="text-xs text-slate-500">was ' + s.show(m.from) + ' in ' + T.month(m.since) + '</span></div><div class="chart"></div>';
+        grid.appendChild(card);
+        T.chart(card.querySelector('.chart'), s, { height: 88 });
+    }
+})();
+</script>
+<!-- end: what moved over the year -->
+{% endif %}
+
+<div class="grid gap-6 mt-6 items-start {% if hasArchitecture %}xl:grid-cols-2{% endif %}">
+{% if hasArchitecture %}
+<!-- start: architecture at a glance -->
+<div class="soft-card animate-fade-in-up stagger-2 min-w-0">
+    <div class="flex items-start justify-between gap-4 mb-5">
+        <div>
+            <h2 class="card-title">Architecture</h2>
+            <p class="card-sub">The components, on the layers their imports give them.
+                <span class="text-slate-300 text-xs" tabindex="0" data-tip="What is above uses what is below. A dependency runs against the layers when a component imports one that is built on top of it: the red marks count them. The layers are computed from the imports, not from names.">&#9432;</span></p>
+        </div>
+        <a href="architecture{{ scopeSuffix }}.html"
+           class="shrink-0 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">Open the map</a>
+    </div>
+    <iframe id="architecture-glance" src="{{ architectureMap }}?glance=architecture{{ scopeSuffix }}.html"
+            title="The map of the architecture" scrolling="no"
+            style="display:block;width:100%;height:520px;border:0"></iframe>
+    <script>
+    // The frame says how tall its picture is; nothing else is taken from it.
+    window.addEventListener('message', function (e) {
+        var frame = document.getElementById('architecture-glance');
+        var tall = e.data && e.data.architectureGlance;
+        if (frame && e.source === frame.contentWindow && tall > 0 && tall < 4000) frame.style.height = tall + 'px';
+    });
+    </script>
+</div>
+<!-- end: architecture at a glance -->
+{% endif %}
+
 <!-- start: code map -->
-<div class="soft-card mt-6 animate-fade-in-up stagger-2">
+<div class="soft-card animate-fade-in-up stagger-2 min-w-0">
     <div class="flex items-start justify-between gap-4 mb-4">
         <div>
             <h2 class="card-title">Code map</h2>
@@ -256,5 +334,6 @@ AST Metrics - Overview
     {% include "componentBubbleChart.html" %}
 </div>
 <!-- end: code map -->
+</div>
 
 {% endblock %}
