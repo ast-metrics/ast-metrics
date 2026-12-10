@@ -44,6 +44,11 @@ type Location struct {
 	// with a trailing index left out: src/shared/index.ts is the module
 	// src/shared, which is how `import "../shared"` names it.
 	Module string
+	// Directory is the directory of the file from the root, "." at the root.
+	// The module cannot tell it: src/shared/index.ts and src/shared.ts are
+	// both the module src/shared, and a relative import means something
+	// different in each.
+	Directory string
 }
 
 // Locate places a file in its package. A file under no manifest is not
@@ -61,7 +66,7 @@ func (c *Cache) Locate(path string) (Location, bool) {
 	if err != nil {
 		return Location{}, false
 	}
-	return Location{Root: root, Module: moduleName(filepath.ToSlash(relative))}, true
+	return Location{Root: root, Module: moduleName(filepath.ToSlash(relative)), Directory: filepath.ToSlash(filepath.Dir(relative))}, true
 }
 
 // Anchor spells the specifier of an import written in the located file the
@@ -73,7 +78,12 @@ func Anchor(from Location, specifier string) string {
 	if !isRelative(specifier) {
 		return specifier
 	}
-	directory := filepath.Dir(filepath.Join(from.Root, filepath.FromSlash(from.Module+".ts")))
+	directory := filepath.Join(from.Root, filepath.FromSlash(from.Directory))
+	if from.Directory == "" {
+		// A location built by hand, without its directory: the module is
+		// all there is to go by.
+		directory = filepath.Dir(filepath.Join(from.Root, filepath.FromSlash(from.Module+".ts")))
+	}
 	joined := filepath.Clean(filepath.Join(directory, filepath.FromSlash(specifier)))
 	relative, err := filepath.Rel(from.Root, joined)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {

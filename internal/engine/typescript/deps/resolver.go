@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/ast-metrics/ast-metrics/internal/engine"
 	"github.com/ast-metrics/ast-metrics/internal/engine/dependency"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript/module"
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -28,14 +29,29 @@ func (r *FileDependencyResolver) ForFiles(files []*pb.File) dependency.ScopedRes
 	packages := module.NewCache()
 	rootOf := make(map[string]string)
 	anchored := make(map[string][]string)
+	project := newWorkspace(index)
+	declares := make(map[string]map[string]struct{})
+	forwards := make(map[string][]forward)
 	for _, file := range files {
 		if file == nil || file.GetProgrammingLanguage() != "TypeScript" {
 			continue
 		}
 		path := file.GetPath()
 		index.add(path)
+		project.addFile(path)
 		moduleDependencies[file] = dependenciesAttachedToModules(file)
+		declares[path] = declaredIn(file)
+		for identity := range moduleDependencies[file] {
+			forwards[path] = append(forwards[path], forward{module: identity.namespace, name: identity.className})
+		}
+		sort.Slice(forwards[path], func(i, j int) bool {
+			if forwards[path][i].module != forwards[path][j].module {
+				return forwards[path][i].module < forwards[path][j].module
+			}
+			return forwards[path][i].name < forwards[path][j].name
+		})
 		if location, located := packages.Locate(path); located {
+			project.addRoot(location.Root)
 			rootOf[path] = location.Root
 			key := anchoredKey(location.Root, location.Module)
 			anchored[key] = append(anchored[key], path)
@@ -50,6 +66,9 @@ func (r *FileDependencyResolver) ForFiles(files []*pb.File) dependency.ScopedRes
 		moduleDependencies: moduleDependencies,
 		rootOf:             rootOf,
 		anchored:           anchored,
+		project:            project,
+		declares:           declares,
+		forwards:           forwards,
 		projectDirs:        make(map[string]bool),
 	}
 }
@@ -61,6 +80,12 @@ type scopedFileDependencyResolver struct {
 	// maps a module named from that root ("src/log/logger") onto its files.
 	rootOf   map[string]string
 	anchored map[string][]string
+	// project knows the packages of the workspace and the aliases of the
+	// compiler; declares lists what each file declares, and forwards what it
+	// imports or exports again, to follow a name through a barrel.
+	project  *workspace
+	declares map[string]map[string]struct{}
+	forwards map[string][]forward
 	// projectDirs remembers whether the first segment of a module names a
 	// directory of the package, once looked up on disk.
 	projectDirs map[string]bool
@@ -87,6 +112,13 @@ func (r *scopedFileDependencyResolver) IsLibrary(source *pb.File, specifier stri
 	if i := strings.IndexByte(first, '/'); i >= 0 {
 		first = first[:i]
 	}
+	r.mutex.Lock()
+	_, aliased := r.project.aliased(source.GetPath(), specifier)
+	_, packaged := r.project.inPackage(specifier)
+	r.mutex.Unlock()
+	if aliased || packaged {
+		return false
+	}
 	if first == "" || strings.HasPrefix(first, "@") || strings.Contains(first, ":") {
 		return true
 	}
@@ -102,31 +134,119 @@ func (r *scopedFileDependencyResolver) IsLibrary(source *pb.File, specifier stri
 	return !isDir
 }
 
+// Resolve owns every dependency of a TypeScript file. A name reaches another
+// file only through an import, so a dependency resolves through the module
+// it was imported from or not at all: matching it by name against the rest of
+// the project would bind it to an unrelated class that happens to share it.
 func (r *scopedFileDependencyResolver) Resolve(source *pb.File, dep *pb.StmtExternalDependency) ([]string, bool) {
 	if source == nil || dep == nil || source.GetProgrammingLanguage() != "TypeScript" {
 		return nil, false
 	}
-
 	specifier := dep.GetNamespace()
-	_, isModuleDependency := r.moduleDependencies[source][identityOf(dep)]
-	if !isModuleDependency && !isRelativeSpecifier(specifier) {
-		return nil, false
+	if specifier == "" {
+		return nil, true
 	}
-
-	// A bare package import and a missing relative import are both handled:
-	// neither may fall through to symbol matching and bind to an unrelated
-	// class with the same name.
-	if target := r.modules.resolveRelative(source.GetPath(), specifier); target != "" {
-		return []string{target}, true
+	target := r.module(source.GetPath(), specifier)
+	if target == "" {
+		return nil, true
 	}
-	// The engine anchors a relative import to the root of the package, so
-	// "../log/logger" reaches here as "src/log/logger".
-	if root := r.rootOf[source.GetPath()]; root != "" {
-		if targets := r.anchored[anchoredKey(root, specifier)]; len(targets) > 0 {
-			return targets, true
+	targets := []string{target}
+	// A barrel hands over what other files declare: the dependency is on
+	// the file that declares the name too.
+	if name := dep.GetClassName(); name != "" {
+		if declaring := r.declaring(target, name); declaring != "" && declaring != target {
+			targets = append(targets, declaring)
 		}
 	}
-	return nil, true
+	return targets, true
+}
+
+// module resolves a specifier written in a file to the file it names.
+func (r *scopedFileDependencyResolver) module(from, specifier string) string {
+	root := r.rootOf[from]
+	// The engine anchors a relative import to the root of the package, so
+	// "../log/logger" reaches here as "src/log/logger", and the index of the
+	// root as ".": in a located file a lone dot is never the directory of
+	// the file.
+	if root != "" && specifier == "." {
+		if targets := r.anchored[anchoredKey(root, specifier)]; len(targets) > 0 {
+			return targets[0]
+		}
+	}
+	if target := r.modules.resolveRelative(from, specifier); target != "" {
+		return target
+	}
+	if root != "" {
+		if targets := r.anchored[anchoredKey(root, specifier)]; len(targets) > 0 {
+			return targets[0]
+		}
+	}
+	if isRelativeSpecifier(specifier) {
+		return ""
+	}
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	if target, known := r.project.aliased(from, specifier); known {
+		return target
+	}
+	target, _ := r.project.inPackage(specifier)
+	return target
+}
+
+// forward is a name a file imports or exports again from a module; an empty
+// name stands for everything the module exports.
+type forward struct{ module, name string }
+
+// declaring follows a name from a file through what it forwards, to the file
+// that declares it. It returns nothing when the name is declared where it
+// was imported from, or by something this reading does not index.
+func (r *scopedFileDependencyResolver) declaring(file, name string) string {
+	seen := map[string]bool{file: true}
+	level := []string{file}
+	for depth := 0; depth < 6 && len(level) > 0; depth++ {
+		var next []string
+		for _, current := range level {
+			if _, declared := r.declares[current][name]; declared {
+				if depth == 0 {
+					return ""
+				}
+				return current
+			}
+			for _, forwarded := range r.forwards[current] {
+				if forwarded.name != "" && forwarded.name != name {
+					continue
+				}
+				target := r.module(current, forwarded.module)
+				if target == "" || seen[target] {
+					continue
+				}
+				seen[target] = true
+				next = append(next, target)
+			}
+		}
+		level = next
+	}
+	return ""
+}
+
+// declaredIn lists the names a file declares.
+func declaredIn(file *pb.File) map[string]struct{} {
+	names := make(map[string]struct{})
+	add := func(name *pb.Name) {
+		if name != nil && name.GetShort() != "" {
+			names[name.GetShort()] = struct{}{}
+		}
+	}
+	for _, class := range engine.GetClassesInFile(file) {
+		add(class.GetName())
+	}
+	for _, declared := range engine.GetInterfacesInFile(file) {
+		add(declared.GetName())
+	}
+	for _, function := range engine.GetFunctionsInFile(file) {
+		add(function.GetName())
+	}
+	return names
 }
 
 type dependencyIdentity struct {
