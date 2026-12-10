@@ -1,0 +1,95 @@
+// Command gotruth prints, as JSON, the dependencies between the files of a
+// Go module as the type checker sees them: a file depends on another when
+// it uses something the other declares (a function, a type, a variable, a
+// constant, a method, a field).
+//
+//	gotruth <module dir>
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"go/types"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"golang.org/x/tools/go/packages"
+)
+
+func main() {
+	root, _ := filepath.Abs(os.Args[1])
+	pkgs, err := packages.Load(&packages.Config{Dir: root, Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps}, "./...")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	edges := map[string]map[string]bool{}
+	broken := 0
+	for _, pkg := range pkgs {
+		if len(pkg.Errors) > 0 {
+			broken++
+			if broken <= 3 {
+				fmt.Fprintln(os.Stderr, pkg.PkgPath, pkg.Errors[0])
+			}
+		}
+		note := func(from string, obj types.Object) {
+			if obj == nil || !obj.Pos().IsValid() || obj.Pkg() == nil {
+				return
+			}
+			to := pkg.Fset.Position(obj.Pos()).Filename
+			if to == "" || to == from || !strings.HasPrefix(to, root+string(filepath.Separator)) || strings.HasSuffix(to, "_test.go") {
+				return
+			}
+			a, _ := filepath.Rel(root, from)
+			b, _ := filepath.Rel(root, to)
+			if edges[a] == nil {
+				edges[a] = map[string]bool{}
+			}
+			edges[a][b] = true
+		}
+		for ident, obj := range pkg.TypesInfo.Uses {
+			note(pkg.Fset.Position(ident.Pos()).Filename, obj)
+		}
+		for sel, selection := range pkg.TypesInfo.Selections {
+			note(pkg.Fset.Position(sel.Pos()).Filename, selection.Obj())
+		}
+	}
+	seen := []string{}
+	for _, pkg := range pkgs {
+		for _, f := range pkg.GoFiles {
+			if rel, err := filepath.Rel(root, f); err == nil {
+				seen = append(seen, rel)
+			}
+		}
+	}
+	sort.Strings(seen)
+	// The directories of the packages each file imports, to tell a
+	// dependency the file writes from one that comes through a type.
+	imported := map[string][]string{}
+	for _, pkg := range pkgs {
+		for _, file := range pkg.Syntax {
+			from, err := filepath.Rel(root, pkg.Fset.Position(file.Pos()).Filename)
+			if err != nil {
+				continue
+			}
+			for _, spec := range file.Imports {
+				if dep := pkg.Imports[strings.Trim(spec.Path.Value, "`\"")]; dep != nil && len(dep.GoFiles) > 0 {
+					if dir, err := filepath.Rel(root, filepath.Dir(dep.GoFiles[0])); err == nil && !strings.HasPrefix(dir, "..") {
+						imported[from] = append(imported[from], dir)
+					}
+				}
+			}
+		}
+	}
+	out := map[string][]string{}
+	for from, targets := range edges {
+		for to := range targets {
+			out[from] = append(out[from], to)
+		}
+		sort.Strings(out[from])
+	}
+	fmt.Fprintf(os.Stderr, "%d packages, %d with errors\n", len(pkgs), broken)
+	json.NewEncoder(os.Stdout).Encode(map[string]any{"files": seen, "edges": out, "imports": imported})
+}
