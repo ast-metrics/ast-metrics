@@ -428,7 +428,7 @@ func rank(files []FileReport) {
 
 // selectReads marks the files to read: every file at the high level and at
 // least the top N, or exactly N with Exact, or as many as the budget allows.
-// A budget is not spent on a file with no measurable change. A file whose
+// A budget is not spent on a small change that adds no decision. A file whose
 // every hunk is mechanical is never read, only listed with its reason.
 // Files are ranked, so the high ones come first.
 func selectReads(plan *Plan, opts Options) {
@@ -485,7 +485,7 @@ func skipReason(f FileReport) string {
 		return mechanicalReason(f)
 	}
 	if unchanged(f) {
-		return "no measurable change"
+		return "small change"
 	}
 	return "ranked lower"
 }

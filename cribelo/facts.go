@@ -340,7 +340,7 @@ func graphFacts(gs graphs, codeChanges []Change) []Fact {
 			if before[to] || to == c.Path {
 				continue
 			}
-			if back := gs.head.pathBetween(to, c.Path, 12); back != nil {
+			if back := gs.head.pathBetween(to, c.Path, maxCycleSteps); back != nil {
 				if !throughBarrel(c.Path, back) && (cycle == nil || len(back) < len(cycle)) {
 					cycle = back
 				}
@@ -460,6 +460,14 @@ func dependencyFacts(perFile []Fact) []Fact {
 
 // maxCycleFacts bounds the cycles stated for one change.
 const maxCycleFacts = 3
+
+// maxCycleSteps bounds the length of a cycle worth stating: a new edge
+// that closes a loop through five files at most. A longer loop runs through
+// constants, shared models and modules the change does not touch: true at
+// the file level, but a reviewer cannot act on it, and in C# the edges of a
+// namespace make such loops common. On the bench nearly every stated cycle
+// stayed within that bound.
+const maxCycleSteps = 4
 
 // throughBarrel tells a cycle that goes through an index file in JavaScript
 // and TypeScript, or a package __init__.py in Python: a barrel re-exporting
