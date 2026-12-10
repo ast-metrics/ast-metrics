@@ -792,3 +792,23 @@ public class Discovered {
 	assert.Equal(t, 1, len(files[0].Stmts.StmtClass))
 	assert.Equal(t, "com.example.Discovered", files[0].Stmts.StmtClass[0].Name.Qualified)
 }
+
+func TestAJavaTestIsToldByItsPlaceAndItsImports(t *testing.T) {
+	runner := JavaRunner{}
+	for _, c := range []struct {
+		path, source string
+		want         bool
+	}{
+		// the files of a testing library are its code
+		{"/p/junit-jupiter-api/src/main/java/org/junit/jupiter/api/TestReporter.java", "package org.junit.jupiter.api;\n/** see {@code @Test} */\npublic interface TestReporter {}\n", false},
+		{"/p/lib/src/main/java/acme/Helper.java", "package acme;\nimport org.junit.jupiter.api.extension.Extension;\nclass Helper implements Extension {}\n", false},
+		{"/p/lib/src/test/java/acme/Fixtures.java", "package acme;\nclass Fixtures {}\n", true},
+		{"/p/lib/acme/CartTest.java", "package acme;\nclass CartTest {}\n", true},
+		{"/p/lib/acme/Checks.java", "package acme;\nimport org.junit.jupiter.api.Test;\nclass Checks { @Test void ok() {} }\n", true},
+		{"/p/lib/acme/Notes.java", "package acme;\n// org.junit is what we use, with @Test\nclass Notes {}\n", false},
+	} {
+		if got := runner.isTestFile(c.path, []byte(c.source)); got != c.want {
+			t.Errorf("isTestFile(%s) = %v, want %v", c.path, got, c.want)
+		}
+	}
+}
