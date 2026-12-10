@@ -288,8 +288,43 @@ func (a *TreeSitterAdapter) Imports(n *sitter.Node) []Treesitter.ImportItem {
 		return a.parseUse(n)
 	case "mod_item":
 		return a.parseMod(n)
+	case "scoped_identifier", "scoped_type_identifier":
+		return a.parsePath(n)
 	}
 	return nil
+}
+
+// parsePath records a path of the crate written where it is used, without a
+// `use` to bring it in: `stats: crate::stats::Stats` depends on the module
+// stats as surely as an import does. Only a path that starts at the crate, at
+// the parent or at the module itself is read: any other names something a
+// `use` already brought in, or another crate.
+func (a *TreeSitterAdapter) parsePath(n *sitter.Node) []Treesitter.ImportItem {
+	// The whole path is read once, from its outermost node, and a path
+	// inside a `use` is the business of parseUse.
+	for p := n.Parent(); p != nil; p = p.Parent() {
+		switch p.Kind() {
+		case "scoped_identifier", "scoped_type_identifier", "use_declaration":
+			return nil
+		}
+		if p.Kind() != "generic_type" && p.Kind() != "generic_function" {
+			break
+		}
+	}
+	full := strings.Join(strings.Fields(a.text(n)), "")
+	if !strings.HasPrefix(full, "crate::") && !strings.HasPrefix(full, "super::") && !strings.HasPrefix(full, "self::") {
+		return nil
+	}
+	// Turbofish and type arguments are not part of the name.
+	if i := strings.IndexByte(full, '<'); i >= 0 {
+		full = strings.TrimSuffix(full[:i], "::")
+	}
+	full = fromFileModule(a.inlineModules(n), full)
+	mod, name := splitModuleLeaf(full, "::")
+	if mod == "" {
+		return nil
+	}
+	return []Treesitter.ImportItem{{Module: mod, Name: name}}
 }
 
 // parseMod records a `mod x;` declaration as a dependency on the module it
