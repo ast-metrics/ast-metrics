@@ -18,7 +18,17 @@ type Calibration struct {
 	AfterTest   Metrics `json:"calibrated_on_test"`
 	Improved    bool    `json:"improved"`
 	Explanation string  `json:"explanation"`
+	// Warning says why the learned weights may not mean what they seem,
+	// empty when nothing calls for it.
+	Warning string `json:"warning,omitempty"`
 }
+
+// maxPositiveShare is the share of positive training files above which a
+// label stops telling the files that needed a reader from the busy ones. On
+// the bench, "induced" never went past 9% of the files; "fixed" reached 30%
+// on a third of the repositories and 62% on one, where it mostly rewards
+// churn.
+const maxPositiveShare = 0.25
 
 // learnable excludes the clone signal, which the backtest does not replay.
 var learnable = []Feature{
@@ -65,6 +75,13 @@ func Calibrate(b *Backtest, now time.Time) (*Calibration, error) {
 	cal.Samples = len(rows)
 	if cal.Positives < minCalibrationPositives {
 		return nil, fmt.Errorf("only %d files were fixed later in the training changes, %d are needed", cal.Positives, minCalibrationPositives)
+	}
+
+	if share := float64(cal.Positives) / float64(cal.Samples); share > maxPositiveShare {
+		cal.Warning = fmt.Sprintf("%s of the training files count as %s: a label that broad marks the busy files more than the ones that needed a reader", Percent(share), b.positiveWord())
+		if b.Label == LabelFixed {
+			cal.Warning += fmt.Sprintf("; --label %s is the stricter one", LabelInduced)
+		}
 	}
 
 	means, stds := standardize(rows)
@@ -211,4 +228,12 @@ func logisticRegression(rows [][]float64, labels []float64) (weights []float64, 
 		}
 	}
 	return weights, intercept
+}
+
+// positiveWord names what a positive file is under the label of the backtest.
+func (b *Backtest) positiveWord() string {
+	if b.Label == LabelFixed {
+		return "fixed later"
+	}
+	return "inducing a later fix"
 }
