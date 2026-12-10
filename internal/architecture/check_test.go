@@ -1,0 +1,126 @@
+package architecture
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func write(t *testing.T, root, name, content string) {
+	t.Helper()
+	path := filepath.Join(root, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAnUncommittedImportThatClosesACycleIsTold(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	t.Setenv("AST_METRICS_ARCHITECTURE_CACHE", "off")
+	root := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	write(t, root, "shop/cart.py", "from core import money\n\ndef total():\n    return money.zero()\n")
+	write(t, root, "core/money.py", "def zero():\n    return 0\n")
+	write(t, root, "core/__init__.py", "")
+	write(t, root, "shop/__init__.py", "")
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-q", "-m", "first")
+
+	clean, err := Check(root, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clean.Broke() || len(clean.Facts) != 0 {
+		t.Fatalf("nothing changed, got %+v", clean)
+	}
+
+	// core starts importing shop, which is built on it.
+	write(t, root, "core/money.py", "from shop import cart\n\ndef zero():\n    return cart.total() * 0\n")
+	change, err := Check(root, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if change.Cycles != 1 || !change.Broke() || change.Before != 0 || change.After != 1 {
+		t.Fatalf("change = %+v", change)
+	}
+	if text := change.Text(); !strings.Contains(text, "core now imports shop, which already depends on it: a cycle") {
+		t.Errorf("text = %s", text)
+	}
+}
+
+func TestCodeWrittenTwiceIsToldToWhoWroteIt(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	t.Setenv("AST_METRICS_ARCHITECTURE_CACHE", "off")
+	root := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	body := ""
+	for _, name := range []string{"subtotal", "shipping", "discount", "taxes", "rounding", "currency", "total"} {
+		body += "    " + name + "_of_the_order = compute_" + name + "(order, customer, " + name + "_rules)\n"
+	}
+	write(t, root, "shop/cart.py", "def total(order, customer):\n"+body+"    return total_of_the_order\n")
+	write(t, root, "billing/invoice.py", "def number():\n    return next_number_of_the_year()\n")
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-q", "-m", "first")
+
+	// The same seven lines, written again in a file that existed and in one
+	// that did not.
+	write(t, root, "billing/invoice.py", "def number():\n    return next_number_of_the_year()\n\ndef amount(order, customer):\n"+body+"    return total_of_the_order\n")
+	change, err := Check(root, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(change.Copies) != 1 || change.Copies[0].File != "billing/invoice.py" || change.Copies[0].Line != 5 || change.Copies[0].In != "shop/cart.py" || change.Copies[0].At != 2 || change.Copied != 8 {
+		t.Fatalf("copies = %+v (%d lines)", change.Copies, change.Copied)
+	}
+	if change.Broke() {
+		t.Error("a copy is told, it does not break the architecture")
+	}
+	if text := change.Text(); !strings.Contains(text, "billing/invoice.py:5 holds 8 lines that already exist in shop/cart.py:2") {
+		t.Errorf("text = %s", text)
+	}
+	// What was there before is nobody's paste.
+	git("add", ".")
+	git("commit", "-q", "-m", "second")
+	if after, _ := Check(root, "HEAD"); after == nil || len(after.Copies) != 0 {
+		t.Errorf("nothing was written since, got %+v", after)
+	}
+}
+
+func TestDiffPathReadsWhatGitWrites(t *testing.T) {
+	for named, want := range map[string]string{
+		"b/src/a.go":              "src/a.go",
+		"b/a/my file.go\t":        "a/my file.go",
+		`"b/a/caf\303\251 \".go"`: "a/café \".go",
+		"/dev/null":               "",
+		"w/src/a.go":              "",
+	} {
+		if got := diffPath(named, "b/"); got != want {
+			t.Errorf("%q: got %q, want %q", named, got, want)
+		}
+	}
+}
