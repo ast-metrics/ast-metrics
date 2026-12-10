@@ -102,7 +102,7 @@ func TestSelectReadsBudgetSkipsUnchangedFiles(t *testing.T) {
 	p.Files[1].Added = 2
 	selectReads(p, Options{Budget: 2 * time.Hour})
 	assert.Equal(t, []bool{true, false, true}, readFlags(p), "the plan without budget skips it too")
-	assert.Equal(t, "no measurable change", skipReason(p.Files[1]))
+	assert.Equal(t, "small change", skipReason(p.Files[1]))
 
 	p = planWith(1)
 	p.Files[0].Added = 2
@@ -133,7 +133,7 @@ func TestSkipReasonMechanical(t *testing.T) {
 }
 
 func TestSkipReason(t *testing.T) {
-	assert.Equal(t, "no measurable change", skipReason(FileReport{Added: 10, Values: map[Feature]float64{}}))
+	assert.Equal(t, "small change", skipReason(FileReport{Added: 10, Values: map[Feature]float64{}}))
 	assert.Equal(t, "ranked lower", skipReason(FileReport{Added: 11, Values: map[Feature]float64{}}))
 	assert.Equal(t, "ranked lower", skipReason(FileReport{Added: 2, Values: map[Feature]float64{FeatureComplexityAdded: 1}}))
 	assert.Equal(t, "ranked lower", skipReason(FileReport{Added: 2, Values: map[Feature]float64{}, Clone: &CloneMatch{}}))
