@@ -355,7 +355,23 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					},
 					&ucli.BoolFlag{
 						Name:     "architecture",
-						Usage:    "Enable AI-based architecture classification",
+						Usage:    "Read the architecture from the imports: components, layers, and the dependencies that run against them. On by default, in the terminal and in the HTML report; asked for without an HTML report, it is written to " + command.ArchitecturePage + ". --architecture=false leaves it out",
+						Value:    true,
+						Category: "Analysis",
+					},
+					&ucli.BoolFlag{
+						Name:     "history",
+						Usage:    "Tell how the architecture and the numbers of the report got there over the last year: components born, renamed, merged or split, the commit behind each dependency against the layers, and the trends. The first run reads a year of commits",
+						Category: "Analysis",
+					},
+					&ucli.BoolFlag{
+						Name:     "classify",
+						Usage:    "Classify the classes by role with the local AI models",
+						Category: "Analysis",
+					},
+					&ucli.StringFlag{
+						Name:     "architecture-rules",
+						Usage:    "Write the architecture as instructions for a team or a coding agent to this file (paste them in CLAUDE.md or AGENTS.md)",
 						Category: "Analysis",
 					},
 					// Extra file extensions per language
@@ -496,8 +512,13 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					// Merge extra file extensions from CLI flags into config
 					mergeExtensionFlags(c, config)
 
-					// The AI classifier is opt-in to keep the default analysis fast.
-					config.Architecture = c.Bool("architecture")
+					// The architecture is read unless it is turned off; its history
+					// and the AI classifier take asking, to keep the default fast.
+					config.History = c.Bool("history")
+					config.Architecture = c.Bool("architecture") || config.History
+					config.ArchitecturePage = c.IsSet("architecture") && c.Bool("architecture") || config.History
+					config.Classify = c.Bool("classify")
+					config.ArchitectureRules = c.String("architecture-rules")
 
 					// Reports
 					if c.String("report-html") != "" {
@@ -818,7 +839,10 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 				Usage: "Run lint then full analysis with reports (CI mode)",
 				Flags: []ucli.Flag{
 					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
-					&ucli.BoolFlag{Name: "architecture", Usage: "Enable AI-based architecture classification", Category: "Analysis"},
+					&ucli.BoolFlag{Name: "architecture", Usage: "Read the architecture from the imports and add it to the HTML report. Off in CI unless asked for", Category: "Analysis"},
+					&ucli.BoolFlag{Name: "history", Usage: "Tell how the architecture and the numbers of the report got there over the last year. The first run reads a year of commits", Category: "Analysis"},
+					&ucli.BoolFlag{Name: "classify", Usage: "Classify the classes by role with the local AI models", Category: "Analysis"},
+					&ucli.StringFlag{Name: "architecture-rules", Usage: "Write the architecture as instructions for a team or a coding agent to this file", Category: "Analysis"},
 					&ucli.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
 					&ucli.StringFlag{Name: "report-html", Usage: "Generate an HTML report", Category: "Report"},
 					&ucli.BoolFlag{Name: "open-html", Usage: "Automatically open HTML report in browser", Category: "Report"},
@@ -885,8 +909,13 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					// Merge extra file extensions from CLI flags into config
 					mergeExtensionFlags(c, cfg)
 
-					// The AI classifier is opt-in to keep the default analysis fast.
-					cfg.Architecture = c.Bool("architecture")
+					// A CI run checks the code against its rules: the architecture,
+					// its history and the AI classifier all take asking.
+					cfg.History = c.Bool("history")
+					cfg.Architecture = c.Bool("architecture") || cfg.History
+					cfg.ArchitecturePage = cfg.Architecture
+					cfg.Classify = c.Bool("classify")
+					cfg.ArchitectureRules = c.String("architecture-rules")
 					// Reports from flags
 					if c.String("report-html") != "" {
 						cfg.Reports.Html = c.String("report-html")
@@ -1012,6 +1041,30 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					cmd.ReportSarif = c.String("report-sarif")
 					cmd.ReportSarifMaxLevel = c.String("sarif-max-level")
 					return cmd.Execute()
+				},
+			},
+			{
+				Name:      "architecture",
+				Aliases:   []string{"arch"},
+				Usage:     "Say the architecture read from the imports, or what the code as it stands changed in it since a revision. Fast enough to run after every change of a coding agent",
+				ArgsUsage: "[path]",
+				Flags: []ucli.Flag{
+					&ucli.StringFlag{Name: "since", Usage: "Compare the working tree, uncommitted work included, with this revision (HEAD, main, a commit) and say what changed", Category: "Architecture"},
+					&ucli.BoolFlag{Name: "strict", Usage: "With --since: exit with an error when the change closes a cycle or adds a dependency against the layers", Category: "Architecture"},
+					&ucli.StringFlag{Name: "format", Usage: "Output format: text or json", Value: "text", Category: "Architecture"},
+				},
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					path := "."
+					if c.Args().Len() > 0 {
+						path = c.Args().First()
+					}
+					cmd := command.NewArchitectureCommand(path, os.Stdout)
+					cmd.Since, cmd.Strict, cmd.Format = c.String("since"), c.Bool("strict"), c.String("format")
+					err := cmd.Execute()
+					if err == command.ErrArchitectureBroke {
+						return ucli.Exit("", 1)
+					}
+					return err
 				},
 			},
 			{
