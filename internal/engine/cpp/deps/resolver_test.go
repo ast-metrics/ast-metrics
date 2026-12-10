@@ -60,9 +60,18 @@ func TestTypeIsLookedUpFromTheScopeItIsUsedFrom(t *testing.T) {
 	resolver := NewFileDependencyResolver().ForFiles([]*pb.File{
 		cppFile("/project/clock.hpp", "app::Clock"),
 		cppFile("/project/io/clock.hpp", "app::io::Clock"),
-		cppFile("/project/socket.cpp", "app::net::Socket"),
+		cppFile("/project/elsewhere/clock.hpp", "app::Clock"),
 	})
-	source := cppFile("/project/socket.cpp")
+	// The file sees what it includes: a Clock declared in a file it does
+	// not include is another program's.
+	source := cppFile("/project/socket.cpp", "app::net::Socket")
+	source.Stmts.StmtExternalDependencies = []*pb.StmtExternalDependency{include("clock.hpp"), include("io/clock.hpp")}
+	resolver = NewFileDependencyResolver().ForFiles([]*pb.File{
+		cppFile("/project/clock.hpp", "app::Clock"),
+		cppFile("/project/io/clock.hpp", "app::io::Clock"),
+		cppFile("/project/elsewhere/clock.hpp", "app::Clock"),
+		source,
+	})
 	use := func(from, name string) []string {
 		dep := &pb.StmtExternalDependency{ClassName: name, From: from}
 		if i := strings.LastIndex(name, "::"); i >= 0 {
