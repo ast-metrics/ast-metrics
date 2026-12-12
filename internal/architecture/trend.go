@@ -80,7 +80,7 @@ func trend(r *repo.Repo, story *history.Story, opts Options) []Moment {
 	if opts.Measure == nil || len(story.Points) == 0 {
 		return nil
 	}
-	scope := sha256.Sum256([]byte(trendVersion + "\x00" + opts.Scope))
+	scope := sha256.Sum256([]byte(trendVersion + "\x00" + codegraph.BuildID() + "\x00" + opts.Scope))
 	kept := r.Scratch("trends")
 	var moments []Moment
 	for i, p := range story.Points {

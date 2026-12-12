@@ -143,10 +143,12 @@ func (r *Repo) At(sha, slot string) (*codegraph.Graph, error) {
 	if !r.Git {
 		return nil, fmt.Errorf("%s is not a git repository", r.Root)
 	}
-	// A commit never changes: what was read from it once is kept.
+	// A commit never changes: what one build of the engine read from it is
+	// kept. Another build may read it differently, and the difference would
+	// pass for a change of the project.
 	kept := ""
-	if dir := r.cacheDir(); dir != "" {
-		kept = filepath.Join(r.common, "graphs", graphVersion+"-"+sha+".json")
+	if build := codegraph.BuildID(); r.cacheDir() != "" && build != "" {
+		kept = filepath.Join(r.common, "graphs", build, graphVersion+"-"+sha+".json")
 		if data, err := os.ReadFile(kept); err == nil {
 			graph := &codegraph.Graph{}
 			if json.Unmarshal(data, graph) == nil {
@@ -282,6 +284,14 @@ func (r *Repo) Layout(sha, slot string) (string, error) {
 
 // graphVersion changes when what is read from a commit does.
 const graphVersion = "4"
+
+// Purge removes everything that is kept beside the repository's own data.
+func (r *Repo) Purge() error {
+	if !r.Git {
+		return nil
+	}
+	return os.RemoveAll(r.common)
+}
 
 // Scratch names a file kept beside the repository's own data, out of the
 // working tree; empty outside a git repository.
