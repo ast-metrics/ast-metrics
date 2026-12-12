@@ -228,6 +228,13 @@ func TestEvaluateGate(t *testing.T) {
 	assert.Equal(t, "failed", result.EvaluateGate("any"))
 }
 
+func TestValidateGateRefusesAMisspelledLevel(t *testing.T) {
+	for _, level := range []string{"", "never", "any", "low", "medium", "high", " HIGH "} {
+		assert.NoError(t, ValidateGate(level), level)
+	}
+	assert.ErrorContains(t, ValidateGate("hihg"), `"hihg"`)
+}
+
 func TestDiffLintKeepsOnlyNewViolations(t *testing.T) {
 	baseOutcomes := []requirement.RuleOutcome{
 		{Rule: "coupling", File: "/base/a.php", Message: "Coupling of 12 is too high in file /base/a.php"},

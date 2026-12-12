@@ -60,6 +60,9 @@ func NewReviewCommand(configuration *configuration.Configuration, out io.Writer,
 var defaultBaseRefs = []string{"origin/main", "origin/master", "main", "master"}
 
 func (c *ReviewCommand) Execute() error {
+	if err := review.ValidateGate(c.FailOn); err != nil {
+		return err
+	}
 	if len(c.Configuration.SourcesToAnalyzePath) == 0 {
 		return fmt.Errorf("please provide a path to analyze")
 	}
