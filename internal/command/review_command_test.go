@@ -36,23 +36,32 @@ func TestReviewReportsOnlyTheViolationsOfTheChange(t *testing.T) {
 	require.NotNil(t, config.Requirements)
 	require.NoError(t, config.SetSourcesToAnalyzePath([]string{filepath.Join(dir, "src")}))
 
-	var out bytes.Buffer
 	cmd := NewReviewCommand(config, bufio.NewWriter(os.Stdout), []engine.Engine{&golang.GolangRunner{}})
-	cmd.out = &out
 	cmd.BaseRef, cmd.Format = "HEAD", "json"
-	require.NoError(t, cmd.Execute())
-
-	var result struct {
-		Regressions []struct{ Rule, File string } `json:"regressions"`
-	}
-	require.NoError(t, json.Unmarshal(out.Bytes(), &result))
-	var files []string
-	for _, regression := range result.Regressions {
-		if strings.HasPrefix(regression.Rule, "new-violation:") {
-			files = append(files, regression.File)
+	violated := func() (files []string) {
+		var out bytes.Buffer
+		cmd.out = &out
+		require.NoError(t, cmd.Execute())
+		var result struct {
+			Regressions []struct{ Rule, File string } `json:"regressions"`
 		}
+		require.NoError(t, json.Unmarshal(out.Bytes(), &result))
+		for _, regression := range result.Regressions {
+			if strings.HasPrefix(regression.Rule, "new-violation:") {
+				files = append(files, regression.File)
+			}
+		}
+		return files
 	}
-	assert.Equal(t, []string{"src/recent.go"}, files)
+	assert.Equal(t, []string{"src/recent.go"}, violated())
+
+	// the same project, reached through a symbolic link
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err == nil {
+		require.NoError(t, config.SetSourcesToAnalyzePath([]string{filepath.Join(link, "src")}))
+		cmd.Configuration = config
+		assert.Equal(t, []string{"src/recent.go"}, violated())
+	}
 
 	cmd.FailOn = "hihg"
 	assert.ErrorContains(t, cmd.Execute(), "unknown fail-on level")

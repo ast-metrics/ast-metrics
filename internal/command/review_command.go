@@ -67,6 +67,12 @@ func (c *ReviewCommand) Execute() error {
 		return fmt.Errorf("please provide a path to analyze")
 	}
 
+	// The files are compared by their path in the repository, which git names
+	// through symbolic links.
+	if err := c.followLinks(); err != nil {
+		return err
+	}
+
 	repository, err := scm.NewGitRepositoryFromPath(c.Configuration.SourcesToAnalyzePath[0])
 	if err != nil {
 		return fmt.Errorf("the review command requires a git repository: %w", err)
@@ -176,6 +182,29 @@ func (c *ReviewCommand) analyze(config *configuration.Configuration) ([]*pb.File
 	}
 	review.FillChecksums(parsed)
 	return analyzer.AnalyzeFiles(parsed, nil), nil
+}
+
+// followLinks names the sources by the directory they lead to.
+func (c *ReviewCommand) followLinks() error {
+	config := *c.Configuration
+	config.SourcesToAnalyzePath = nil
+	same := true
+	for _, source := range c.Configuration.SourcesToAnalyzePath {
+		target := resolved(source)
+		if absolute, err := filepath.Abs(source); err != nil || absolute != target {
+			same = false
+		}
+		config.SourcesToAnalyzePath = append(config.SourcesToAnalyzePath, target)
+	}
+	if same {
+		return nil
+	}
+	config.FileDiscovery = nil
+	if err := config.ResolveScopes(); err != nil {
+		return err
+	}
+	c.Configuration = &config
+	return nil
 }
 
 // configurationForBase maps the analyzed sources into the base worktree.
