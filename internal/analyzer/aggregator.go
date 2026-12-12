@@ -623,6 +623,9 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 	// copy the specific aggregation to new object to avoid side effects
 	result := specificAggregation
 	result.NbFiles++
+	if result.ProgrammingLanguages != nil && file.ProgrammingLanguage != "" {
+		result.ProgrammingLanguages[file.ProgrammingLanguage]++
+	}
 	if file.GetIsTest() {
 		result.NbTestFiles++
 	}
@@ -891,6 +894,9 @@ func (r *Aggregator) mergeChunks(aggregated Aggregated, chunk *Aggregated) Aggre
 	result := aggregated
 	result.ConcernedFiles = append(result.ConcernedFiles, chunk.ConcernedFiles...)
 	result.NbFiles += chunk.NbFiles
+	for language, files := range chunk.ProgrammingLanguages {
+		result.ProgrammingLanguages[language] += files
+	}
 	result.NbTestFiles += chunk.NbTestFiles
 	result.NbClasses += chunk.NbClasses
 	result.NbClassesWithCode += chunk.NbClassesWithCode

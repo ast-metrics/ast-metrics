@@ -37,3 +37,12 @@ func TestMergingKeepsAMinimumOfZero(t *testing.T) {
 	}
 	assert.Equal(t, AggregateResult{Sum: 11, Min: 0, Max: 7, Counter: 3}, into)
 }
+
+func TestFilesAreCountedPerLanguage(t *testing.T) {
+	var files []*pb.File
+	for _, language := range []string{"Go", "PHP", "Go"} {
+		files = append(files, &pb.File{Path: "a", ProgrammingLanguage: language, Stmts: &pb.Stmts{Analyze: &pb.Analyze{}}})
+	}
+	combined := NewAggregator(files, nil).Aggregates().Combined
+	assert.Equal(t, map[string]int{"Go": 2, "PHP": 1}, combined.ProgrammingLanguages)
+}
