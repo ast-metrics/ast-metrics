@@ -125,8 +125,15 @@ func (c *ReviewCommand) Execute() error {
 
 	// New lint violations (only when requirements are configured)
 	if c.Configuration.Requirements != nil {
-		headOutcomes := c.evaluateRequirements(headFiles)
-		baseOutcomes := c.evaluateRequirements(baseFiles)
+		// The base is judged by the rules of today, so that a rule added or
+		// tightened does not turn old code into a regression. They govern the
+		// sources of the working tree: they have to follow them to the base.
+		baseRules, err := configurationOfRevision(c.Configuration, worktree)
+		if err != nil {
+			return err
+		}
+		headOutcomes := c.evaluateRequirements(headFiles, c.Configuration)
+		baseOutcomes := c.evaluateRequirements(baseFiles, baseRules)
 		result.AppendFindings(review.DiffLint(headOutcomes, baseOutcomes, repository.Path, worktree))
 	}
 
@@ -204,16 +211,16 @@ func (c *ReviewCommand) configurationForBase(worktree string, repositoryRoot str
 	return &baseConfig, nil
 }
 
-func (c *ReviewCommand) evaluateRequirements(files []*pb.File) []requirement.RuleOutcome {
+func (c *ReviewCommand) evaluateRequirements(files []*pb.File, config *configuration.Configuration) []requirement.RuleOutcome {
 	if c.Configuration.Requirements == nil || len(files) == 0 {
 		return nil
 	}
 	aggregator := analyzer.NewAggregator(files, nil)
 	// One aggregate per analyzed source, so that a project holding its own
 	// requirements is judged on its own metrics.
-	aggregator.WithAnalyzedPaths(c.Configuration.SourcesToAnalyzePath)
+	aggregator.WithAnalyzedPaths(config.SourcesToAnalyzePath)
 	projectAggregated := aggregator.Aggregates()
-	evaluator := requirement.NewScopedRequirementsEvaluator(c.Configuration)
+	evaluator := requirement.NewScopedRequirementsEvaluator(config)
 	if baselinePath := requirement.ResolveBaselinePath(c.Configuration.Requirements.Baseline); baselinePath != "" {
 		if baseline, err := requirement.LoadBaseline(baselinePath); err == nil {
 			evaluator.Baseline = baseline
