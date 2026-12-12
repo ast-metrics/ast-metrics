@@ -95,6 +95,7 @@ var testMarkers = []string{
 var testSuffixes = []string{
 	"_test.go", "_test.py", "_test.rs", "Test.php", "Test.java", "Tests.java", "Tests.cs", "Test.cs", "IT.java",
 	".spec.ts", ".test.ts", ".spec.tsx", ".test.tsx", ".e2e-spec.ts", "_test.cc", "_test.cpp", "conftest.py",
+	"_test.rb", "_spec.rb",
 }
 
 var generatedMarkers = []string{

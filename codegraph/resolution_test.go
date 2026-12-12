@@ -311,3 +311,20 @@ func TestCSharpDoesNotTakeANamespaceForTheClassOfItsName(t *testing.T) {
 	})
 	expect(t, graph, map[string][]string{"UI/Board.cs": {"Models/Piece.cs"}, "Game.cs": nil})
 }
+
+func TestRubyResolvesARelativeRequireAndAConstant(t *testing.T) {
+	graph := imports(t, map[string]string{
+		"lib/shop/cart.rb":    "require \"json\"\nrequire_relative \"item\"\n\nmodule Shop\n  class Cart\n    def total\n      Price.new(1)\n    end\n  end\nend\n",
+		"lib/shop/item.rb":    "module Shop\n  class Item\n  end\nend\n",
+		"lib/shop/price.rb":   "module Shop\n  class Price\n  end\nend\n",
+		"spec/cart_spec.rb":   "require_relative \"../lib/shop/cart\"\n",
+		"lib/shop/unused.txt": "not code\n",
+	})
+	expect(t, graph, map[string][]string{
+		"lib/shop/cart.rb":  {"lib/shop/item.rb", "lib/shop/price.rb"},
+		"spec/cart_spec.rb": {"lib/shop/cart.rb"},
+	})
+	if libs := graph.Libraries["lib/shop/cart.rb"]; !reflect.DeepEqual(libs, []string{"json"}) {
+		t.Errorf("json alone is a library of cart.rb, got %v", libs)
+	}
+}

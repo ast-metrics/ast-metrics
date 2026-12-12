@@ -40,5 +40,6 @@ func AllFileDependencies(files []*pb.File) FileDependencyGraph {
 		csharpdeps.NewFileDependencyResolver(),
 		rustdeps.NewFileDependencyResolver(),
 		pythondeps.NewFileDependencyResolver(),
+		rubydeps.NewFileDependencyResolver(),
 	)
 }

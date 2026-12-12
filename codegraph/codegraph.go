@@ -29,6 +29,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	rustmodule "github.com/ast-metrics/ast-metrics/internal/engine/rust/module"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
@@ -41,7 +42,7 @@ import (
 // Extensions are the files the engines read.
 var Extensions = []string{
 	".cc", ".cpp", ".cs", ".cxx", ".go", ".h", ".hh", ".hpp", ".hxx",
-	".java", ".php", ".py", ".rs", ".ts", ".tsx",
+	".java", ".php", ".py", ".rb", ".rs", ".ts", ".tsx",
 }
 
 var extensionSet = func() map[string]bool {
@@ -347,6 +348,7 @@ func parse(root string, absolute []string) ([]*pb.File, error) {
 	return engine.ParseFiles(config, []engine.Engine{
 		&php.PhpRunner{}, &golang.GolangRunner{}, &python.PythonRunner{}, &rust.RustRunner{},
 		&typescript.TypeScriptRunner{}, &java.JavaRunner{}, &csharp.CSharpRunner{}, &cpp.CppRunner{},
+		&ruby.RubyRunner{},
 	})
 }
 
