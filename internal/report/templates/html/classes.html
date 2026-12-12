@@ -158,6 +158,7 @@ AST Metrics - Classes
                 :data-tip="miJudgment(r.mi)" tabindex="0"><span x-text="fmt(r.mi, 0)"></span></span></td>
               <td class="px-3 py-3 text-right"><span :class="badgeClass(ccClassLevel(r.cc))" class="px-2 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1"
                 :data-tip="ccJudgment(r.cc)" tabindex="0"><span x-text="fmt(r.cc, 0)"></span></span></td>
+              <td class="px-3 py-3 text-right font-mono text-xs text-gray-700" x-text="fmt(r.cog, 0)"></td>
               <td class="px-3 py-3 text-right"><span :class="badgeClass(lcomLevel(r.lcom4))" class="px-2 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1"
                 :data-tip="lcomJudgment(r.lcom4)" tabindex="0"><span x-text="fmt(r.lcom4, 0)"></span></span></td>
               <td class="px-3 py-3 text-right font-mono text-xs text-gray-700" x-text="fmt(r.ca, 0)"></td>
@@ -393,6 +394,10 @@ AST Metrics - Classes
                       :data-tip="'Cyclomatic complexity of this method. 1-5 simple, 6-10 moderate, 11-20 complex, above 20 very hard to test.'" tabindex="0">
                       <span x-text="fmt(m.cc, 0)"></span>
                     </span>
+                    <span x-show="m.cog !== null" :class="badgeClass(cogMethodLevel(m.cog))" class="px-2 py-0.5 rounded-md text-xs font-medium shrink-0 inline-flex items-center gap-1"
+                      :data-tip="'Cognitive complexity of this method: how hard it is to follow, nesting included. Up to 8 easy, up to 15 moderate, above 15 worth splitting.'" tabindex="0">
+                      <span x-text="'cog. ' + fmt(m.cog, 0)"></span>
+                    </span>
                   </div>
                 </template>
               </div>
@@ -425,6 +430,7 @@ AST Metrics - Classes
         { key: 'maintainability', label: 'Least maintainable', sort: 'mi', asc: true, tip: 'Classes with the lowest Maintainability Index first.' },
         { key: 'largest', label: 'Largest', sort: 'lloc', asc: false, tip: 'Classes with the most logical lines of code first.' },
         { key: 'complex', label: 'Most complex', sort: 'cc', asc: false, tip: 'Classes with the highest total cyclomatic complexity first.' },
+        { key: 'cognitive', label: 'Hardest to follow', sort: 'cog', asc: false, tip: 'Classes with the highest total cognitive complexity first: the ones that take the most effort to read.' },
         { key: 'cohesion', label: 'Least cohesive', sort: 'lcom4', asc: false, tip: 'Classes with the highest LCOM4 first: they group unrelated responsibilities.' },
         { key: 'coupled', label: 'Most depended upon', sort: 'ca', asc: false, tip: 'Classes with the highest afferent coupling first: changing them has the widest impact.' },
         { key: 'buggy', label: 'Most bug-prone', sort: 'bugs', asc: false, tip: 'Classes with the highest theoretical bug count (Halstead) first.' },
@@ -433,6 +439,7 @@ AST Metrics - Classes
       metricColumns: [
         { key: 'mi', label: 'MI', tip: 'Maintainability Index (0-128). Higher is better: aim for 85 or more, below 65 is a refactoring candidate.' },
         { key: 'cc', label: 'Cyclo.', tip: 'Cyclomatic complexity of the whole class (sum over methods). Above 20 gets hard to test, above 50 the class likely does too much.' },
+        { key: 'cog', label: 'Cogn.', tip: 'Cognitive complexity of the whole class (sum over methods): how hard it is to follow, nesting included.' },
         { key: 'lcom4', label: 'LCOM4', tip: 'Cohesion: number of unrelated method groups. 1 is ideal; 2 or more suggests the class could be split.' },
         { key: 'ca', label: 'Ca', tip: 'Afferent coupling: number of components depending on this class. Open a class to see its instability.' },
         { key: 'ce', label: 'Ce', tip: 'Efferent coupling: number of components this class depends on.' },
@@ -485,9 +492,12 @@ AST Metrics - Classes
               hTime: num(vol.halsteadTime),
               bugs: num(vol.halsteadBugs),
               methods: methodsRaw.length,
+              cog: methodsRaw.some(m => num(m?.stmts?.analyze?.complexity?.cognitive) !== null)
+                ? methodsRaw.reduce((sum, m) => sum + (num(m?.stmts?.analyze?.complexity?.cognitive) ?? 0), 0) : null,
               methodList: methodsRaw.map(m => ({
                 name: m?.name?.describer || m?.name?.qualified || m?.name?.short || '-',
                 cc: num(m?.stmts?.analyze?.complexity?.cyclomatic),
+                cog: num(m?.stmts?.analyze?.complexity?.cognitive),
               })).sort((x, y) => (y.cc ?? -1) - (x.cc ?? -1)),
             });
           }
@@ -682,6 +692,7 @@ AST Metrics - Classes
       miLevel(v) { if (v === null) return 'none'; if (v >= 85) return 'good'; if (v >= 65) return 'warn'; return 'bad'; },
       ccClassLevel(v) { if (v === null) return 'none'; if (v <= 10) return 'good'; if (v <= 20) return 'warn'; if (v <= 50) return 'high'; return 'bad'; },
       ccMethodLevel(v) { if (v === null) return 'none'; if (v <= 5) return 'good'; if (v <= 10) return 'warn'; if (v <= 20) return 'high'; return 'bad'; },
+      cogMethodLevel(v) { if (v === null) return 'none'; if (v <= 8) return 'good'; if (v <= 15) return 'warn'; if (v <= 25) return 'high'; return 'bad'; },
       lcomLevel(v) { if (v === null || v === 0) return 'none'; if (v <= 1) return 'good'; if (v <= 2) return 'warn'; if (v <= 3) return 'high'; return 'bad'; },
 
       // the shared design system knows three severities: good, warn, bad

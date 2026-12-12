@@ -230,6 +230,14 @@ function fileSidebar() {
             };
             walk(root, 0, '');
             this.nodes = out;
+            // A large tree opens on its first level only: thirteen thousand
+            // files unfolded are a hundred and fifty thousand elements, and
+            // seconds before any page of the report shows.
+            if (out.length > 1500) {
+                const folded = {};
+                for (const n of out) if (n.type === 'dir' && n.depth >= 1) folded[n.path] = true;
+                this.collapsed = folded;
+            }
         },
 
         worstSeverityIn(node) {
@@ -246,6 +254,8 @@ function fileSidebar() {
         // search or the "at risk" filter hides non-matching files and any folder
         // left empty by the filter.
         get visibleNodes() {
+            // Closed, the panel holds nothing: it is on every page.
+            if (!this.open) return [];
             const q = this.query.trim().toLowerCase();
             const keep = new Set();
             if (q || this.onlyAtRisk) {

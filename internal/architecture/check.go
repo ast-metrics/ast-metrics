@@ -1,0 +1,257 @@
+package architecture
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
+	"github.com/ast-metrics/ast-metrics/internal/architecture/render"
+	"github.com/ast-metrics/ast-metrics/internal/architecture/repo"
+)
+
+// Change is what the code as it stands, uncommitted work included, does to
+// the architecture since a revision. It is what whoever wrote the change,
+// person or coding agent, reads before calling it done.
+type Change struct {
+	// Since is the revision the code is compared with, and Sha its commit.
+	Since string `json:"since"`
+	Sha   string `json:"sha"`
+	// Before and After count the dependencies that run against the layers.
+	Before int `json:"againstBefore"`
+	After  int `json:"againstAfter"`
+	// Cycles counts the dependencies the change adds that close a cycle
+	// between components.
+	Cycles int `json:"newCycles"`
+	// Verdict says it in a sentence.
+	Verdict string      `json:"verdict"`
+	Facts   []arch.Fact `json:"facts"`
+	// Copies are the lines the change wrote that exist elsewhere, and
+	// Copied how many they are.
+	Copies []arch.Paste `json:"copies,omitempty"`
+	Copied int          `json:"copiedLines,omitempty"`
+}
+
+// Check compares the working tree of the project a path belongs to with a
+// revision: HEAD when none is named, which tells what the uncommitted work
+// does.
+func Check(path, since string) (*Change, error) {
+	r, err := repo.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	if !r.Git {
+		return nil, fmt.Errorf("%s is not a git repository: there is no revision to compare with", r.Root)
+	}
+	if since == "" {
+		since = "HEAD"
+	}
+	sha, err := r.Resolve(since)
+	if err != nil {
+		return nil, err
+	}
+	before, err := r.At(sha, "check")
+	if err != nil {
+		return nil, err
+	}
+	after, err := r.Tree()
+	if err != nil {
+		return nil, err
+	}
+	base, head := arch.Build(before, arch.Options{}), arch.Build(after, arch.Options{})
+	against := func(m *arch.Model) int {
+		if len(m.Files) == 0 {
+			return 0
+		}
+		view := m.Map("", budget)
+		return len(render.Against(view, view.Layers()))
+	}
+	change := &Change{Since: since, Sha: sha, Before: against(base), After: against(head)}
+	for _, fact := range arch.Diff(base, head) {
+		// What happens between the files of one directory is the inside of
+		// a component, not the shape of the project.
+		if fact.Local {
+			continue
+		}
+		if fact.Kind == arch.Cycle {
+			change.Cycles++
+		}
+		change.Facts = append(change.Facts, fact)
+	}
+	switch {
+	case change.Cycles > 0:
+		change.Verdict = fmt.Sprintf("%s. Move the code rather than keep the import.", count(change.Cycles, "new dependency closes a cycle", "new dependencies close a cycle"))
+	case change.After > change.Before:
+		change.Verdict = fmt.Sprintf("The dependencies against the layers went from %d to %d.", change.Before, change.After)
+	case len(change.Facts) == 0:
+		change.Verdict = "Nothing changed in the architecture."
+	case change.After < change.Before:
+		change.Verdict = fmt.Sprintf("The dependencies against the layers went from %d down to %d.", change.Before, change.After)
+	default:
+		change.Verdict = "The architecture changed, and no cycle was added."
+	}
+	if written := added(r, sha); len(written) > 0 {
+		head.ReadCopies(func(path string) []byte {
+			content, err := os.ReadFile(filepath.Join(r.Root, filepath.FromSlash(path)))
+			if err != nil {
+				return nil
+			}
+			return content
+		})
+		change.Copies = head.Pasted(func(path string, line int) bool {
+			spans, whole := written[path]
+			if whole && spans == nil {
+				return true
+			}
+			for _, span := range spans {
+				if line >= span[0] && line <= span[1] {
+					return true
+				}
+			}
+			return false
+		})
+		for _, paste := range change.Copies {
+			change.Copied += paste.Lines
+		}
+		if change.Copied > 0 {
+			change.Verdict += fmt.Sprintf(" %s of this change already exist elsewhere: use what is there rather than a copy.", count(change.Copied, "line", "lines"))
+		}
+	}
+	return change, nil
+}
+
+// added reads the lines the working tree holds that a revision did not:
+// per file, the spans of lines written since, first and last included. A
+// file that did not exist is there with no span: all of it is new.
+func added(r *repo.Repo, sha string) map[string][][2]int {
+	written := map[string][][2]int{}
+	if out, err := r.Git_("ls-files", "-z", "--others", "--exclude-standard"); err == nil {
+		for _, name := range strings.Split(out, "\x00") {
+			if name != "" {
+				written[name] = nil
+			}
+		}
+	}
+	// The prefixes are said, whatever the configuration of git gives them.
+	out, err := r.Git_("-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "-U0", sha, "--")
+	if err != nil {
+		return written
+	}
+	// The name of a file is said before its first hunk: inside one, a line
+	// that starts with +++ is code that was added.
+	file, hunks := "", false
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(line, "diff --git "):
+			file, hunks = "", false
+		case !hunks && strings.HasPrefix(line, "+++ "):
+			file = diffPath(line[4:], "b/")
+		case strings.HasPrefix(line, "@@ ") && file != "":
+			hunks = true
+			// @@ -a,b +c,d @@
+			fields := strings.Fields(line)
+			if len(fields) < 3 {
+				continue
+			}
+			var from, n int
+			if _, err := fmt.Sscanf(fields[2], "+%d,%d", &from, &n); err != nil {
+				if _, err := fmt.Sscanf(fields[2], "+%d", &from); err != nil {
+					continue
+				}
+				n = 1
+			}
+			if n > 0 {
+				written[file] = append(written[file], [2]int{from, from + n - 1})
+			}
+		}
+	}
+	return written
+}
+
+// diffPath reads the path a header line of a diff names after its prefix:
+// empty for /dev/null. git ends a name that holds a space with a tab, and
+// writes one that holds a quote or a control character between quotes.
+func diffPath(named, prefix string) string {
+	named = strings.TrimSuffix(named, "\t")
+	if len(named) > 1 && named[0] == '"' {
+		if plain, err := strconv.Unquote(named); err == nil {
+			named = plain
+		}
+	}
+	if named == "/dev/null" || !strings.HasPrefix(named, prefix) {
+		return ""
+	}
+	return named[len(prefix):]
+}
+
+// Broke tells whether the change made the architecture worse: a new cycle,
+// or more dependencies against the layers.
+func (c *Change) Broke() bool { return c.Cycles > 0 || c.After > c.Before }
+
+// Text writes the change for a terminal or for an agent to read.
+func (c *Change) Text() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Architecture since %s\n  %s\n", c.Since, c.Verdict)
+	if c.Before != c.After || c.After > 0 {
+		fmt.Fprintf(&b, "  Dependencies against the layers: %d before, %d now.\n", c.Before, c.After)
+	}
+	for _, f := range c.Facts {
+		where := ""
+		if f.Dir != "" {
+			where = " (in " + f.Dir + ")"
+		}
+		switch f.Kind {
+		case arch.Cycle:
+			fmt.Fprintf(&b, "\n  ✗ %s now imports %s, which already depends on it: a cycle%s\n", f.From, f.To, where)
+			if len(f.Path) > 1 {
+				fmt.Fprintf(&b, "      the way back: %s\n", strings.Join(f.Path, " → "))
+			}
+		case arch.Dependency:
+			fmt.Fprintf(&b, "\n  + %s depends on %s for the first time%s\n", f.From, f.To, where)
+			if len(f.Spread) > 0 {
+				fmt.Fprintf(&b, "      so %s now %s on it too\n", listed(f.Spread, 4), map[bool]string{true: "depends", false: "depend"}[len(f.Spread) == 1])
+			}
+		case arch.Component:
+			fmt.Fprintf(&b, "\n  + new component %s%s: %s\n", f.From, where, count(f.Files, "file", "files"))
+		case arch.Untangled:
+			fmt.Fprintf(&b, "\n  ✓ %s no longer imports %s: a cycle is gone%s\n", f.From, f.To, where)
+		case arch.Dropped:
+			fmt.Fprintf(&b, "\n  − %s no longer depends on %s%s\n", f.From, f.To, where)
+		case arch.Disappeared:
+			fmt.Fprintf(&b, "\n  − %s is gone%s\n", f.From, where)
+		}
+		for _, s := range f.Samples {
+			fmt.Fprintf(&b, "      %s imports %s\n", s[0], s[1])
+		}
+		if f.Imports > len(f.Samples) && len(f.Samples) > 0 {
+			fmt.Fprintf(&b, "      and %d more\n", f.Imports-len(f.Samples))
+		}
+	}
+	for i, paste := range c.Copies {
+		if i == 8 {
+			fmt.Fprintf(&b, "\n  and %d more copies\n", len(c.Copies)-i)
+			break
+		}
+		fmt.Fprintf(&b, "\n  ≈ %s:%d holds %d lines that already exist in %s:%d\n", paste.File, paste.Line, paste.Lines, paste.In, paste.At)
+	}
+	return b.String()
+}
+
+func count(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+func listed(items []string, max int) string {
+	if len(items) > max {
+		items = append(append([]string(nil), items[:max]...), fmt.Sprintf("%d more", len(items)-max))
+	}
+	if len(items) == 1 {
+		return items[0]
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
+}

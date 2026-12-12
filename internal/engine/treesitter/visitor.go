@@ -3,6 +3,7 @@ package treesitter
 import (
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	engine "github.com/ast-metrics/ast-metrics/internal/engine"
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -10,10 +11,12 @@ import (
 )
 
 type Visitor struct {
-	ad    LangAdapter
-	file  *pb.File
-	ns    *pb.StmtNamespace
-	lines []string
+	// structureOnly is StructureOnly as it was when the visit began.
+	structureOnly bool
+	ad            LangAdapter
+	file          *pb.File
+	ns            *pb.StmtNamespace
+	lines         []string
 	// joined is the source rebuilt from lines. The adapters that extract
 	// operators, operands or method calls from the source text are called once
 	// per scope and all need it, so it is built once: building it per scope
@@ -157,6 +160,13 @@ func (v *Visitor) curStmts() *pb.Stmts {
 	}
 	return v.file.Stmts
 }
+
+// StructureOnly makes the visitors skip what only the metrics need:
+// decisions, cognitive complexity, logical lines, operators and operands.
+// What is left is what a dependency graph is read from: namespaces,
+// classes, functions and their imports. Reading a tree that way is several
+// times faster. It is a switch for a whole parse, not for one file.
+var StructureOnly atomic.Bool
 
 func NewVisitor(ad LangAdapter, path string, src []byte) *Visitor {
 	lines := engine.SplitSourceLines(src)
@@ -379,9 +389,12 @@ func (v *Visitor) Visit(node *sitter.Node) {
 	if !v.collected {
 		v.collected = true
 		v.logicalLines = make([]bool, len(v.lines))
-		v.collectLogicalLines(node)
-		v.indexLogicalLines()
-		v.collectDecisions(node, v.file.Stmts)
+		v.structureOnly = StructureOnly.Load()
+		if !v.structureOnly {
+			v.collectLogicalLines(node)
+			v.indexLogicalLines()
+			v.collectDecisions(node, v.file.Stmts)
+		}
 	}
 
 	switch {
@@ -482,7 +495,9 @@ func (v *Visitor) Visit(node *sitter.Node) {
 
 		// decisions written directly in the class body (field initializers,
 		// static blocks) belong to the class, not to any of its methods
-		v.collectDecisions(node, c.Stmts)
+		if !v.structureOnly {
+			v.collectDecisions(node, c.Stmts)
+		}
 
 		v.pushClass(c)
 		v.ad.EachChildBody(body, func(ch *sitter.Node) { v.Visit(ch) })
@@ -520,8 +535,10 @@ func (v *Visitor) Visit(node *sitter.Node) {
 		nodeStart := int(node.StartPosition().Row) + 1
 		nodeEnd := int(node.EndPosition().Row) + 1
 		fn.LinesOfCode = v.linesOfCodeIn(nodeStart, nodeEnd)
-		cognitive := v.cognitiveComplexity(node)
-		fn.CognitiveComplexity = &cognitive
+		if !v.structureOnly {
+			cognitive := v.cognitiveComplexity(node)
+			fn.CognitiveComplexity = &cognitive
+		}
 
 		v.attachFunction(fn)
 		if ra, ok := v.ad.(ReceiverAware); ok && v.curClass() == nil {
@@ -531,7 +548,9 @@ func (v *Visitor) Visit(node *sitter.Node) {
 		}
 		// the whole declaration is scanned, not only the body: a default
 		// argument value can hold a ternary or a boolean operator
-		v.collectDecisions(node, fn.Stmts)
+		if !v.structureOnly {
+			v.collectDecisions(node, fn.Stmts)
+		}
 
 		v.pushFunc(fn)
 		// the dependencies written on the signature: parameter and return
@@ -541,7 +560,7 @@ func (v *Visitor) Visit(node *sitter.Node) {
 		// optional: extract operators/operands from source per adapter
 		if va, ok := v.ad.(interface {
 			ExtractOperatorsOperands(src []byte, startLine, endLine int) (ops []string, operands []string)
-		}); ok {
+		}); ok && !v.structureOnly {
 			ops, opr := va.ExtractOperatorsOperands(v.joined, nodeStart, nodeEnd)
 			for _, o := range ops {
 				fn.Operators = append(fn.Operators, &pb.StmtOperator{Name: o})

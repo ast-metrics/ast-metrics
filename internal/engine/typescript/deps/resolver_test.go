@@ -178,14 +178,16 @@ func TestFileDependencyResolverClaimsUnresolvedModules(t *testing.T) {
 	}
 }
 
-func TestFileDependencyResolverIgnoresSymbolDependencies(t *testing.T) {
+// A name reaches a TypeScript file through an import only: a dependency whose
+// module resolves to nothing must not be matched by name against the project.
+func TestFileDependencyResolverOwnsSymbolDependencies(t *testing.T) {
 	source := typeScriptFile("/tmp/project/Foo.ts")
 	dep := &pb.StmtExternalDependency{ClassName: "Bar", Namespace: "pkg"}
 	target := typeScriptFile("/tmp/project/Bar.ts")
 
 	got, handled := resolveTypeScriptDependency([]*pb.File{source, target}, source, dep)
-	if handled || got != "" {
-		t.Fatalf("expected symbol dependency to fall through, got %q (handled=%t)", got, handled)
+	if !handled || got != "" {
+		t.Fatalf("expected the dependency to be owned and left unresolved, got %q (handled=%t)", got, handled)
 	}
 }
 

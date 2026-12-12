@@ -220,6 +220,14 @@ func (a *TreeSitterAdapter) Decision(n *sitter.Node) Treesitter.DecisionKind {
 	return tsDecisions.Classify(n, a.src)
 }
 
+// IsDefaultOperator tells the operators TypeScript gives a default value
+// with: `options.port || 3000` reads as one value, not as a branch to
+// follow. They keep their cyclomatic weight and lose the cognitive one, as
+// in SonarSource's own analyzer for JavaScript and TypeScript.
+func (a *TreeSitterAdapter) IsDefaultOperator(operator string) bool {
+	return operator == "||" || operator == "??"
+}
+
 func (a *TreeSitterAdapter) LogicalOperator(n *sitter.Node) string {
 	return tsDecisions.LogicalOperator(n, a.src)
 }

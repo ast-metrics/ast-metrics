@@ -1,6 +1,8 @@
 package treesitter
 
 import (
+	"strings"
+
 	sitter "github.com/tree-sitter/go-tree-sitter"
 )
 
@@ -53,9 +55,11 @@ func (v *Visitor) isGrouping(n *sitter.Node) bool {
 // complexity, so that no aggregate counts it twice. A closure the adapter does
 // not treat as a function (a Go function literal, a Java or C# lambda, a PHP or
 // Rust closure) is part of the function around it: its branches count there,
-// and it does not raise the nesting. Recursion and jumps to a label, which the
-// specification also counts, are not classified by the shared model and add
-// nothing.
+// one level deeper, as the specification nests what a lambda holds.
+//
+// Two more things break the flow without being a decision, and add 1 each
+// whatever the nesting: a call of the function to itself, and a jump to a
+// label (goto, break or continue naming where to go).
 func (v *Visitor) cognitiveComplexity(fn *sitter.Node) int32 {
 	var score int32
 	var visit func(n *sitter.Node, nesting int32, elseIf bool)
@@ -112,12 +116,124 @@ func (v *Visitor) cognitiveComplexity(fn *sitter.Node) int32 {
 			}
 			children(n, func(ch *sitter.Node) { visit(ch, nesting, false) })
 		default:
+			if v.jumps(n) || v.recurses(n, fn) {
+				score++
+			}
+			if closures[n.Kind()] {
+				children(n, func(ch *sitter.Node) { visit(ch, nesting+1, false) })
+				return
+			}
 			children(n, func(ch *sitter.Node) { visit(ch, nesting, false) })
 		}
 	}
 
 	children(fn, func(ch *sitter.Node) { visit(ch, 0, false) })
 	return score
+}
+
+// jumps reports a jump that names where it goes: a goto, or a break or a
+// continue with a label, or in PHP with the number of loops to leave.
+func (v *Visitor) jumps(n *sitter.Node) bool {
+	switch n.Kind() {
+	case "goto_statement":
+		return true
+	case "break_statement", "continue_statement", "break_expression", "continue_expression":
+		for i := uint(0); i < n.NamedChildCount(); i++ {
+			switch n.NamedChild(i).Kind() {
+			case "label_name", "statement_identifier", "identifier", "label", "integer":
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// calls are the nodes that call a function, in the grammars the engines read.
+var calls = map[string]bool{
+	"call_expression":          true, // Go, TypeScript, Rust, C++
+	"call":                     true, // Python
+	"function_call_expression": true, // PHP
+	"member_call_expression":   true, // PHP
+	"scoped_call_expression":   true, // PHP
+	"method_invocation":        true, // Java
+	"invocation_expression":    true, // C#
+}
+
+// itself are the ways a method names the object it runs on.
+var itself = map[string]bool{"this": true, "self": true, "$this": true, "static": true, "Self": true, "cls": true}
+
+// recurses reports a call of the function fn to itself: its bare name, or
+// its name on the object the method runs on. A call through another object
+// is another object's method, and is not counted.
+func (v *Visitor) recurses(n, fn *sitter.Node) bool {
+	if !calls[n.Kind()] {
+		return false
+	}
+	name := v.ad.NodeName(fn)
+	if name == "" {
+		return false
+	}
+	text := func(x *sitter.Node) string {
+		if x == nil {
+			return ""
+		}
+		return string(v.src[x.StartByte():x.EndByte()])
+	}
+	callee := n.ChildByFieldName("function")
+	if callee == nil {
+		// Java and PHP name the method and its object apart.
+		method := text(n.ChildByFieldName("name"))
+		if method != name {
+			return false
+		}
+		object := n.ChildByFieldName("object")
+		if object == nil {
+			object = n.ChildByFieldName("scope")
+		}
+		return object == nil || itself[text(object)]
+	}
+	written := text(callee)
+	if written == name {
+		return true
+	}
+	cut := strings.LastIndexAny(written, ".:>")
+	if cut < 0 || written[cut+1:] != name {
+		return false
+	}
+	on := strings.TrimRight(written[:cut], ".:->")
+	if itself[on] {
+		return true
+	}
+	// Go names the receiver in the signature.
+	if receiver := fn.ChildByFieldName("receiver"); receiver != nil && receiver.NamedChildCount() > 0 {
+		if declared := receiver.NamedChild(0).ChildByFieldName("name"); declared != nil {
+			return text(declared) == on
+		}
+	}
+	return false
+}
+
+// DefaultOperatorAware is implemented by an adapter whose language gives a
+// default value with a boolean operator, as JavaScript does with `a || b`.
+// SonarSource's analyzer for that language leaves the operator out of the
+// count, and so does this one.
+type DefaultOperatorAware interface {
+	IsDefaultOperator(operator string) bool
+}
+
+// closures are the nodes that hold code of their own without being a function
+// of the model: what they hold reads one level deeper. A node an adapter
+// treats as a function never gets here, it is a scope of its own.
+var closures = map[string]bool{
+	"func_literal":                           true, // Go
+	"lambda_expression":                      true, // Java, C#, C++
+	"anonymous_method_expression":            true, // C#
+	"anonymous_function":                     true, // PHP
+	"anonymous_function_creation_expression": true, // PHP, older grammars
+	"arrow_function":                         true, // PHP
+	"closure_expression":                     true, // Rust
+	"lambda":                                 true, // Python
+	"function_expression":                    true, // TypeScript
 }
 
 // cognitiveKind is the decision kind of a node, with shorthand worth nothing.
@@ -210,6 +326,12 @@ func (v *Visitor) insideRun(n *sitter.Node) bool {
 // though its tree joins the two || under one parent.
 func (v *Visitor) operatorRuns(n *sitter.Node) int32 {
 	var runs int32
+	// An operator a language uses to give a default value reads as one, and
+	// adds nothing: it still ends the run of the operator before it.
+	reads := func(string) bool { return false }
+	if da, ok := v.ad.(DefaultOperatorAware); ok {
+		reads = da.IsDefaultOperator
+	}
 	previous := ""
 	var walk func(e *sitter.Node)
 	walk = func(e *sitter.Node) {
@@ -221,7 +343,9 @@ func (v *Visitor) operatorRuns(n *sitter.Node) int32 {
 		}
 		walk(e.ChildByFieldName("left"))
 		if op := v.logicalOperator(e); op != previous {
-			runs++
+			if !reads(op) {
+				runs++
+			}
 			previous = op
 		}
 		walk(e.ChildByFieldName("right"))

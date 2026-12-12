@@ -24,6 +24,8 @@ var expectedTools = []string{
 	"get_communities",
 	"get_test_quality",
 	"list_components",
+	"get_architecture",
+	"check_architecture_change",
 }
 
 // roundTrip sends a JSON-RPC request through the server and decodes the result

@@ -115,6 +115,7 @@ func TestCalibrateSynthetic(t *testing.T) {
 	assert.True(t, cal.Improved)
 	assert.NotEmpty(t, cal.Explanation)
 	assert.NotContains(t, cal.Explanation, "generic model is kept")
+	assert.Equal(t, "50% of the training files count as fixed later: a label that broad marks the busy files more than the ones that needed a reader; --label induced is the stricter one", cal.Warning)
 
 	w := cal.Weights
 	assert.True(t, w.Calibrated)
@@ -199,4 +200,16 @@ func TestMatchedThresholdsWithoutHighFiles(t *testing.T) {
 		l, _ := learned.Score(s.Values)
 		assert.Equal(t, LevelLow, Weights{High: high, Medium: medium}.Level(l), "no file may become high or medium")
 	}
+}
+
+func TestCalibrateWarnsOnlyOnABroadLabel(t *testing.T) {
+	b := syntheticBacktest(40)
+	for i := range b.Changes {
+		for j := range b.Changes[i].Files {
+			b.Changes[i].Files[j].Fixed = j == 3
+		}
+	}
+	cal, err := Calibrate(b, time.Now())
+	require.NoError(t, err)
+	assert.Empty(t, cal.Warning, "a quarter of the files is not too broad")
 }

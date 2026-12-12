@@ -127,6 +127,14 @@ AI coding agents read code linearly. Running as an [MCP server](https://modelcon
 ast-metrics mcp .
 ```
 
+An agent writes faster than anyone reviews, and a cycle between two modules takes one import. After a change, one command says what it did to the architecture, in about a second:
+
+```bash
+ast-metrics architecture --since HEAD --strict
+```
+
+It names the import that closes a cycle and the way back, and the lines the change wrote that already exist elsewhere, with the file and line to reuse instead. It fails when the change made the architecture worse, so it works as a hook. The same check is the MCP tool `check_architecture_change`.
+
 ➡️ [MCP server setup and tools](https://ast-metrics.dev/ai/mcp-server/)
 
 ## Supported languages

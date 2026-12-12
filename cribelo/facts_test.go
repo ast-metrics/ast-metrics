@@ -406,6 +406,42 @@ func TestFactMarkdown(t *testing.T) {
 	assert.Equal(t, []Fact{fact}, FactsOf([]Fact{fact, {Path: "b.go"}}, "a.go"))
 }
 
+func TestGraphFactsLeaveOutALongCycle(t *testing.T) {
+	chain := func(names ...string) map[string]string {
+		files := map[string]string{"go.mod": goMod}
+		for i, n := range names {
+			body := "package " + n + "\n\nfunc " + strings.ToUpper(n) + "() int { return 1 }\n"
+			if i+1 < len(names) {
+				next := names[i+1]
+				body = "package " + n + "\n\nimport \"example.com/app/" + next + "\"\n\nfunc " + strings.ToUpper(n) + "() int { return " + next + "." + strings.ToUpper(next) + "() }\n"
+			}
+			files[n+"/"+n+".go"] = body
+		}
+		return files
+	}
+	closeLoop := func(files map[string]string, from, to string) map[string]string {
+		head := map[string]string{}
+		for k, v := range files {
+			head[k] = v
+		}
+		head[from+"/"+from+".go"] = "package " + from + "\n\nimport \"example.com/app/" + to + "\"\n\nfunc " + strings.ToUpper(from) + "() int { return " + to + "." + strings.ToUpper(to) + "() }\n"
+		return head
+	}
+	// a → b → c → d → e, then e → a closes a loop of five files: stated.
+	short := chain("a", "b", "c", "d", "e")
+	base, head := parsedTree(t, short), parsedTree(t, closeLoop(short, "e", "a"))
+	changes := []Change{{Path: "e/e.go", Status: 'M'}}
+	facts := graphFacts(buildGraphs(head.Root, analyzer.FileDependencies(head.All), head, base, changes, nil), changes)
+	assert.Equal(t, []string{"introduces a cycle: e.go → a.go → b.go → c.go → d.go → e.go"}, factTexts(facts, FactCycle))
+
+	// One more file and the loop is too long to act on.
+	long := chain("a", "b", "c", "d", "e", "f")
+	base, head = parsedTree(t, long), parsedTree(t, closeLoop(long, "f", "a"))
+	changes = []Change{{Path: "f/f.go", Status: 'M'}}
+	facts = graphFacts(buildGraphs(head.Root, analyzer.FileDependencies(head.All), head, base, changes, nil), changes)
+	assert.Empty(t, factTexts(facts, FactCycle))
+}
+
 func TestRubySymbolVisibilityAfterCurrentBehavior(t *testing.T) {
 	// A method hidden by a following `private :sym` symbol list.
 	symbol := []string{

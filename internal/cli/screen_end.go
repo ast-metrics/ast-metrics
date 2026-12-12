@@ -61,7 +61,7 @@ func (r *ScreenEnd) Render() {
 	styleTitle := lipgloss.NewStyle().Foreground(lipgloss.Color("#00FFFF")).Bold(true)
 
 	// List reports
-	if r.Configuration.Reports.HasReports() {
+	if r.Configuration.Reports.HasReports() || len(r.reports) > 0 {
 
 		fmt.Println(styleTitle.Render("\nReports"))
 		fmt.Println(styleTitle.Render("--------------------------------"))

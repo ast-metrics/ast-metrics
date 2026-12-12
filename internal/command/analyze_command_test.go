@@ -27,16 +27,16 @@ func TestAnalyzeCommand_ArchitectureClassificationIsOptIn(t *testing.T) {
 	aggregated := analyzer.ProjectAggregated{}
 	cmd.runArchitectureClassification(nil, &aggregated)
 	if calls != 0 {
-		t.Fatalf("architecture classifier called %d time(s) without --architecture; want 0", calls)
+		t.Fatalf("architecture classifier called %d time(s) without --classify; want 0", calls)
 	}
 	if aggregated.Predictions != nil {
-		t.Fatalf("predictions populated without --architecture: %#v", aggregated.Predictions)
+		t.Fatalf("predictions populated without --classify: %#v", aggregated.Predictions)
 	}
 
-	config.Architecture = true
+	config.Classify = true
 	cmd.runArchitectureClassification(nil, &aggregated)
 	if calls != 1 {
-		t.Fatalf("architecture classifier called %d time(s) with --architecture; want 1", calls)
+		t.Fatalf("architecture classifier called %d time(s) with --classify; want 1", calls)
 	}
 	if len(aggregated.Predictions) != 1 || aggregated.Predictions[0].Class != expected[0].Class {
 		t.Fatalf("predictions = %#v; want %#v", aggregated.Predictions, expected)

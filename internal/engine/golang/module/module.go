@@ -126,3 +126,6 @@ func modulePathIn(content string) string {
 	}
 	return ""
 }
+
+// PathIn reads the module path out of the content of a go.mod.
+func PathIn(content string) string { return modulePathIn(content) }

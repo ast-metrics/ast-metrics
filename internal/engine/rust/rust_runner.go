@@ -87,8 +87,11 @@ func (r RustRunner) nameTheModuleAfterItsPath(file *pb.File, path string) {
 		return
 	}
 	engine.RenameNamespace(file, location.Path())
+	// A dependency may be listed at more than one scope, and is anchored once.
+	anchored := make(map[*pb.StmtExternalDependency]bool)
 	for _, dependency := range engine.DependenciesAtEveryScope(file) {
-		if dependency != nil && dependency.Namespace != "" {
+		if dependency != nil && dependency.Namespace != "" && !anchored[dependency] {
+			anchored[dependency] = true
 			dependency.Namespace = module.Anchor(location, dependency.Namespace)
 		}
 	}

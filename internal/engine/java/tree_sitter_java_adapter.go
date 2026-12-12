@@ -307,7 +307,16 @@ func (a *TreeSitterAdapter) typeReferences(n *sitter.Node) []Treesitter.ImportIt
 			if name := x.ChildByFieldName("name"); name != nil {
 				add(text(a.src, name))
 			}
+			// What an annotation is given names types too:
+			// @ExtendWith(Timing.class), @Order(Priority.HIGH).
+			typesUnder(x.ChildByFieldName("arguments"))
 			return
+		case "field_access", "method_invocation":
+			if object := x.ChildByFieldName("object"); object != nil && object.Kind() == "identifier" {
+				if name := text(a.src, object); looksLikeJavaType(name) {
+					add(name)
+				}
+			}
 		}
 		for i := uint(0); i < x.NamedChildCount(); i++ {
 			typesUnder(x.NamedChild(i))
@@ -347,6 +356,15 @@ func (a *TreeSitterAdapter) typeReferences(n *sitter.Node) []Treesitter.ImportIt
 	case "marker_annotation", "annotation":
 		if name := n.ChildByFieldName("name"); name != nil {
 			add(text(a.src, name))
+		}
+	case "method_reference":
+		// Util::go names the class the way Util.go() does
+		if n.NamedChildCount() > 0 {
+			if object := n.NamedChild(0); object.Kind() == "identifier" {
+				if name := text(a.src, object); looksLikeJavaType(name) {
+					add(name)
+				}
+			}
 		}
 	case "method_invocation", "field_access":
 		// Util.go(), Const.MAX: a capitalised receiver is a class by

@@ -5,6 +5,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/dependency"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 	"strings"
+	"sync"
 )
 
 // Language is the value the Java engine writes in pb.File.ProgrammingLanguage.
@@ -38,23 +39,76 @@ func (r *FileDependencyResolver) ForFiles(files []*pb.File) dependency.ScopedRes
 				packages.Add(dependency.QualifiedOrShort(name), path)
 			}
 		}
+		// Only the types declared at the top of a file answer to the name
+		// of their package: `a.b.Inner` written in `a.b.Outer` is
+		// `a.b.Outer.Inner`, and another file reaches it through Outer.
+		type declared struct {
+			name       string
+			start, end int32
+		}
+		var found []declared
 		for _, class := range engine.GetClassesInFile(file) {
 			if name := class.GetName(); name != nil {
-				types.Add(dependency.QualifiedOrShort(name), path)
+				found = append(found, declared{dependency.QualifiedOrShort(name), class.GetLocation().GetStartLine(), class.GetLocation().GetEndLine()})
 			}
 		}
 		for _, itf := range engine.GetInterfacesInFile(file) {
 			if name := itf.GetName(); name != nil {
-				types.Add(dependency.QualifiedOrShort(name), path)
+				found = append(found, declared{dependency.QualifiedOrShort(name), itf.GetLocation().GetStartLine(), itf.GetLocation().GetEndLine()})
+			}
+		}
+		for i, d := range found {
+			nested := false
+			for j, outer := range found {
+				if i != j && outer.end > 0 && d.end > 0 && outer.start <= d.start && d.end <= outer.end && (outer.start < d.start || d.end < outer.end) {
+					nested = true
+					break
+				}
+			}
+			if !nested {
+				types.Add(d.name, path)
 			}
 		}
 	}
-	return &scopedFileDependencyResolver{types: types, packages: packages}
+	return &scopedFileDependencyResolver{types: types, packages: packages, own: map[*pb.File]*scope{}}
 }
 
 type scopedFileDependencyResolver struct {
 	types    *dependency.Index
 	packages *dependency.Index
+	// own keeps, per file, what a name written without its package is read
+	// against.
+	lock sync.Mutex
+	own  map[*pb.File]*scope
+}
+
+// scope is what a file sees without naming a package: the package it is
+// in, and the types it imports by name.
+type scope struct {
+	pkg      string
+	imported map[string]bool
+}
+
+func (r *scopedFileDependencyResolver) scopeOf(file *pb.File) *scope {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	if known := r.own[file]; known != nil {
+		return known
+	}
+	found := &scope{imported: map[string]bool{}}
+	for _, namespace := range file.GetStmts().GetStmtNamespace() {
+		if name := namespace.GetName(); name != nil {
+			found.pkg = dependency.QualifiedOrShort(name)
+			break
+		}
+	}
+	for _, dep := range engine.DependenciesAtEveryScope(file) {
+		if dep.GetNamespace() != "" && dep.GetClassName() != "" {
+			found.imported[dep.GetClassName()] = true
+		}
+	}
+	r.own[file] = found
+	return found
 }
 
 var _ dependency.ScopedResolver = (*scopedFileDependencyResolver)(nil)
@@ -87,6 +141,20 @@ func (r *scopedFileDependencyResolver) Resolve(source *pb.File, dep *pb.StmtExte
 		return r.packages.Get(pkg), true
 	}
 
+	// A name written without a package and that no import brings in is a
+	// type of the file's own package: Java needs no import for those, and
+	// they are dependencies all the same.
+	if pkg == "" {
+		own := r.scopeOf(source)
+		if own.imported[simpleName] {
+			return nil, true
+		}
+		if own.pkg == "" {
+			return r.types.Get(simpleName), true
+		}
+		return r.types.Get(own.pkg + "." + simpleName), true
+	}
+
 	if targets := r.types.Get(pkg + "." + simpleName); len(targets) > 0 {
 		return targets, true
 	}
@@ -96,5 +164,17 @@ func (r *scopedFileDependencyResolver) Resolve(source *pb.File, dep *pb.StmtExte
 	// (`import static a.b.C.m;` splits into "a.b.C" and "m") and a nested type
 	// (`import a.b.Outer.Inner;`). Both are declared by the file that declares
 	// the enclosing type.
-	return r.types.Get(pkg), true
+	// A member of a nested type (`import static a.b.Outer.Inner.m;`) sits
+	// further up still.
+	for at := pkg; at != ""; {
+		if targets := r.types.Get(at); len(targets) > 0 {
+			return targets, true
+		}
+		cut := strings.LastIndex(at, ".")
+		if cut < 0 {
+			break
+		}
+		at = at[:cut]
+	}
+	return nil, true
 }

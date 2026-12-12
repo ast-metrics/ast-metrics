@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{name}} · architecture</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#0b0b0c;--soft:#55555a;--faint:#6b6b70;--tile:#f5f5f7;--line:#e8e8ed;--red:#e5484d;--green:#218358;
+--entry:#e38b00;--feature:#2a9d6a;--shared:#3e63dd;--core:#8e4ec6;--foundation:#60646c;--alone:#b0b0b6;--tint:11%;--hover:22%}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--ink:#f5f5f7;--soft:#b4b4b9;--faint:#8e8e93;--tile:#1c1c1e;--line:#2c2c2e;--red:#ff6369;--green:#3dd68c;
+--entry:#ffb224;--feature:#3dd68c;--shared:#849dff;--core:#bf7af0;--foundation:#b0b4ba;--alone:#5a5a5f;--tint:16%;--hover:30%}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button{font:inherit;color:inherit}
+.mono{font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+.wrap{max-width:1280px;margin:auto;padding:0 44px}
+
+/* the bar */
+.bar{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:22px 0 0;min-height:56px;flex-wrap:wrap}
+nav{display:flex;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--faint);margin-left:-8px}
+nav a,nav b{padding:4px 8px;border-radius:8px}
+nav a{color:var(--soft);cursor:pointer;transition:background .15s,color .15s}
+nav a:hover{background:var(--tile);color:var(--ink)}
+nav b{color:var(--ink);font-weight:600}
+.pill{appearance:none;border:0;background:var(--tile);border-radius:99px;padding:8px 16px;font-size:13px;font-weight:550;cursor:pointer;white-space:nowrap;transition:background .15s,transform .15s}
+.pill:hover{background:var(--line)}
+.pill:active{transform:scale(.97)}
+.pill.done{background:var(--ink);color:var(--bg)}
+
+/* the hero */
+.hero{padding:54px 0 0}
+h1{font-size:clamp(38px,5.6vw,72px);line-height:1.02;letter-spacing:-.045em;font-weight:700;margin:0;max-width:17ch;text-wrap:balance}
+h1 em{font-style:normal;color:var(--red)}
+#insight{font-size:clamp(18px,1.9vw,23px);line-height:1.35;letter-spacing:-.015em;color:var(--soft);margin:22px 0 0;max-width:40ch;text-wrap:balance}
+#insight b{color:var(--ink);font-weight:600}
+#meta{font-size:13px;color:var(--faint);margin:18px 0 0;font-variant-numeric:tabular-nums}
+
+/* the map */
+main{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:56px;align-items:start;padding:56px 0 30px}
+#stage{position:relative}
+.band{display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 16px;margin-bottom:20px}
+.label{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft);padding-top:23px;display:flex;align-items:baseline;gap:8px;cursor:default;white-space:nowrap}
+.label::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--hue);flex:none;transform:translateY(-1px)}
+.rows{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.tile{--hue:var(--foundation);position:relative;appearance:none;border:0;margin:0;text-align:left;cursor:pointer;min-width:0;height:62px;border-radius:14px;padding:0 15px;
+background:color-mix(in oklab,var(--hue) var(--tint),var(--tile));display:flex;flex-direction:column;justify-content:center;overflow:hidden;
+transition:opacity .22s,background .18s,transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s}
+#stage.rise .tile{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px) scale(.985)}}
+.tile:hover{background:color-mix(in oklab,var(--hue) var(--hover),var(--tile))}
+.tile:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tile .name{font-weight:600;letter-spacing:-.018em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .does{font-size:11.5px;line-height:1.3;color:color-mix(in oklab,var(--hue) 55%,var(--soft));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.tile .knot{position:absolute;top:9px;right:10px;min-width:17px;height:17px;padding:0 5px;border-radius:99px;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.r-entry{--hue:var(--entry)}.r-feature{--hue:var(--feature)}.r-shared{--hue:var(--shared)}.r-core{--hue:var(--core)}.r-foundation{--hue:var(--foundation)}.r-alone{--hue:var(--alone)}
+.tile.r-alone{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+#stage.focus .tile{opacity:.34}
+#stage.focus .tile.lit{opacity:1}
+#stage.focus .tile.self{opacity:1;box-shadow:0 0 0 2px var(--ink);background:color-mix(in oklab,var(--hue) var(--hover),var(--tile))}
+#arcs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#arcs path{fill:none;stroke:var(--ink);stroke-opacity:.42;stroke-linecap:round}
+#arcs.fresh path{stroke-dasharray:1;animation:trace .42s cubic-bezier(.3,.7,.2,1) both}
+@keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+#arcs.fresh circle{animation:rise .3s .28s both}
+#arcs path.back{stroke:var(--red);stroke-opacity:.95}
+#arcs circle{fill:var(--ink);fill-opacity:.5}
+#arcs circle.back{fill:var(--red);fill-opacity:1}
+.key{margin:6px 0 0 120px;font-size:12px;color:var(--faint)}
+.lenses{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 26px 120px}
+.lenses button{appearance:none;border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:500;color:var(--soft);background:transparent;border-radius:99px;padding:5px 12px;transition:background .18s,color .18s}
+.lenses button:hover{color:var(--ink)}
+.lenses button.on{background:var(--tile);color:var(--ink);font-weight:600}
+#stage.lens .tile{background:color-mix(in oklab,var(--lens) var(--heat),var(--tile));box-shadow:none}
+#stage.lens .tile:hover,#stage.lens.focus .tile.self{background:color-mix(in oklab,var(--lens) calc(var(--heat) + 9%),var(--tile))}
+#stage.lens .tile .does,#stage.lens .tile .knot{display:none}
+.tile .val{position:absolute;top:9px;right:11px;font-size:11px;font-weight:600;color:color-mix(in oklab,var(--lens) 45%,var(--ink));font-variant-numeric:tabular-nums}
+#arcs path.unsaid{stroke:var(--ink);stroke-opacity:.5;stroke-width:1.6;stroke-dasharray:3 6!important;animation:none!important}
+.rank{list-style:none;margin:0;padding:0}
+.rank li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:7px 10px;margin:0 -10px;border-radius:9px;cursor:pointer;line-height:1.3}
+.rank li:hover{background:var(--tile)}
+.rank.files li{flex-direction:column;gap:1px}
+.rank b{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank i{font-style:normal;color:var(--soft);font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.term{border-bottom:1px dotted var(--faint);cursor:help}
+@media (max-width:640px){.lenses{margin-left:0}}
+.key i{font-style:normal;color:var(--red)}
+
+/* the side */
+aside{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto;scrollbar-width:thin;font-size:14px;padding-top:16px}
+aside h2{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft);margin:0 0 14px}
+aside h2:not(:first-child){margin-top:34px}
+aside p{margin:0;color:var(--soft)}
+.calm{font-size:19px;line-height:1.3;letter-spacing:-.015em;color:var(--ink);font-weight:600;margin:0 0 6px}
+ol.plan{list-style:none;margin:0 -12px;padding:0;counter-reset:step}
+ol.plan>li{counter-increment:step;display:grid;grid-template-columns:22px 1fr;gap:12px;padding:11px 12px;border-radius:14px;cursor:pointer;transition:background .15s}
+ol.plan>li::before{content:counter(step);font-size:13px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums;padding-top:1px}
+ol.plan>li:hover,ol.plan>li.on{background:var(--tile)}
+ol.plan b{display:block;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+ol.plan .what{display:block;color:var(--soft);line-height:1.35;margin-top:1px;overflow-wrap:anywhere}
+ol.plan .gain{display:block;font-size:12.5px;color:var(--faint);margin-top:4px;font-variant-numeric:tabular-nums}
+ol.plan .gain strong{color:var(--green);font-weight:600}
+ol.plan li:first-child b::after{content:"Start here";margin-left:8px;font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--bg);background:var(--ink);border-radius:99px;padding:2px 8px;vertical-align:1px}
+code.imports{display:none;font-size:11.5px;line-height:1.5;color:var(--soft);padding:8px 0 2px;overflow-wrap:anywhere}
+li.on>div>code.imports,li.on>code.imports{display:block}
+code.imports em{font-style:normal;color:var(--ink)}
+.sheet{animation:rise .32s cubic-bezier(.2,.7,.2,1) both}
+.sheet h3{font-size:28px;letter-spacing:-.03em;line-height:1.1;margin:0;font-weight:700;overflow-wrap:anywhere}
+.sheet h3 small{display:block;font-size:12px;font-weight:400;letter-spacing:0;color:var(--faint);margin-bottom:4px}
+.chip{display:inline-flex;align-items:center;gap:7px;margin-top:12px;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--hue)}
+.sheet .why{color:var(--ink);font-size:15px;line-height:1.45;margin-top:10px}
+.sheet .size{font-size:13px;color:var(--faint);margin-top:8px}
+.does-list{list-style:none;margin:0;padding:0}
+.does-list li{padding:0 0 10px}
+.does-list span{display:block;color:var(--faint);font-size:12px;overflow-wrap:anywhere}
+.open{appearance:none;border:0;background:var(--ink);color:var(--bg);border-radius:99px;padding:9px 18px;font-size:13.5px;font-weight:600;margin-top:18px;cursor:pointer;transition:transform .15s}
+.open:active{transform:scale(.97)}
+.close{float:right;appearance:none;border:0;background:var(--tile);width:28px;height:28px;border-radius:50%;font-size:15px;line-height:1;cursor:pointer;color:var(--soft)}
+ol.ties{list-style:none;margin:0 -12px;padding:0}
+ol.ties>li{border-radius:11px;padding:7px 12px;cursor:pointer;transition:background .15s}
+ol.ties>li:hover,ol.ties>li.on{background:var(--tile)}
+ol.ties .line{display:flex;justify-content:space-between;gap:14px;align-items:baseline}
+ol.ties .line b{font-weight:500;overflow-wrap:anywhere}
+ol.ties .line i{font-style:normal;color:var(--faint);font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+ol.ties li.back .line b{color:var(--red)}
+ol.ties .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:9px;background:var(--hue);transform:translateY(-1px)}
+.more{appearance:none;border:0;background:none;color:var(--soft);font-size:13px;padding:8px 0;cursor:pointer}
+.more:hover{color:var(--ink)}
+
+/* the story */
+#time{display:none;padding:36px 0 0}
+#time svg{display:block;width:100%;overflow:visible;cursor:pointer}
+#time .stream{stroke:var(--bg);stroke-width:1.2;transition:fill-opacity .18s}
+#time svg.dim .stream{fill-opacity:.22}#time svg.dim .stream.on{fill-opacity:1}
+#time text{font-size:12px;fill:var(--soft)}
+#time text.name{font-weight:550}
+#time .knots{fill:var(--red);fill-opacity:.12;stroke:none}
+#time .knots-line{fill:none;stroke:var(--red);stroke-width:2;stroke-linecap:round}
+#time .cursor{stroke:var(--ink);stroke-width:1.5}
+#time{position:relative}
+#time .says{position:absolute;z-index:5;pointer-events:none;background:#0f172a;color:#fff;font-size:12px;line-height:1.4;padding:7px 10px;border-radius:8px;white-space:nowrap;box-shadow:0 8px 24px rgba(15,23,42,.2);display:none}
+#time .says b{font-weight:600}
+#time .says span{opacity:.7;margin-left:8px;font-variant-numeric:tabular-nums}
+#time .hover{stroke:var(--faint);stroke-width:1;stroke-dasharray:2 4;display:none}
+#time .tick{fill:var(--faint)}#time .tick.knot{fill:var(--red)}#time .tick.good{fill:var(--green)}
+#story{display:none;padding:30px 0 20px;border-top:1px solid var(--line);margin-top:26px}
+#story h2{font-size:clamp(24px,2.8vw,36px);letter-spacing:-.035em;line-height:1.08;font-weight:700;margin:30px 0 0}
+#story .hint{color:var(--soft);margin:10px 0 0}
+.chapters{list-style:none;margin:26px 0 0;padding:0;max-width:860px}
+.chapters>li{display:grid;grid-template-columns:118px minmax(0,1fr);gap:18px;padding:13px 14px;margin:0 -14px;border-radius:16px;cursor:pointer;transition:background .15s}
+.chapters>li:hover{background:color-mix(in oklab,var(--tile) 60%,transparent)}
+.chapters>li.on{background:var(--tile)}
+.chapters time{color:var(--faint);font-size:13px;padding-top:2px;font-variant-numeric:tabular-nums}
+.chapters>li.on time{color:var(--ink);font-weight:600}
+.beat{position:relative;margin:0;padding-left:26px;font-size:15px;line-height:1.55;letter-spacing:-.005em}
+.beat::before{content:"→";position:absolute;left:0;top:0;width:18px;text-align:center;color:var(--soft);font-weight:600}
+.beat.born::before{content:"+";color:var(--green)}
+.beat.removed::before{content:"−";color:var(--faint)}
+.beat.untied::before{content:"✓";color:var(--green)}
+.beat.knot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--red);top:8px;left:5px}
+.beat.knot b{color:var(--red)}
+.beat b{font-weight:500}
+.beat span{color:var(--faint);font-size:12.5px;margin-left:8px;white-space:nowrap}
+.beat.knot span{display:block;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.beat.removed b{color:var(--soft)}
+h2.moment{font-size:clamp(24px,2.8vw,36px);letter-spacing:-.035em;line-height:1.08;font-weight:700;margin:44px 0 0;display:none;scroll-margin-top:24px}
+h2.moment em{font-style:normal;color:var(--red)}
+h2.moment small{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--soft);font-weight:600;margin-bottom:10px}
+.told #insight{font-size:16px;margin-top:10px}
+.told main{padding-top:34px}
+
+footer{padding:26px 0 54px;color:var(--faint);font-size:12.5px;max-width:74ch}
+@media (max-width:1020px){main{grid-template-columns:1fr;gap:34px}aside{position:static;max-height:none}.wrap{padding:0 22px}}
+@media (max-width:640px){.band{grid-template-columns:1fr}.label{padding:0 0 8px}.tile{flex-basis:44%!important}.key{margin-left:0}.chapters>li{grid-template-columns:1fr;gap:4px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* help, on hover */
+[data-tip]{position:relative;cursor:help}
+#tip{display:none;position:fixed;left:0;top:0;z-index:60;width:max-content;max-width:290px;background:#0f172a;color:#fff;
+font-size:12px;font-weight:400;line-height:1.45;letter-spacing:0;text-transform:none;padding:9px 11px;border-radius:9px;white-space:normal;pointer-events:none;box-shadow:0 8px 24px rgba(15,23,42,.2)}
+h2.moment [data-tip]{border-bottom:1px dotted var(--faint)}
+.gain [data-tip]{border-bottom:1px dotted currentColor}
+
+/* the tabs: one thing at a time, so that nothing is a scroll away */
+.kicker{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 14px}
+.tabs{display:inline-flex;gap:4px;background:var(--tile);border-radius:12px;padding:4px}
+.tabs button{appearance:none;border:0;background:none;border-radius:9px;padding:7px 14px;font-size:13.5px;font-weight:550;color:var(--soft);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.1)}
+.tabs i{font-style:normal;color:var(--faint);margin-left:7px;font-variant-numeric:tabular-nums}
+.bar{padding-top:34px}
+#crumbs{margin-bottom:6px}
+.t-story #board{display:none}
+#past{display:none}
+.told.t-story #past{display:block}
+.told.t-story #time,.told.t-story #story{display:block}
+#story.empty{display:none!important}
+#story h2:first-child{margin-top:0}
+.t-way main{grid-template-columns:minmax(300px,420px) minmax(0,1fr)}
+.t-way aside{order:-1}
+.t-way aside .hint{margin:-6px 0 14px;font-size:13px}
+h2.moment small a{color:var(--shared);cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500;margin-left:6px}
+h2.moment small a:hover{text-decoration:underline}
+.legend{list-style:none;margin:0;padding:0}
+.legend li{display:grid;grid-template-columns:14px 1fr;gap:4px 8px;align-items:baseline;padding:0 0 9px;line-height:1.35}
+.legend li::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--hue);transform:translateY(-1px)}
+.legend b{font-weight:600;color:var(--ink)}
+.legend span{display:block;color:var(--soft);font-size:12.5px}
+.first{border-radius:14px;background:var(--tile);padding:14px 16px}
+.first b{display:block;font-weight:600;color:var(--ink)}
+.first span{display:block;color:var(--soft);line-height:1.35;margin-top:1px}
+.go{appearance:none;border:0;background:var(--ink);color:var(--bg);border-radius:99px;padding:8px 16px;font-size:13px;font-weight:600;margin-top:12px;cursor:pointer}
+
+/* Framed in a report, the page wears the report: its light, its type, its
+   cards, its blues and violets. Red is kept for what runs against the layers
+   on the pictures, never for a title. */
+.framed{color-scheme:light;--bg:#fff;--ink:#0f172a;--soft:#64748b;--faint:#94a3b8;--tile:#f1f5f9;--line:#e2e8f0;--red:#ef4444;--green:#16a34a;
+--entry:#0ea5e9;--feature:#3b82f6;--shared:#6366f1;--core:#8b5cf6;--foundation:#64748b;--alone:#cbd5e1}
+.framed body{background:transparent;font-family:Inter,system-ui,-apple-system,sans-serif;font-size:14px}
+.framed .mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.framed .wrap{max-width:none;padding:24px 32px 8px}
+.framed .hero{background:linear-gradient(135deg,#eff6ff 0%,#f5f3ff 45%,#ecfdf5 100%);border:1px solid #e2e8f0;border-radius:24px;padding:2.5rem}
+.framed h1{font-size:2.25rem;line-height:1.15;letter-spacing:-.02em;max-width:56rem!important}
+.framed h1 em,.framed h2.moment em{color:inherit}
+.framed .bar{padding-top:24px;min-height:0}
+.framed .tabs{background:#e9eef6}
+.framed .card{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:24px;margin-top:20px}
+.framed h2.moment{font-size:20px;letter-spacing:-.015em;line-height:1.25;font-weight:600;margin:0}
+.framed h2.moment small{margin-bottom:6px}
+.framed #insight,.framed .told #insight{font-size:14px;margin-top:4px;max-width:none}
+.framed #meta{margin-top:6px;font-size:12.5px}
+.framed main,.framed .told main{padding:24px 0 0;gap:40px}
+.framed #past{padding:0}
+.framed #time{padding:24px}
+.framed #story{border-top:1px solid #e2e8f0;padding:24px;margin-top:0}
+.framed #story h2{font-size:17px;letter-spacing:-.01em;font-weight:600;margin:0}
+.framed #story .hint{font-size:13px;margin-top:2px}
+.framed .chapters{margin-top:16px;max-width:none}
+.framed .beat{font-size:14px}
+.framed .beat.knot b{color:var(--ink)}
+.framed ol.ties li.back .line b{color:var(--ink)}
+.framed .sheet h3{font-size:22px;letter-spacing:-.02em}
+.framed .calm{font-size:16px}
+.framed footer{padding:20px 0 28px;font-size:12px}
+.framed .pill{background:#fff;border:1px solid #e2e8f0}
+.framed .tile{border-radius:12px}
+@media (max-width:1020px){.t-way main{grid-template-columns:1fr}.framed .wrap{padding:16px}}
+
+/* The picture of the year alone, for the trends of a report (?stream=<page
+   to open>). */
+.stream .wrap{padding:0}
+.stream .hero,.stream .bar,.stream #story,.stream footer,.stream #board{display:none!important}
+.stream .card{border:0;padding:0;margin:0;background:none}
+.stream #time{padding:0}
+
+/* At a glance, on the front page of a report: the map, its sentence, and
+   one way in. */
+.glance .wrap{padding:0}
+.glance .hero,.glance .bar,.glance #panel,.glance footer,.glance #crumbs,.glance h2.moment small,.glance .key{display:none!important}
+.glance .card{border:0;padding:0;margin:0;background:none}
+.glance h2.moment{font-size:15px;font-weight:600;letter-spacing:-.005em}
+.glance h2.moment::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-right:9px}
+.glance h2.moment.bad::before{background:#ef4444}
+.glance h2.moment [data-tip]{border:0}
+/* The front page says the state and shows the map: the numbers are a click away. */
+.glance #insight,.glance #meta{display:none!important}
+.glance #insight,.glance .told #insight{font-size:13px;margin-top:2px}
+.glance #meta{font-size:12px;margin-top:4px}
+.glance main,.glance .told main{display:block;padding:16px 0 0}
+.glance .band{grid-template-columns:88px minmax(0,1fr);gap:0 10px;margin-bottom:10px}
+.glance .label{padding-top:15px;font-size:10px}
+.glance .rows{flex-direction:row;flex-wrap:wrap;gap:4px}
+.glance .row{display:contents}
+.glance .tile{height:38px;border-radius:10px;padding:0 12px;animation:none!important;flex:1 1 auto!important;min-width:0!important}
+.glance .tile:has(.knot){padding-right:28px}
+.glance .tile .name{font-size:12.5px!important}
+.glance .tile .does{display:none}
+.glance .tile .knot{top:50%;right:7px;transform:translateY(-50%);min-width:15px;height:15px;font-size:9.5px}
+/* A large project keeps to the height of a card: the rest is a click away. */
+.glance #stage.cut{max-height:430px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
+.glance .cover{position:fixed;inset:0;z-index:9}
+</style></head>
+<body>
+<div class="wrap" id="wrap">
+<header class="hero"><p class="kicker" id="kicker"></p><h1 id="lead"></h1></header>
+<div class="bar"><div class="tabs" id="tabs" role="tablist"></div><button class="pill" id="rules" title="The bands and their debt, as instructions for a team or a coding agent. Paste them in CLAUDE.md or AGENTS.md.">Copy the rules for your agent</button></div>
+<div class="card" id="past"><section id="time"></section>
+<section id="story"></section></div>
+<div class="card" id="board">
+<nav id="crumbs"></nav>
+<h2 id="moment" class="moment"></h2>
+<p id="insight"></p>
+<p id="meta"></p>
+<main>
+<section id="stage"></section>
+<aside id="panel"></aside>
+</main>
+</div>
+{{extra}}
+<footer>Read from the imports of the code on {{note}}. A component is a directory, and its place is computed from what it imports and what imports it: nothing is inferred from names.{{left}}</footer>
+</div>
+<script id="data" type="application/json">{{data}}</script>
+<script>
+const data = JSON.parse(document.getElementById('data').textContent);
+// A report frames this page, whole or at a glance (?glance=<page to open>).
+const glance = new URLSearchParams(location.search).get('glance'), alone = new URLSearchParams(location.search).get('stream');
+const framed = window.top !== window;
+if (window.top !== window) {
+  document.documentElement.classList.add('framed');
+  for (const sheet of document.styleSheets) for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
+    const rule = sheet.cssRules[i];
+    if (rule.media && /prefers-color-scheme/.test(rule.conditionText || rule.media.mediaText)) sheet.deleteRule(i);
+  }
+}
+if (window.top !== window) {
+  const inter = document.createElement('link');
+  inter.rel = 'stylesheet'; inter.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap';
+  document.head.appendChild(inter);
+}
+if (glance) {
+  document.documentElement.classList.add('glance');
+  const cover = document.createElement('a');
+  cover.className = 'cover'; cover.href = glance; cover.target = '_top';
+  cover.setAttribute('aria-label', 'Open the map of the architecture and its history');
+  document.body.appendChild(cover);
+  const tell = () => parent.postMessage({ architectureGlance: document.getElementById('wrap').offsetHeight }, '*');
+  new ResizeObserver(tell).observe(document.body);
+}
+if (alone) {
+  document.documentElement.classList.add('stream');
+  const tell = () => parent.postMessage({ architectureStream: document.getElementById('wrap').offsetHeight }, '*');
+  new ResizeObserver(tell).observe(document.body);
+}
+for (const v of Object.values(data.views)) { v.nodes = v.nodes || []; v.lines = v.lines || []; }
+const $ = id => document.getElementById(id);
+const stage = $('stage'), panel = $('panel');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ROLES = [
+  ['Entry point', 'entry', 'Nothing imports them', 'Entry'],
+  ['Feature', 'feature', 'They use more than they are used', 'Features'],
+  ['Shared', 'shared', 'They are used more than they use', 'Shared'],
+  ['Core', 'core', 'Half of the rest, or more, is built on them', 'Core'],
+  ['Foundation', 'foundation', 'They import nothing here', 'Foundations'],
+  ['On its own', 'alone', 'Tied to nothing here', 'Apart'],
+];
+const cls = role => 'r-' + (ROLES.find(r => r[0] === role) || ROLES[5])[1];
+const share = c => { const p = 100 * c.rewritten / c.written; return (p > 0 && p < 10 ? p.toFixed(1) : Math.round(p)) + '%'; };
+const kilo = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : '' + n;
+const size = n => (n.files > 1 ? n.files + ' files · ' : '') + kilo(n.lines) + ' lines';
+const imports = n => n + (n === 1 ? ' import' : ' imports');
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const red = s => esc(s).replace(/^(\d+)/, '<em>$1</em>').replace(/(against the layers)/, '<span data-tip="A component runs against the layers when it imports one that is built on top of it. The layers are computed from the imports, not from names.">$1</span>');
+let calm = false, risen = 0;
+let view, viewId, selected = null, tiles = [], drawn = '', current = new URLSearchParams(location.search).get('tab') || 'map';
+
+function cut(label) {
+  /* the files a directory holds besides its subdirectories are called by
+     the directory: in Go they are the package of that name */
+  if (label === '*') return ['', 'its own files'];
+  if (label.endsWith('/*')) label = label.slice(0, -2);
+  /* a module is called by its own name, not by the directory its build tool
+     keeps sources in: junit-platform-commons, not java */
+  const root = label.match(/^(.+?)\/(src(\/main)?(\/(java|kotlin|scala|groovy|resources))?|main\/(java|kotlin|scala))$/);
+  if (root) label = root[1];
+  const i = label.lastIndexOf('/');
+  return i < 0 || i === label.length - 1 ? ['', label] : [label.slice(0, i + 1), label.slice(i + 1)];
+}
+/* two components of a map can bear the same name in two places: each is
+   then called with as much of its path as it takes to tell them apart */
+function split(label) {
+  if (!view || !view.nodes) return cut(label);
+  if (!view.called) {
+    const called = view.called = new Map(view.nodes.map(n => [n.label, cut(n.label)]));
+    for (let round = 0; round < 6; round++) {
+      const seen = new Map();
+      for (const [, [, name]] of called) seen.set(name, (seen.get(name) || 0) + 1);
+      let again = false;
+      for (const [key, [path, name]] of called) {
+        if (seen.get(name) < 2 || !path) continue;
+        const i = path.slice(0, -1).lastIndexOf('/');
+        called.set(key, [path.slice(0, i + 1), path.slice(i + 1) + name]);
+        again = true;
+      }
+      if (!again) break;
+    }
+    /* what a path could not tell apart: the files of a directory beside
+       a subdirectory of its name, then anything left, by its whole label */
+    for (const own of [true, false]) {
+      const seen = new Map();
+      for (const [, [, name]] of called) seen.set(name, (seen.get(name) || 0) + 1);
+      for (const [key, [, name]] of called) {
+        if (seen.get(name) < 2) continue;
+        if (own && key.endsWith('/*')) called.set(key, [key.slice(0, -1), 'its own files']);
+        else if (!own) called.set(key, ['', key]);
+      }
+    }
+  }
+  return view.called.get(label) || cut(label);
+}
+function names(text) {
+  let h = esc(text);
+  view.nodes.map(n => n.label).sort((a, b) => b.length - a.length).forEach(label => { h = h.split(' ' + esc(label)).join(' <b>' + esc(label) + '</b>'); });
+  return h;
+}
+
+/* the story of the code: one stream per component of today, as thick as
+   its code was at each date, foundations at the bottom; above, what ran
+   against the layers */
+function timeline() {
+  const box = $('time'), moments = data.timeline;
+  if (!moments || !moments.length) return;
+  const at = moments.findIndex(m => m.id === data.home), last = moments.length - 1;
+  const today = data.views[moments[last].id].nodes;
+  const rank = n => ROLES.findIndex(r => r[0] === n.role);
+  const sorted = today.map((n, i) => i).sort((a, b) => rank(today[b]) - rank(today[a]) || today[a].level - today[b].level || today[a].lines - today[b].lines);
+  const order = sorted.filter(i => today[i].role !== 'On its own').concat(sorted.filter(i => today[i].role === 'On its own'));
+  const sizes = moments.map(m => {
+    const s = new Map(data.views[m.id].nodes.map(n => [n.id, n.lines]));
+    for (const [id, lines] of Object.entries(m.heirs || {})) s.set(id, (s.get(id) || 0) + lines);
+    return s;
+  });
+  const W = box.clientWidth, right = 190, top = 58, H = 230, wide = Math.max(200, W - right);
+  const total = Math.max(1, ...sizes.map((s, k) => today.reduce((a, n) => a + (s.get(n.id) || 0), 0) + (moments[k].gone || 0)));
+  const x = k => last ? k / last * wide : wide, y = v => top + H - v / total * H;
+  const curve = (points, back) => {
+    let d = '';
+    const list = back ? [...points].reverse() : points;
+    list.forEach((p, k) => {
+      if (!k) { d += p[0].toFixed(1) + ',' + p[1].toFixed(1); return; }
+      const q = list[k - 1], mid = ((p[0] + q[0]) / 2).toFixed(1);
+      d += ' C' + mid + ',' + q[1].toFixed(1) + ' ' + mid + ',' + p[1].toFixed(1) + ' ' + p[0].toFixed(1) + ',' + p[1].toFixed(1);
+    });
+    return d;
+  };
+  const base = moments.map(() => 0);
+  let h = '', labels = '', floor = Infinity;
+  const lanes = [];
+  const stream = (value, css, style, label, title) => {
+    const low = [], high = [];
+    moments.forEach((m, k) => { low.push([x(k), y(base[k])]); base[k] += value(k); high.push([x(k), y(base[k])]); });
+    h += '<path class="stream ' + css + '" style="' + style + '" data-says="' + esc(title) + '" data-of="' + lanes.length + '" d="M' + curve(high) + ' L' + curve(low, true) + ' Z"/>';
+    lanes.push(value);
+    const thick = low[last][1] - high[last][1], middle = (low[last][1] + high[last][1]) / 2;
+    if (label && thick >= 12 && middle + 7 < floor) { labels += '<text class="name ' + css + '" x="' + (wide + 14) + '" y="' + (middle + 4).toFixed(1) + '" style="fill:color-mix(in oklab,var(--hue) 70%,var(--ink))">' + esc(label) + '</text>'; floor = middle - 8; }
+  };
+  for (const i of order) {
+    const n = today[i];
+    stream(k => sizes[k].get(n.id) || 0, cls(n.role), 'fill:color-mix(in oklab,var(--hue) 46%,var(--bg))', split(n.label)[1], n.label);
+  }
+  if (moments.some(m => m.gone)) stream(k => moments[k].gone || 0, 'gone', 'fill:var(--line)', '', 'Code that was since removed');
+  const worst = Math.max(1, ...moments.map(m => m.imports)), zero = top - 14;
+  if (moments.some(m => m.imports)) {
+    const lane = moments.map((m, k) => [x(k), zero - m.imports / worst * (top - 22)]);
+    h += '<path class="knots" d="M' + curve(lane) + ' L' + wide + ',' + zero + ' L0,' + zero + ' Z"/><path class="knots-line" d="M' + curve(lane) + '"/>'
+      + '<text x="' + (wide + 14) + '" y="' + (lane[last][1] + 4).toFixed(1) + '" style="fill:var(--red);font-weight:600">' + moments[last].imports + ' against the layers</text>';
+  }
+  h += '<line class="cursor" x1="' + x(at) + '" x2="' + x(at) + '" y1="4" y2="' + (top + H + 8) + '"/><line class="hover" y1="4" y2="' + (top + H + 8) + '"/>';
+  const told = new Map();
+  for (const c of data.chapters || []) {
+    const kinds = c.lines.map(l => l.kind);
+    told.set(c.moment, kinds.includes('knot') ? 'knot' : kinds.includes('untied') ? 'good' : '');
+  }
+  moments.forEach((m, k) => {
+    if (told.has(k)) h += '<circle class="tick ' + told.get(k) + '" cx="' + x(k) + '" cy="' + (top + H + 12) + '" r="3"/>';
+    if (!k || k === last || k === at) h += '<text text-anchor="' + (!k ? 'start' : k === last ? 'end' : 'middle') + '" x="' + x(k) + '" y="' + (top + H + 34) + '"' + (k === at ? ' style="fill:var(--ink);font-weight:600"' : '') + '>' + esc(m.date) + '</text>';
+  });
+  h += '<text class="hover-date" text-anchor="middle" y="' + (top + H + 34) + '"></text>';
+  // The story, the latest first: what the reader came for is what changed last.
+  const chapters = [...(data.chapters || [])].reverse();
+  const tale = $('story'), open = tale.dataset.open === '1';
+  let list = '';
+  chapters.forEach((c, k) => {
+    if (!open && k >= 5 && c.moment !== at) return;
+    const beats = c.lines.slice(0, 6).map(l => '<p class="beat ' + l.kind + '"><b>' + esc(l.text) + '</b>' + (l.note ? '<span>' + esc(l.note) + '</span>' : '') + '</p>').join('');
+    list += '<li class="' + (c.moment === at ? 'on' : '') + '" data-id="' + moments[c.moment].id + '"><time>' + esc(c.when) + '</time><div>' + beats + (c.lines.length > 6 ? '<p class="beat" style="color:var(--faint)"><b>and ' + (c.lines.length - 6) + ' more</b></p>' : '') + '</div></li>';
+  });
+  box.innerHTML = '<svg height="' + (top + H + 44) + '">' + h + labels + '</svg><div class="says"></div>';
+  tale.classList.toggle('empty', !list);
+  tale.innerHTML = '<h2>What happened</h2><p class="hint">Pick a date, here or on the picture, to open the map of that day.</p><ol class="chapters">' + list + '</ol>'
+    + (!open && chapters.length > 5 ? '<button class="more" id="whole">Show the whole story, ' + (chapters.length - 5) + ' more ' + (chapters.length - 5 === 1 ? 'date' : 'dates') + '</button>' : '');
+  // A date opens the map of that day.
+  const pick = id => {
+    // From the trends of a report, a date opens the page of the architecture.
+    if (alone) { const a = document.createElement('a'); a.href = alone + '#' + encodeURIComponent(id); a.target = '_top'; document.body.appendChild(a); a.click(); return; }
+    data.home = id; current = 'map'; if (viewId !== id) go(id); else tab('map');
+  };
+  tale.querySelectorAll('.chapters>li').forEach(e => e.onclick = () => pick(e.dataset.id));
+  const whole = $('whole');
+  if (whole) whole.onclick = () => { tale.dataset.open = '1'; timeline(); };
+  const svg = box.querySelector('svg'), hover = svg.querySelector('.hover'), dated = svg.querySelector('.hover-date');
+  const near = e => Math.max(0, Math.min(last, Math.round((e.clientX - svg.getBoundingClientRect().left) / wide * last)));
+  svg.onmousemove = e => {
+    const k = near(e);
+    hover.style.display = k === at ? 'none' : 'block';
+    hover.setAttribute('x1', x(k)); hover.setAttribute('x2', x(k));
+    dated.textContent = k === at || !k || k === last ? '' : moments[k].date;
+    dated.setAttribute('x', x(k));
+  };
+  svg.onmouseleave = () => { hover.style.display = 'none'; dated.textContent = ''; };
+  svg.onclick = e => pick(moments[near(e)].id);
+  const says = box.querySelector('.says');
+  svg.querySelectorAll('.stream').forEach(p => {
+    p.onmouseenter = () => { svg.classList.add('dim'); p.classList.add('on'); };
+    p.onmousemove = e => {
+      const k = near(e), spot = box.getBoundingClientRect();
+      says.innerHTML = '<b>' + esc(p.dataset.says) + '</b><span>' + kilo(Math.round(lanes[+p.dataset.of](k))) + ' lines · ' + esc(moments[k].date) + '</span>';
+      says.style.display = 'block';
+      const left = e.clientX - spot.left + 14;
+      says.style.left = Math.min(left, spot.width - says.offsetWidth - 4) + 'px';
+      says.style.top = (e.clientY - spot.top - 38) + 'px';
+    };
+    p.onmouseleave = () => { svg.classList.remove('dim'); p.classList.remove('on'); says.style.display = 'none'; };
+  });
+}
+
+function crumbs() {
+  const nav = $('crumbs');
+  let h = viewId === data.home ? '<b>' + esc(data.name) + '</b>' : '<a data-go="' + data.home + '">' + esc(data.name) + '</a>';
+  if (viewId !== data.home && viewId !== '') {
+    let path = '';
+    const parts = viewId.split('/');
+    parts.forEach((part, k) => {
+      path = path ? path + '/' + part : part;
+      h += '<span>/</span>' + (k === parts.length - 1 ? '<b>' + esc(part) + '</b>' : data.views[path] ? '<a data-go="' + esc(path) + '">' + esc(part) + '</a>' : '<span style="padding:4px 8px">' + esc(part) + '</span>');
+    });
+  }
+  nav.innerHTML = h;
+  nav.style.display = viewId === data.home ? 'none' : '';
+  nav.querySelectorAll('a').forEach(a => a.onclick = () => go(a.dataset.go));
+}
+
+/* the map: bands of tiles. Rows are justified, so the width of a tile,
+   like its area, follows the size of its code. */
+/* The same map, asked another question. A lens colours the components by
+   one measure and ranks them beside the map. */
+const LENSES = [
+  ['layers', 'Structure', null, null, null, null, null, 'What is built on what: entry points at the top, foundations at the bottom. An import is expected to point down.'],
+  ['reach', 'Impact', '#3e63dd', n => n.touches || 0, v => v + '%', 'darker spreads further', null, 'How far a change spreads: the share of the code that depends on a component, directly or through others. Change a dark tile and that much can break.'],
+  ['activity', 'Most changed', '#e38b00', n => n.commits || 0, v => '' + v, 'darker changes more often · dashed lines change together without an import', null, 'How many commits touched each component over the last year. Dashed lines join components that change in the same commits though neither imports the other.'],
+  ['knowledge', 'Who knows it', '#8e4ec6', n => n.commits >= 5 ? n.leadShare : 0, v => v + '%', 'darker rests on one person', v => Math.max(0, v - 40) / 60, 'Share of the changes of the last year signed by one person. A dark tile rests on a single person: if they leave, nobody knows it.'],
+  ['ai', 'Written with AI', '#0ea5e9', n => n.commits >= 5 ? n.assisted || 0 : 0, v => v + '%', 'darker was written more with an assistant', null, 'Share of the commits of the last year that name a coding assistant as author or co-author. It is a floor: a commit that does not say so is not counted.'],
+  ['copies', 'Duplicates', '#0d9488', n => n.copied || 0, v => v + '%', 'darker holds more code that exists elsewhere too · dashed lines share copies', null, 'Share of the lines of a component that also exist elsewhere in the project. Dashed lines join the components that share copies.'],
+  ['smells', 'Problems', '#d6409f', (n, i) => (view.smells || []).filter(s => s.node === i || (s.others || []).includes(i)).length, v => '' + v, 'darker carries more architecture smells', null, 'Known architecture problems: components caught in a cycle, components everything goes through, stable code that depends on code that keeps changing, and components that do too much.'],
+];
+let lens = 'layers';
+const lensOf = () => LENSES.find(l => l[0] === lens);
+const lensed = l => view.nodes.some((n, i) => l[3](n, i) > 0) || l[0] === 'ai' && ((view.stale || []).length > 0 || (view.drift || []).length > 0);
+/* the pairs that change together though neither imports the other */
+function unsaid() {
+  const pairs = [];
+  view.nodes.forEach((n, a) => (n.together || []).forEach(t => { if (!t.linked && a < t.with) pairs.push([a, t.with, t.commits]); }));
+  return pairs.sort((p, q) => q[2] - p[2]);
+}
+/* the pairs of components that hold copies of each other's code */
+function twins() {
+  /* each component names its largest twins only: a pair is read from
+     whichever side kept it */
+  const pairs = new Map();
+  view.nodes.forEach((n, a) => (n.twins || []).forEach(t => { const x = Math.min(a, t.with), y = Math.max(a, t.with); pairs.set(x + ' ' + y, [x, y, t.lines]); }));
+  return [...pairs.values()].sort((p, q) => q[2] - p[2]);
+}
+function look(key) {
+  lens = key;
+  const was = calm; calm = true;
+  selected = null; drawn = '';
+  build(); overview(); rest();
+  calm = was;
+}
+
+function build() {
+  const bands = new Map(), paths = new Map(), habits = new Map();
+  view.nodes.forEach((n, i) => {
+    const path = split(n.label)[0];
+    paths.set(path, (paths.get(path) || 0) + 1);
+    (n.speaks || []).forEach(s => habits.set(s.what, (habits.get(s.what) || 0) + 1));
+    if (!bands.has(n.role)) bands.set(n.role, []);
+    bands.get(n.role).push(i);
+  });
+  // A habit most components have says nothing about one of them.
+  view.nodes.forEach(n => {
+    const s = (n.speaks || []).find(s => 2 * habits.get(s.what) <= view.nodes.length || view.nodes.length < 4);
+    // Nor does a habit of the few files that are left when most are out of the picture.
+    n.does = s && !(n.left > n.files) ? s.what : '';
+  });
+  const leaving = view.nodes.map(() => 0);
+  view.lines.forEach(l => { if (l.back) leaving[l.from]++; });
+  const root = n => Math.sqrt(Math.max(n.lines, 1));
+  const heaviest = Math.max(1, ...view.nodes.map(root));
+  const perRow = stage.clientWidth > 700 ? 5 : 3;
+  let floor = .32 * heaviest, weight, capacity;
+  for (let pass = 0; pass < 2; pass++) {
+    weight = view.nodes.map(n => Math.max(root(n), floor));
+    const total = weight.reduce((a, b) => a + b, 0);
+    capacity = Math.max(heaviest * 1.5, total / Math.max(bands.size, Math.ceil(view.nodes.length / (perRow - .6 + view.nodes.length / 30))));
+    floor = Math.max(floor, capacity / (perRow + 1.5));
+  }
+  const offered = current === 'map' && !glance ? LENSES.filter(l => l[0] === 'layers' || lensed(l)) : [];
+  if (!offered.some(l => l[0] === lens)) lens = 'layers';
+  const shade = lens === 'layers' ? null : lensOf(), most = shade ? Math.max(1, ...view.nodes.map((n, i) => shade[3](n, i))) : 1;
+  let h = offered.length > 1 ? '<div class="lenses" role="tablist" aria-label="What the map shows">' + offered.map(l => '<button role="tab" aria-selected="' + (l[0] === lens) + '" class="' + (l[0] === lens ? 'on' : '') + '" data-l="' + l[0] + '" data-tip="' + esc(l[7]) + '">' + l[1] + '</button>').join('') + '</div>' : '', order = 0;
+  for (const [role, key, meaning, title] of ROLES) {
+    const members = bands.get(role);
+    if (!members) continue;
+    // Within a band, what comes first rests on what comes after.
+    members.sort((a, b) => view.nodes[b].level - view.nodes[a].level || view.nodes[b].lines - view.nodes[a].lines);
+    const sum = members.reduce((a, i) => a + weight[i], 0);
+    const count = Math.max(1, Math.round(sum / capacity), Math.ceil(members.length / (perRow + 1)));
+    const rows = [[]];
+    let filled = 0;
+    for (const i of members) {
+      let row = rows[rows.length - 1];
+      if (row.length && rows.length < count && filled + weight[i] / 2 > sum / count * rows.length) rows.push(row = []);
+      row.push(i);
+      filled += weight[i];
+    }
+    h += '<div class="band r-' + key + '"><div class="label" title="' + meaning + '">' + title + '</div><div class="rows">';
+    for (const row of rows) {
+      const mass = row.reduce((a, i) => a + weight[i], 0), loose = count === 1 && mass < .8 * capacity;
+      h += '<div class="row">';
+      for (const i of row) {
+        const n = view.nodes[i], name = split(n.label)[1], share = root(n) / heaviest;
+        // A tile is never narrower than its name: a row that cannot hold them all wraps.
+        const room = Math.round(Math.min(name.length, 20) * (8 + 2.4 * share) + 34 + (leaving[i] ? 22 : 0));
+        const width = (loose ? 'flex:0 1 calc(' + (100 * weight[i] / capacity).toFixed(2) + '% - 6px)' : 'flex:' + weight[i].toFixed(2) + ' 1 0') + ';min-width:' + (stage.clientWidth > 700 ? Math.max(room, loose ? 132 : 0) : 0) + 'px';
+        const own = Math.round(Math.max(room + 70, (stage.clientWidth - 120) * weight[i] / capacity));
+        const value = shade ? shade[3](n, i) : 0;
+        h += '<button class="tile r-' + key + '" data-n="' + i + '" data-own="' + own + '" style="' + width + ';animation-delay:' + (order++ * 12) + 'ms' + (shade ? ';--heat:' + (value ? 9 + 46 * (shade[6] ? shade[6](value) : value / most) : 3).toFixed(0) + '%' : '') + '" title="' + esc(n.label) + ' · ' + size(n) + '">'
+          + (value ? '<span class="val">' + shade[4](value) + '</span>' : '')
+          + (leaving[i] ? '<span class="knot" title="' + leaving[i] + (leaving[i] === 1 ? ' of its dependencies runs' : ' of its dependencies run') + ' against the layers">' + leaving[i] + '</span>' : '')
+          + '<span class="name" style="font-size:' + (14 + 4.5 * share).toFixed(1) + 'px">' + esc(name) + '</span>'
+          + (n.does ? '<span class="does">' + esc(cap(n.does)) + '</span>' : '')
+          + '</button>';
+      }
+      h += '</div>';
+    }
+    h += '</div></div>';
+  }
+  const knots = view.lines.some(l => l.back);
+  stage.innerHTML = h + (shade ? '<p class="key">' + cap(shade[5]) + ' · width is code</p>' : view.lines.length ? '<p class="key">What is above uses what is below' + (knots ? ' · <i>red runs against it</i>' : '') + ' · width is code</p>' : '') + '<svg id="arcs"></svg>';
+  stage.classList.toggle('lens', !!shade);
+  stage.style.setProperty('--lens', shade ? shade[2] : '');
+  stage.querySelectorAll('.lenses button').forEach(b => b.onclick = e => { e.stopPropagation(); look(b.dataset.l); });
+  // Tiles rise once, when a map appears: the class goes before anything is
+  // hovered again, or the animation would play at every hover.
+  clearTimeout(risen);
+  stage.classList.toggle('rise', !calm);
+  risen = setTimeout(() => stage.classList.remove('rise'), 700 + order * 12);
+  // A tile pushed to a second line keeps its own width instead of filling the line.
+  stage.querySelectorAll('.row').forEach(row => {
+    const all = [...row.children], top = all[0].offsetTop;
+    all.filter(t => t.offsetTop > top).forEach(t => { t.style.flex = '0 1 ' + t.dataset.own + 'px'; });
+  });
+  // Half a subtitle says nothing: one that does not fit is left out.
+  stage.querySelectorAll('.tile .does').forEach(d => { d.hidden = false; if (d.scrollWidth > d.clientWidth + 1) d.hidden = true; });
+  tiles = [];
+  stage.querySelectorAll('.tile').forEach(t => {
+    const i = +t.dataset.n;
+    tiles[i] = t;
+    t.onmouseenter = () => focus(i);
+    t.onmouseleave = () => rest();
+    t.onclick = e => { e.stopPropagation(); if (selected === i && view.nodes[i].open) go(view.nodes[i].id); else select(i); };
+    t.ondblclick = () => { if (view.nodes[i].open) go(view.nodes[i].id); };
+  });
+}
+
+function anchor(a, b, slots) {
+  const box = stage.getBoundingClientRect(), ra = tiles[a].getBoundingClientRect(), rb = tiles[b].getBoundingClientRect();
+  const ca = ra.left + ra.width / 2, cb = rb.left + rb.width / 2;
+  const lean = (r, c, other, key) => {
+    const slot = slots && slots.get(key);
+    if (slot !== undefined) return r.left + 16 + (r.width - 32) * slot - box.left;
+    return Math.max(r.left + 14, Math.min(r.right - 14, c + (other - c) * .25)) - box.left;
+  };
+  const x1 = lean(ra, ca, cb, a + ':' + b), x2 = lean(rb, cb, ca, b + ':' + a);
+  if (Math.abs(ra.top - rb.top) < 4) {
+    const y = ra.top - box.top;
+    return ['M' + x1 + ',' + y + ' C' + x1 + ',' + (y - 40) + ' ' + x2 + ',' + (y - 40) + ' ' + x2 + ',' + y, x2, y];
+  }
+  const down = rb.top > ra.top;
+  const y1 = (down ? ra.bottom : ra.top) - box.top, y2 = (down ? rb.top : rb.bottom) - box.top;
+  const bend = Math.max(22, Math.abs(y2 - y1) * .45) * (down ? 1 : -1);
+  return ['M' + x1 + ',' + y1 + ' C' + x1 + ',' + (y1 + bend) + ' ' + x2 + ',' + (y2 - bend) + ' ' + x2 + ',' + y2, x2, y2];
+}
+function draw(lines, lit, self) {
+  const svg = $('arcs');
+  if (!svg) return;
+  let h = '';
+  // Around one component the lines land side by side, in the order of
+  // where they come from.
+  const slots = new Map();
+  if (self >= 0 && lines.length > 1) {
+    const x = i => { const r = tiles[i].getBoundingClientRect(); return r.left + r.width / 2; };
+    const others = [...new Set(lines.map(k => view.lines[k]).map(l => l.from === self ? l.to : l.from))].sort((p, q) => x(p) - x(q));
+    others.forEach((other, k) => slots.set(self + ':' + other, (k + .5) / others.length));
+  }
+  for (const k of lines) {
+    const l = view.lines[k], a = anchor(l.from, l.to, slots);
+    const width = Math.min(5, 1.3 + Math.log2(l.imports + 1) * .55);
+    h += '<path pathLength="1" class="' + (l.back ? 'back' : '') + '" d="' + a[0] + '" stroke-width="' + width.toFixed(1) + '"/>'
+      + '<circle class="' + (l.back ? 'back' : '') + '" cx="' + a[1] + '" cy="' + a[2] + '" r="' + (width / 2 + 1.8).toFixed(1) + '"/>';
+  }
+  // Lines are traced when they appear, not when the window is resized.
+  const key = lines.join() + '/' + self;
+  svg.classList.toggle('fresh', key !== drawn);
+  drawn = key;
+  svg.innerHTML = h;
+  stage.classList.toggle('focus', lit !== null);
+  tiles.forEach((t, i) => { t.classList.toggle('lit', lit !== null && lit.has(i)); t.classList.toggle('self', i === self); });
+}
+function focus(i) {
+  let mine = [];
+  const lit = new Set([i]);
+  view.lines.forEach((l, k) => { if (l.from === i || l.to === i) { mine.push(k); lit.add(l.from); lit.add(l.to); } });
+  // A component tied to many others would drown under its lines: its
+  // neighbours stay lit, and only what runs against the layers is drawn.
+  if (mine.length > 9) mine = mine.filter(k => view.lines[k].back);
+  draw(mine, lit, i);
+}
+function show(edges) {
+  const lit = new Set();
+  edges.forEach(k => { lit.add(view.lines[k].from); lit.add(view.lines[k].to); });
+  draw(edges, lit, -1);
+}
+function rest() {
+  if (selected !== null) { focus(selected); return; }
+  draw([], null, -1);
+  const svg = $('arcs');
+  if (lens === 'copies' && current === 'map' && svg) svg.innerHTML = twins().slice(0, 5).map(([a, b]) => '<path class="unsaid" d="' + anchor(a, b, new Map())[0] + '"/>').join('');
+  if (lens !== 'activity' || current !== 'map') return;
+  if (svg) svg.innerHTML = unsaid().map(([a, b]) => '<path class="unsaid" d="' + anchor(a, b, new Map())[0] + '"/>').join('');
+}
+function samples(l) {
+  let h = '';
+  for (const s of l.samples || []) h += '<em>' + esc(s[0]) + '</em> imports ' + esc(s[1]) + '<br>';
+  if (l.imports > (l.samples || []).length) h += 'and ' + (l.imports - l.samples.length) + ' more';
+  return '<code class="imports mono">' + h + '</code>';
+}
+function ties(list, title) {
+  if (!list.length) return '';
+  list.sort((a, b) => view.lines[b[0]].imports - view.lines[a[0]].imports);
+  return '<h2>' + title + '</h2><ol class="ties">' + list.map(([k, other]) => {
+    const l = view.lines[k];
+    return '<li class="' + (l.back ? 'back ' : '') + cls(view.nodes[other].role) + '" data-k="' + k + '"><div class="line"><b><span class="dot"></span>' + esc(view.nodes[other].label) + '</b><i>' + (l.back ? 'against the layers · ' : '') + l.imports + '</i></div>' + samples(l) + '</li>';
+  }).join('') + '</ol>';
+}
+
+/* the tabs a view has: its map, the way out when there is one to take, and
+   how it got there when the page tells it */
+function tabs() {
+  const list = [['map', 'Map', '']];
+  if (view.plan && view.plan.length) list.push(['way', 'The way out', view.plan.length]);
+  if ($('wrap').classList.contains('told') && data.timeline.length > 1) list.push(['story', 'How it got there', '']);
+  if (alone) current = 'story'; else if (glance || !list.some(t => t[0] === current)) current = 'map';
+  const bar = $('tabs');
+  bar.innerHTML = list.map(([key, label, count]) => '<button role="tab" aria-selected="' + (key === current) + '" data-t="' + key + '" class="' + (key === current ? 'on' : '') + '">' + label + (count === '' ? '' : '<i>' + count + '</i>') + '</button>').join('');
+  bar.style.visibility = list.length > 1 ? '' : 'hidden';
+  bar.querySelectorAll('button').forEach(b => b.onclick = () => tab(b.dataset.t));
+}
+function tab(name) {
+  current = name;
+  tabs();
+  ['map', 'way', 'story'].forEach(t => $('wrap').classList.toggle('t-' + t, t === current));
+  selected = null; drawn = '';
+  if (current === 'story') { timeline(); return; }
+  build();
+  if (glance) { stage.classList.remove('cut'); stage.classList.toggle('cut', stage.scrollHeight > 450); }
+  overview();
+  rest();
+}
+
+/* the side at rest: the way out on its tab, and by the map how to read it */
+function overview() {
+  let h = '';
+  const steps = view.plan || [];
+  if (current === 'way' && steps.length) {
+    h += '<h2>The way out</h2><p class="hint">' + (steps.length === 1 ? 'One step.' : steps.length + ' steps, in the order that frees the most first.') + ' Point at one to see it on the map, click it to list its imports.</p><ol class="plan">';
+    steps.forEach((step, k) => {
+      const from = view.nodes[view.lines[step.edges[0]].from].label;
+      const targets = step.edges.map(e => split(view.nodes[view.lines[e].to].label)[1]);
+      h += '<li data-k="' + k + '"><div><b>' + esc(split(from)[1]) + '</b>'
+        + '<span class="what">stops importing ' + esc(targets.slice(0, 3).join(', ')) + (targets.length > 3 ? ' and ' + (targets.length - 3) + ' more' : '') + '</span>'
+        + '<span class="gain"><span data-tip="' + esc(imports(step.imports) + ' in ' + split(from)[1] + ' reach for code that is built on top of it. Move that code down, into ' + split(from)[1] + ' or under it, or turn the dependency around, until none of them points up. Click the step to list them.') + '">' + imports(step.imports) + ' to move</span>'
+        + (step.freed ? ' · <strong data-tip="' + step.freed + (step.freed === 1 ? ' component leaves' : ' components leave') + ' the cycle they are caught in once this step is done.">frees ' + step.freed + '</strong>' : '') + (step.left ? '' : ' · every dependency points down') + '</span>'
+        + step.edges.map(e => samples(view.lines[e])).join('') + '</div></li>';
+    });
+    h += '</ol>';
+  } else if (lens !== 'layers') {
+    const shade = lensOf(), term = (word, tip) => '<span class="term" data-tip="' + esc(tip) + '">' + word + '</span>';
+    const REWRITTEN = term('rewritten within two weeks', 'A line a commit wrote and another removed or changed less than 14 days later. GitClear calls it churn, and reads in it code that was not right the first time. A line that is moved or indented is not counted, nor one that says nothing (a brace, a comment), nor what was written in the last two weeks. A pull request squashed on merge hides what was rewritten inside it: read the number as a floor.');
+    const ranked = view.nodes.map((n, i) => [i, shade[3](n, i)]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 7);
+    const list = say => '<ol class="rank">' + ranked.map(([i, value]) => '<li data-n="' + i + '"><b>' + esc(split(view.nodes[i].label)[1]) + '</b><i>' + say(view.nodes[i], value) + '</i></li>').join('') + '</ol>';
+    /* the hidden structure of the project, in the words of the paper that named it */
+    const shape = () => {
+      const s = view.shape;
+      if (!s) return '';
+      const paper = ' After MacCormack, Rusnak and Baldwin, Hidden Structure (2012).';
+      const most = s.holds && s.holds.length ? ', in <b style="color:var(--ink);font-weight:600">' + esc(split(view.nodes[s.holds[0].node].label)[1]) + '</b>' : '';
+      if (!s.core || s.kind === 'hierarchical') return '<h2>Its shape</h2><p>' + (s.core ? 'The largest group of files that all depend on each other holds ' + s.core + ' of them' + most + ': too few to weigh on the rest. ' : 'No two files depend on each other: a change flows one way, down. ') + 'The shape is ' + term('hierarchical', 'The largest group of files that all depend on each other holds less than 4% of the files.' + paper) + '.</p>';
+      const where = (s.holds || []).slice(0, 3).map(h => '<b style="color:var(--ink);font-weight:600">' + esc(split(view.nodes[h.node].label)[1]) + '</b>');
+      return '<h2>Its shape</h2><p>' + s.core + ' files all depend on each other, directly or not: ' + (s.share < 10 ? s.share.toFixed(1) : Math.round(s.share)) + '% of the files. Touch one and any of the others may have to follow. They are the ' + term('core', 'The largest group of files that all reach each other through their imports. Around it: ' + s.shared + ' shared files the core depends on, ' + s.control + ' control files that depend on the core, and ' + s.periphery + ' periphery files tied to neither.' + paper) + (where.length ? ', mostly in ' + where.join(', ') : '') + '. The shape is '
+        + term(s.kind, s.kind === 'multi-core' ? 'Several groups of files that all depend on each other, none much larger than the next.' + paper : 'One core, larger than 4% of the files and than any other group, with the rest of the code around it. Two systems out of three have this shape.' + paper) + '.</p>';
+    };
+    if (lens === 'reach') {
+      const cost = (view.meta.match(/reaches ([\d.]+%) of the files/) || [])[1];
+      h += '<h2>How far a change goes</h2><p>A change to a component can break whatever depends on it, directly or not. The darker a component, the more of the code that is.</p>' + list((n, v) => v + '% of the rest')
+        + shape() + (cost ? '<p>' + term('Propagation cost', 'The share of the files a change to one file can reach on average, through every chain of imports. MacCormack, Rusnak and Baldwin measure it to compare architectures: the lower, the cheaper a change.') + ': ' + cost + ' of the files, on average.</p>' : '');
+    } else if (lens === 'activity') {
+      const pairs = unsaid();
+      h += '<h2>Where the work happens</h2><p>Commits over the last year.</p>' + list((n, v) => v + (v === 1 ? ' commit' : ' commits'));
+      const file = path => path.slice(path.lastIndexOf('/') + 1);
+      const rw = view.rework, all = rw && {written: rw.assisted.written + rw.others.written, rewritten: rw.assisted.rewritten + rw.others.rewritten};
+      if (all && all.written >= 300) h += '<p><b style="color:var(--ink);font-weight:600">' + share(all) + '</b> of the ' + kilo(all.written) + ' lines written over the year were ' + REWRITTEN + '.</p>';
+      if (view.hot) h += '<h2>Simplify these first</h2><p>Files that change often and are hard to follow: each is a ' + term('hotspot', 'Code that changes often and is complex. Tornhill ranks files by how often they change times how complex they are: the top of the list is where making the code simpler pays back the soonest. Complexity here is the cognitive complexity of the file\'s functions, added up.') + '.</p><ol class="rank files">'
+        + view.hot.map(f => '<li data-n="' + f.node + '" title="' + esc(f.path) + '"><b>' + esc(file(f.path)) + '</b><i>' + f.commits + ' commits · complexity ' + f.complexity + '</i></li>').join('') + '</ol>';
+      if (pairs.length) h += '<h2>Change together, unsaid</h2><p>These change in the same commits, yet neither imports the other: a ' + term('change coupling', 'Two parts of the code that keep changing in the same commits depend on each other, whatever the imports say. Here: at least 5 commits shared, and 30% of the commits each had.') + ' the code does not show.</p><ol class="rank">'
+        + pairs.slice(0, 6).map(([a, b, commits]) => '<li data-n="' + a + '"><b>' + esc(split(view.nodes[a].label)[1]) + ' · ' + esc(split(view.nodes[b].label)[1]) + '</b><i>' + commits + ' commits</i></li>').join('') + '</ol>';
+    } else if (lens === 'ai') {
+      if (!view.nodes.some(n => n.assisted) && !(view.rework && view.rework.assisted.written)) h += '<h2>Where an assistant wrote</h2><p>No commit of the last year names a coding assistant, as author or co-author. One written with an assistant that does not say so cannot be told.</p>';
+      else h += '<h2>Where an assistant wrote</h2><p>The share of last year\'s commits that name a ' + term('coding assistant', 'Claude, Copilot, Cursor, Codex and their kind, named as the author of a commit, as a co-author, or by the line they sign their messages with. A commit written with one that does not say so cannot be told: read every number here as a floor.') + ' as author or co-author. It is a floor: a commit that does not say so is not counted.</p>' + list((n, v) => v + '% of ' + n.commits + ' commits')
+        + '<p>Code written fast is read less. Look at these with the ' + (LENSES.some(l => l[0] === 'copies' && lensed(l)) ? '<a id="tocopies" style="color:var(--ink);font-weight:600;cursor:pointer;border-bottom:1px solid var(--line)">copies</a>' : 'copies') + ' and the blast radius in mind.</p>';
+      const rw = view.rework;
+      if (rw && rw.assisted.written >= 300 && rw.others.written >= 300) h += '<h2>How long it lasts</h2><p>Of the ' + kilo(rw.assisted.written) + ' lines the commits naming an assistant wrote, <b style="color:var(--ink);font-weight:600">' + share(rw.assisted) + '</b> were ' + REWRITTEN + '. Of the ' + kilo(rw.others.written) + ' the others wrote, <b style="color:var(--ink);font-weight:600">' + share(rw.others) + '</b>.</p>';
+      const stale = view.stale || [];
+      if (stale.length) h += '<h2>What it is told that is not there</h2><p>An assistant follows its ' + term('instructions', 'CLAUDE.md, AGENTS.md, GEMINI.md, the rules of Cursor, Windsurf and Copilot. A path counts when it is written as code, starts in the project, and is neither there nor ignored by git.') + ' before it follows the code. These name paths that are not there.</p><ol class="rank files">'
+        + stale.slice(0, 6).map(x => '<li title="' + esc(x.file + ':' + x.line) + '"><b>' + esc(x.path) + '</b><i>' + esc(x.file.split('/').pop()) + ':' + x.line + '</i></li>').join('') + '</ol>'
+        + (stale.length > 6 ? '<p>And ' + (stale.length - 6) + ' more.</p>' : '');
+      for (const d of view.drift || []) h += '<h2>Rules that fell behind</h2><p>The architecture rules pasted in <b style="color:var(--ink);font-weight:600" title="' + esc(d.file + ':' + d.line) + '">' + esc(d.file.split('/').pop()) + '</b> describe the code of the day they were copied. Since then:</p><ul class="does-list">'
+        + d.changes.slice(0, 6).map(c => '<li>' + esc(c).replace(/`([^`]+)`/g, '<b style="color:var(--ink);font-weight:600">$1</b>') + '</li>').join('') + '</ul>'
+        + (d.changes.length > 6 ? '<p>And ' + (d.changes.length - 6) + ' more. ' : '<p>') + 'Copy the rules again and paste them over the old ones.</p>';
+    } else if (lens === 'copies') {
+      const pairs = twins(), share = view.copied;
+      h += '<h2>What exists twice</h2><p>' + (share != null ? '<b style="color:var(--ink);font-weight:600">' + (share < 10 ? share.toFixed(1) : Math.round(share)) + '%</b> of the code exists in more than one place. ' : '') + 'A ' + term('copy', 'Six lines or more that say the same in two places, once blank lines, comments, imports and layout are set aside. Clone detectors call it a code clone. A fix made in one copy has to be made in the others, and nothing says where they are.') + ' is cheap to write and costly to keep: coding assistants write new code more readily than they reuse what is there.</p>' + list((n, v) => v + '% · ' + kilo(n.copiedLines) + ' lines');
+      if (pairs.length) h += '<h2>Copied between</h2><p>Code these share without either importing it from one place.</p><ol class="rank">'
+        + pairs.slice(0, 6).map(([a, b, lines]) => '<li data-n="' + a + '"><b>' + esc(split(view.nodes[a].label)[1]) + ' · ' + esc(split(view.nodes[b].label)[1]) + '</b><i>' + kilo(lines) + ' lines</i></li>').join('') + '</ol>';
+    } else if (lens === 'smells') {
+      const KINDS = [
+        ['cyclic dependency', 'Depend on each other', 'Components that import each other, directly or through others. Arcan calls it a cyclic dependency.'],
+        ['hub-like dependency', 'Everything passes through', 'A component with many users and many dependencies of its own, in balance. Arcan calls it a hub-like dependency: more users and more dependencies than the median component.'],
+        ['unstable dependency', 'Rest on something that moves', 'A component should depend on components more stable than itself. Stability is Martin\'s: the more components rely on one and the fewer it relies on, the more stable it is. Arcan flags a component when more than 30% of what it depends on is less stable than itself.'],
+        ['god component', 'Do too much', 'A component far larger than the others of the project. Arcan calls it a god component.'],
+        ['unstable interface', 'Promise what keeps changing', 'A file more than 10 others import, more than 10 of which changed with it more than twice over the year. Mo, Cai and Kazman call it an unstable interface: among their anti-patterns, one of the two most tied to bugs.'],
+      ];
+      const all = view.smells || [];
+      h += '<h2>What to look at</h2><p>' + (all.length === 1 ? 'One ' : all.length + ' ') + term(all.length === 1 ? 'architecture smell' : 'architecture smells', 'A shape of the dependencies that research ties to code that is costly to change. They are searched for under the names and with the thresholds of the papers that define them.') + ', read from the imports and from a year of commits.</p>';
+      for (const [kind, title, tip] of KINDS) {
+        const of = all.filter(s => s.kind === kind);
+        if (of.length) h += '<h2>' + term(title, tip) + '</h2><ol class="rank">' + of.slice(0, 6).map(s => '<li data-n="' + s.node + '" title="' + esc(s.text) + '"><b>' + esc(s.path ? s.path.slice(s.path.lastIndexOf('/') + 1) : kind === 'cyclic dependency' ? [s.node].concat(s.others || []).slice(0, 2).map(i => split(view.nodes[i].label)[1]).join(', ') + ((s.others || []).length > 1 ? '…' : '') : split(view.nodes[s.node].label)[1]) + '</b><i>' + esc(s.note) + '</i></li>').join('') + (of.length > 6 ? '<li style="cursor:default"><i>and ' + (of.length - 6) + ' more</i></li>' : '') + '</ol>';
+      }
+    } else {
+      h += '<h2>Who knows it</h2><p>The share of last year\'s commits its main author made. Where one person made nearly all of them, the component is a ' + term('knowledge island', 'Code one person wrote almost alone. Its bus factor is one: if that person leaves, what they know of it leaves with them.') + '.</p>' + list((n, v) => v + '% ' + esc(n.lead));
+    }
+  } else if (view.lines.length) {
+    if (steps.length) {
+      const step = steps[0], from = split(view.nodes[view.lines[step.edges[0]].from].label)[1];
+      const targets = step.edges.map(e => split(view.nodes[view.lines[e].to].label)[1]);
+      h += '<h2>Where to start</h2><div class="first"><b>' + esc(from) + '</b><span>stops importing ' + esc(targets.slice(0, 3).join(', ')) + (targets.length > 3 ? ' and ' + (targets.length - 3) + ' more' : '') + '</span>'
+        + '<button class="go" id="toway">The way out, ' + (steps.length === 1 ? 'one step' : steps.length + ' steps') + '</button></div>';
+    } else {
+      h += '<h2>Nothing to untangle</h2><p class="calm">The layers hold.</p><p>Give the rules to whoever writes the next change, and it stays so.</p>';
+    }
+    // The component a change reaches the furthest from, when one person carries it.
+    const risky = view.nodes.map((n, i) => [i, n]).filter(([, n]) => n.touches >= 25 && n.commits >= 10 && n.leadShare >= 70).sort((a, b) => b[1].touches - a[1].touches)[0];
+    if (risky) h += '<h2>Worth knowing</h2><div class="first" id="risky" data-n="' + risky[0] + '" style="cursor:pointer"><b>' + esc(split(risky[1].label)[1]) + '</b><span>A change there reaches ' + risky[1].touches + '% of the code, and ' + (risky[1].authors > 1 ? 'one person made ' + risky[1].leadShare + '% of its commits' : 'one person made all its commits') + ' last year.</span></div>';
+    const here = new Set(view.nodes.map(n => n.role));
+    h += '<h2>How to read it</h2><ul class="legend">' + ROLES.filter(r => here.has(r[0])).map(r => '<li class="r-' + r[1] + '"><div><b>' + r[3] + '</b><span>' + r[2] + '</span></div></li>').join('') + '</ul>'
+      + '<p>Pick a component to see why it sits there.</p>';
+  }
+  panel.innerHTML = h;
+  panel.querySelectorAll('ol.rank>li[data-n]').forEach(li => {
+    const i = +li.dataset.n;
+    li.onmouseenter = () => draw([], new Set([i]), i);
+    li.onmouseleave = () => rest();
+    li.onclick = () => select(i);
+  });
+  const toway = $('toway');
+  if (toway) toway.onclick = () => tab('way');
+  const tocopies = $('tocopies');
+  if (tocopies) tocopies.onclick = () => look('copies');
+  const risky = $('risky');
+  if (risky) risky.onclick = () => select(+risky.dataset.n);
+  panel.querySelectorAll('ol.plan>li').forEach(li => {
+    const step = view.plan[+li.dataset.k];
+    li.onmouseenter = () => show(step.edges);
+    li.onmouseleave = () => rest();
+    li.onclick = () => li.classList.toggle('on');
+  });
+}
+
+/* the side when a component is picked: why it sits there */
+function select(i) {
+  selected = i;
+  const n = view.nodes[i], [path, name] = split(n.label);
+  let h = '<div class="sheet"><button class="close" title="Close">×</button><h3>' + (path ? '<small class="mono">' + esc(path) + '</small>' : '') + esc(name) + '</h3>'
+    + '<span class="chip ' + cls(n.role) + '">' + esc(n.role) + '</span><p class="why">' + esc(n.why) + '</p><p class="size">' + size(n) + (n.label.endsWith('*') ? ' of its own, beside its subdirectories' : '') + (n.leftNote ? '<br>' + esc(n.leftNote) : '') + '</p>';
+  /* what a change to it costs, and who makes them */
+  const facts = [];
+  if (n.touches) facts.push('A change here can reach ' + n.touches + '% of the rest of the code.');
+  if (n.standsOnLines >= 1000) facts.push('It stands on ' + kilo(n.standsOnLines) + ' lines of other components' + (n.standsOn ? ', ' + n.standsOn + '% of the rest' : '') + ': what there is to know before changing it.');
+  if (n.surface && n.files > 1) facts.push('The others import ' + n.surface + ' of its ' + n.files + ' files.');
+  if (n.commits) facts.push(n.commits + (n.commits > 1 ? ' commits' : ' commit') + ' over the last year, by ' + (n.authors > 1 ? n.authors + ' people' : esc(n.lead))
+    + (n.authors > 1 && n.commits >= 5 && n.leadShare >= 50 ? ', ' + n.leadShare + '% of them by ' + esc(n.lead) : '') + '.');
+  if (n.assisted && n.commits >= 5) facts.push(n.assisted + '% of them name a coding assistant.');
+  if (n.written >= 300 && n.rewritten) facts.push(share(n) + ' of the ' + kilo(n.written) + ' lines written here over the year were rewritten within two weeks.');
+  if (facts.length) h += '<p class="why">' + facts.join(' ') + '</p>';
+  if (n.open) h += '<button class="open">Look inside</button>';
+  if (n.speaks) h += '<h2>What it does</h2><ul class="does-list">' + n.speaks.map(s => '<li>' + esc(cap(s.what)) + '<span class="mono">' + esc(s.libraries.join(', ')) + '</span></li>').join('') + '</ul>';
+  const uses = [], used = [];
+  view.lines.forEach((l, k) => { if (l.from === i) uses.push([k, l.to]); if (l.to === i) used.push([k, l.from]); });
+  h += ties(uses, 'Uses') + ties(used, 'Used by');
+  if (n.together) h += '<h2>Changes together with</h2><ol class="ties">' + n.together.map(t => '<li style="cursor:default" class="' + cls(view.nodes[t.with].role) + '"><div class="line"><b><span class="dot"></span>' + esc(view.nodes[t.with].label) + '</b><i>' + (t.linked ? '' : 'no import · ') + t.commits + ' commits</i></div></li>').join('') + '</ol>';
+  if (n.doors) h += '<h2>What the others come for</h2><ol class="ties">' + n.doors.map(d => '<li style="cursor:default"><div class="line"><b class="mono" style="font-size:12.5px">' + esc(d.path) + '</b><i>' + d.by + '</i></div></li>').join('') + '</ol>';
+  panel.innerHTML = h + '</div>';
+  panel.scrollTop = 0;
+  panel.querySelectorAll('ol.ties>li[data-k]').forEach(li => {
+    li.onmouseenter = () => show([+li.dataset.k]);
+    li.onmouseleave = () => rest();
+    li.onclick = () => li.classList.toggle('on');
+  });
+  panel.querySelector('.close').onclick = clear;
+  const open = panel.querySelector('.open');
+  if (open) open.onclick = () => go(n.id);
+  focus(i);
+}
+function clear() { selected = null; overview(); rest(); }
+
+function go(id) {
+  if (!data.views[id]) return;
+  if (decodeURIComponent(location.hash.slice(1)) !== id) { location.hash = encodeURIComponent(id); return; }
+  render(id);
+}
+function render(id) {
+  view = data.views[id]; viewId = id; selected = null; drawn = '';
+  const told = !!(data.timeline && data.headline) && data.timeline.some(m => m.id === id);
+  if (told) data.home = id;
+  $('wrap').classList.toggle('told', told);
+  crumbs();
+  $('kicker').textContent = data.name + ' · architecture';
+  $('lead').innerHTML = told ? esc(data.headline).replace(/(\d+ imports against the layers)/, '<em>$1</em>') : red(view.lead);
+  $('lead').style.maxWidth = told ? '22ch' : '';
+  const moment = $('moment');
+  moment.style.display = told || glance ? 'block' : 'none';
+  const latest = told ? data.timeline[data.timeline.length - 1].id : id;
+  if (told || glance) moment.innerHTML = '<small>' + esc(view.title) + (id !== latest ? '<a id="today">Back to today</a>' : '') + '</small>' + red(view.lead);
+  moment.classList.toggle('bad', view.lines.some(l => l.back));
+  const today = $('today');
+  if (today) today.onclick = () => { data.home = latest; go(latest); };
+  $('insight').innerHTML = names(' ' + (view.insight || '')).trim();
+  $('insight').style.display = view.insight ? '' : 'none';
+  $('meta').textContent = view.meta || '';
+  const home = data.views[data.home];
+  $('rules').style.display = home && home.rules ? '' : 'none';
+  tab(current);
+  if (!told) window.scrollTo(0, 0);
+}
+function route() {
+  const asked = decodeURIComponent(location.hash.slice(1));
+  render(asked && data.views[asked] ? asked : data.home);
+}
+$('rules').onclick = () => {
+  const button = $('rules'), text = data.views[data.home].rules, label = button.textContent;
+  const done = () => { button.textContent = 'Copied. Paste it in CLAUDE.md'; button.classList.add('done'); setTimeout(() => { button.textContent = label; button.classList.remove('done'); }, 2200); };
+  const old = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, old); else old();
+};
+stage.onclick = () => { if (selected !== null) clear(); };
+window.onhashchange = route;
+let wide = window.innerWidth;
+window.onresize = () => { if (window.innerWidth !== wide) { wide = window.innerWidth; const keep = selected; calm = true; tab(current); calm = false; if (keep !== null && current !== 'story') select(keep); } };
+document.onkeydown = e => {
+  if (e.key !== 'Escape') return;
+  if (selected !== null) { clear(); return; }
+  if (viewId === data.home) return;
+  let up = viewId;
+  do { up = up.includes('/') ? up.slice(0, up.lastIndexOf('/')) : data.home; } while (up !== data.home && !data.views[up]);
+  go(up);
+};
+route();
+const asked = new URLSearchParams(location.search).get('lens');
+if (asked && LENSES.some(l => l[0] === asked)) look(asked);
+/* what a word means is said in one box that follows the pointer and stays
+   on the screen: drawn inside the panel, it was cut where the panel ends */
+const tip = document.body.appendChild(Object.assign(document.createElement('div'), {id: 'tip'}));
+function explain(e) {
+  const on = e.target.closest && e.target.closest('[data-tip]');
+  if (!on) { tip.style.display = 'none'; return; }
+  tip.textContent = on.dataset.tip;
+  tip.style.display = 'block';
+  /* a term cut over two lines has a box per line: the one under the pointer */
+  const boxes = [...on.getClientRects()], r = boxes.find(b => e.clientY >= b.top && e.clientY <= b.bottom) || boxes[0] || on.getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  tip.style.top = (r.bottom + 6 + h > innerHeight - 8 && r.top - h - 6 > 8 ? r.top - h - 6 : r.bottom + 6) + 'px';
+}
+document.addEventListener('mouseover', explain);
+document.addEventListener('click', explain);
+document.addEventListener('scroll', () => { tip.style.display = 'none'; }, true);
+const pick = new URLSearchParams(location.search).get('pick');
+if (pick) { const i = view.nodes.findIndex(n => n.label === pick); if (i >= 0) select(i); }
+</script>
+</body></html>

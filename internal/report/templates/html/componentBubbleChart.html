@@ -152,16 +152,25 @@ document.addEventListener('DOMContentLoaded', function() {
         nodes.forEach(function(d) {
             folderCount[d.folder] = (folderCount[d.folder] || 0) + 1;
         });
+        // How many nodes sit in a folder or under it, for every folder: asked
+        // per node below, it would be a walk through all of them each time,
+        // seconds on ten thousand classes.
+        var under = {};
+        nodes.forEach(function(n) {
+            var folder = n.folder;
+            under[folder] = (under[folder] || 0) + 1;
+            for (var i = folder.indexOf('/', 1); i !== -1; i = folder.indexOf('/', i + 1)) {
+                var above = folder.slice(0, i);
+                under[above] = (under[above] || 0) + 1;
+            }
+        });
         nodes.forEach(function(d) {
             var f = d.folder;
             while (folderCount[f] <= 1 && f !== '/' && f.indexOf('/') !== -1) {
                 var parts = f.split('/').filter(Boolean);
                 if (parts.length <= 1) break;
                 var parent = parts.slice(0, -1).join('/');
-                var parentCount = 0;
-                nodes.forEach(function(n) {
-                    if (n.folder === parent || n.folder.indexOf(parent + '/') === 0) parentCount++;
-                });
+                var parentCount = under[parent] || 0;
                 if (parentCount > 1) { f = parent; break; }
                 f = parent;
             }
@@ -447,12 +456,24 @@ document.addEventListener('DOMContentLoaded', function() {
             .alphaDecay(0.08)
             .stop();
 
-        // Run ~35 ticks synchronously (vs ~170 before) — spiral start means fast convergence
-        while (simulation.alpha() > simulation.alphaMin()) simulation.tick();
-
-        // Draw once and fit
-        drawAllNodes();
-        fitToView();
+        // The layout settles a few milliseconds at a time, drawn as it goes.
+        // A small map is done within the first frame; ten thousand classes
+        // take seconds, which used to be seconds of a frozen page.
+        var settling = 0;
+        function settle(each) {
+            var run = ++settling;
+            (function step() {
+                if (run !== settling) return;
+                var started = performance.now();
+                while (simulation.alpha() > simulation.alphaMin() && performance.now() - started < 12) simulation.tick();
+                drawAllNodes();
+                if (each) each();
+                fitToView();
+                requestRender();
+                if (simulation.alpha() > simulation.alphaMin()) requestAnimationFrame(step);
+            })();
+        }
+        settle();
 
         // Hide loading skeleton
         var loadingEl = document.getElementById('bubble-chart-loading');
@@ -635,13 +656,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     }).strength(0.4));
             }
 
-            // Run simulation synchronously, then render once
             simulation.alpha(0.7).stop();
             nodes.forEach(function(d) { d.vx = 0; d.vy = 0; });
-            while (simulation.alpha() > simulation.alphaMin()) simulation.tick();
-            drawAllNodes();
-            updateLabelPositions();
-            fitToView();
+            settle(updateLabelPositions);
         }
 
         // Search

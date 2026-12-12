@@ -49,7 +49,7 @@ func NewAnalyzeCommand(configuration *configuration.Configuration, outWriter *bu
 }
 
 func (v *AnalyzeCommand) runArchitectureClassification(allResults []*pb.File, projectAggregated *analyzer.ProjectAggregated) {
-	if v.Configuration == nil || !v.Configuration.Architecture || len(v.Configuration.SourcesToAnalyzePath) == 0 {
+	if v.Configuration == nil || !v.Configuration.Classify || len(v.Configuration.SourcesToAnalyzePath) == 0 {
 		return
 	}
 
@@ -195,6 +195,28 @@ func (v *AnalyzeCommand) Execute() error {
 	}
 	reporters := reportersFactory.Factory(v.Configuration)
 
+	architectureSummary := ""
+	var architectureReports []report.GeneratedReport
+	if v.Configuration.Architecture || v.Configuration.ArchitectureRules != "" {
+		if v.moonSpinner != nil {
+			v.moonSpinner.UpdateText("Reading the architecture...")
+		}
+		written, summary, err := v.writeArchitecture(reporters, projectAggregated.Combined)
+		switch {
+		case err == nil:
+			architectureReports = written
+			architectureSummary = summary
+		case v.Configuration.ArchitecturePage || v.Configuration.ArchitectureRules != "":
+			// It was asked for: not having it is a failure.
+			cli.PrintError("Cannot read the architecture: " + err.Error())
+			return err
+		default:
+			// It comes with every analysis: a project it cannot read (no
+			// source it knows, for one) is analyzed without it.
+			log.Debug("architecture left out: ", err)
+		}
+	}
+
 	generatedReports := []report.GeneratedReport{}
 	if v.Configuration.Reports.HasReports() {
 		// Generate reports
@@ -207,11 +229,11 @@ func (v *AnalyzeCommand) Execute() error {
 			generatedReports = append(generatedReports, reports...)
 		}
 	}
+	generatedReports = append(generatedReports, architectureReports...)
 
 	if v.moonSpinner != nil {
 		v.moonSpinner.Stop()
 	}
-
 	// Details errors
 	if len(projectAggregated.ErroredFiles) > 0 {
 		cli.PrintWarning(fmt.Sprintf("%d files could not be analyzed. Use the --verbose option to get details", len(projectAggregated.ErroredFiles)))
@@ -233,6 +255,10 @@ func (v *AnalyzeCommand) Execute() error {
 		if _, err := summary.Generate(allResults, projectAggregated); err != nil {
 			cli.PrintError("Cannot print the summary: " + err.Error())
 		}
+	}
+	if architectureSummary != "" && !v.isInteractive {
+		fmt.Println(architectureSummary)
+		fmt.Println()
 	}
 
 	// Ask the user what to do next. Only the full-screen session does: plain

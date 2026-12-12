@@ -98,7 +98,7 @@ document.addEventListener('alpine:init', () => {
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
 
     <!-- Complexity per method -->
-    <div class="soft-card animate-fade-in-up stagger-1">
+    <div id="branching" style="scroll-margin-top:1.5rem" class="soft-card animate-fade-in-up stagger-1">
         <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
                 <h2 class="card-title">Branching per method</h2>
@@ -121,7 +121,7 @@ document.addEventListener('alpine:init', () => {
     </div>
 
     <!-- Class cohesion -->
-    <div class="soft-card animate-fade-in-up stagger-1">
+    <div id="cohesion" style="scroll-margin-top:1.5rem" class="soft-card animate-fade-in-up stagger-1">
         <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
                 <h2 class="card-title">Focused classes</h2>
@@ -146,7 +146,7 @@ document.addEventListener('alpine:init', () => {
     </div>
 
     <!-- Maintainability -->
-    <div class="soft-card animate-fade-in-up stagger-2">
+    <div id="maintainability" style="scroll-margin-top:1.5rem" class="soft-card animate-fade-in-up stagger-2">
         <div class="min-w-0">
             <h2 class="card-title">Ease of maintenance</h2>
             <p class="card-sub">Maintainability Index, from 0 to 128.</p>
@@ -166,7 +166,7 @@ document.addEventListener('alpine:init', () => {
     </div>
 
     <!-- Method size -->
-    <div class="soft-card animate-fade-in-up stagger-2">
+    <div id="method-size" style="scroll-margin-top:1.5rem" class="soft-card animate-fade-in-up stagger-2">
         <div class="min-w-0">
             <h2 class="card-title">Method size</h2>
             <p class="card-sub">Lines of code inside a single method.</p>
@@ -235,6 +235,14 @@ document.addEventListener('alpine:init', () => {
                 <span class="row-value">{{ currentView.CyclomaticComplexityPerMethod.Avg|floatformat:2 }}
                     {% if currentView.CyclomaticComplexityPerMethod.Max > 0 %}<span class="text-xs text-gray-500 font-sans font-normal">min {{ currentView.CyclomaticComplexityPerMethod.Min|floatformat:0 }} · max {{ currentView.CyclomaticComplexityPerMethod.Max|floatformat:0 }}</span>{% endif %}</span>
             </div>
+            {% if currentView.CognitiveComplexityPerMethod.Counter > 0 %}
+            <div class="data-row">
+                <span class="row-name flex-1 flex items-center gap-1.5">Cognitive complexity per method
+                    <span tabindex="0" data-tip="How hard a method is to follow: every break in the flow counts, and counts more when it is nested. A method above 15 is worth splitting." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-value">{{ currentView.CognitiveComplexityPerMethod.Avg|floatformat:2 }}
+                    <span class="text-xs text-gray-500 font-sans font-normal">min {{ currentView.CognitiveComplexityPerMethod.Min|floatformat:0 }} · max {{ currentView.CognitiveComplexityPerMethod.Max|floatformat:0 }}</span></span>
+            </div>
+            {% endif %}
             <div class="data-row">
                 <span class="row-name flex-1 flex items-center gap-1.5">Cyclomatic complexity per class
                     <span tabindex="0" data-tip="Average of the summed complexity of each class's methods." class="text-gray-300 text-xs">ⓘ</span></span>
