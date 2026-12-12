@@ -21,6 +21,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/review"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 	log "github.com/sirupsen/logrus"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 func newRunners() []engine.Engine {
@@ -74,6 +75,9 @@ func parseFiles(root string, relPaths []string) (*Parsed, error) {
 	}
 	// Only the complexity is read from the analysis; the plan does not need the volume metrics.
 	files = analyzer.AnalyzeFilesComplexity(files)
+	for _, f := range files {
+		slim(f)
+	}
 	// The files come back in the order of their paths, whatever the order
 	// the engines ran in: the plan must not depend on it.
 	sort.SliceStable(files, func(i, j int) bool {
@@ -113,6 +117,80 @@ func parseSnapshot(dir string, contents map[string][]byte) (*Parsed, error) {
 	}
 	parsed.Source = contents
 	return parsed, nil
+}
+
+// slim drops from a parsed file what a plan never reads, and that is most
+// of it. A parser writes down, for every function, its operators and its
+// operands, which only the volume metrics count; and on every dependency,
+// the name of the function it was found in, which is repeated on the
+// hundreds of dependencies of a file. The same dependency is also written
+// once per place it is named, when the graph only asks whether a scope
+// names it: each scope keeps the first. On a C# repository of 18,000 files
+// those made three quarters of the parsed tree: twelve gigabytes of memory
+// to read the cache back, and as many bytes to read from the disk. Every
+// file goes through it, read from the cache or not, so that the plan is the
+// same either way.
+func slim(file *pb.File) {
+	if file == nil {
+		return
+	}
+	slimMessage(file.ProtoReflect())
+}
+
+var (
+	functionDescriptor   = (&pb.StmtFunction{}).ProtoReflect().Descriptor()
+	dependencyDescriptor = (&pb.StmtExternalDependency{}).ProtoReflect().Descriptor()
+	slimmedFields        = map[protoreflect.FullName][]protoreflect.FieldDescriptor{
+		functionDescriptor.FullName():   {functionDescriptor.Fields().ByName("operators"), functionDescriptor.Fields().ByName("operands")},
+		dependencyDescriptor.FullName(): {dependencyDescriptor.Fields().ByName("from")},
+	}
+)
+
+// slimMessage walks a message and everything under it. The walk follows the
+// schema, not a list of the statements known today: a kind of statement
+// added to it tomorrow is walked as well.
+func slimMessage(m protoreflect.Message) {
+	for _, field := range slimmedFields[m.Descriptor().FullName()] {
+		m.Clear(field)
+	}
+	if stmts, ok := m.Interface().(*pb.Stmts); ok && len(stmts.StmtExternalDependencies) > 1 {
+		stmts.StmtExternalDependencies = namedOnce(stmts.StmtExternalDependencies)
+	}
+	m.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+		if field.Kind() != protoreflect.MessageKind || field.IsMap() {
+			return true
+		}
+		if field.IsList() {
+			list := value.List()
+			for i := 0; i < list.Len(); i++ {
+				slimMessage(list.Get(i).Message())
+			}
+			return true
+		}
+		slimMessage(value.Message())
+		return true
+	})
+}
+
+// namedOnce keeps the first of the dependencies of a scope that name the
+// same thing, in the order they were written.
+func namedOnce(dependencies []*pb.StmtExternalDependency) []*pb.StmtExternalDependency {
+	type name struct{ class, function, namespace string }
+	seen := make(map[name]bool, len(dependencies))
+	kept := dependencies[:0]
+	for _, d := range dependencies {
+		if d == nil {
+			continue
+		}
+		key := name{d.GetClassName(), d.GetFunctionName(), d.GetNamespace()}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		kept = append(kept, d)
+	}
+	clear(dependencies[len(kept):])
+	return kept
 }
 
 func relPath(root, path string) string {

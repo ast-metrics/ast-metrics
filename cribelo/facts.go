@@ -6,8 +6,10 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
@@ -93,7 +95,7 @@ type graph struct {
 
 // source gives the text of a file of the graph by its repository path, or
 // nil when the graph is built without texts (then every edge is kept).
-func toGraph(root string, g analyzer.FileDependencyGraph, files []*pb.File, source func(rel string) string) graph {
+func toGraph(root string, g analyzer.FileDependencyGraph, files []*pb.File, source func(rel string) string, idents writtenNames) graph {
 	out := graph{efferent: map[string][]string{}, afferent: map[string][]string{}, libraries: map[string][]string{}, libraryUsers: map[string]int{}, standard: g.StandardLibraries, modules: map[string]bool{}}
 	byRel := map[string]*pb.File{}
 	for _, f := range files {
@@ -106,7 +108,7 @@ func toGraph(root string, g analyzer.FileDependencyGraph, files []*pb.File, sour
 			out.modules[module(rel)] = true
 		}
 	}
-	names := namesInSource(source, byRel)
+	names := namesInSource(source, byRel, idents)
 	for from, tos := range g.Efferent {
 		rel := relPath(root, from)
 		if IsTestPath(rel) {
@@ -140,11 +142,13 @@ func toGraph(root string, g analyzer.FileDependencyGraph, files []*pb.File, sour
 // whose class or interface the source names. Other languages import by
 // file, package or class and keep every edge. Without sources, every edge
 // is kept.
-func namesInSource(source func(rel string) string, byRel map[string]*pb.File) func(from, to string) bool {
+func namesInSource(source func(rel string) string, byRel map[string]*pb.File, idents writtenNames) func(from, to string) bool {
 	if source == nil {
 		return func(string, string) bool { return true }
 	}
-	idents := map[string]map[string]bool{}
+	if idents == nil {
+		idents = writtenNames{}
+	}
 	declared := map[string][]string{}
 	return func(from, to string) bool {
 		if path.Ext(from) != ".cs" || path.Ext(to) != ".cs" {
@@ -167,6 +171,57 @@ func namesInSource(source func(rel string) string, byRel map[string]*pb.File) fu
 		}
 		return false
 	}
+}
+
+// writtenNames keeps the identifiers a file writes, by repository path.
+// Reading and cutting up every source of a large repository is seconds of
+// work: the graph before the change takes over what the graph after it
+// found for the files the change leaves alone.
+type writtenNames map[string]map[string]bool
+
+// namesWrittenIn reads the C# files of a graph that depend on another, on
+// every processor: they are the ones namesInSource asks about.
+func namesWrittenIn(root string, g analyzer.FileDependencyGraph) writtenNames {
+	var sources []string
+	for from := range g.Efferent {
+		if rel := relPath(root, from); path.Ext(rel) == ".cs" && !IsTestPath(rel) {
+			sources = append(sources, rel)
+		}
+	}
+	sets := make([]map[string]bool, len(sources))
+	jobs := make(chan int, 64)
+	var wg sync.WaitGroup
+	for w := 0; w < runtime.NumCPU(); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				text, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(sources[i])))
+				sets[i] = identifierSet(string(text))
+			}
+		}()
+	}
+	for i := range sources {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+	names := make(writtenNames, len(sources))
+	for i, rel := range sources {
+		names[rel] = sets[i]
+	}
+	return names
+}
+
+// without is the sets of every file but the given ones.
+func (sets writtenNames) without(changed map[string]bool) writtenNames {
+	kept := make(writtenNames, len(sets))
+	for rel, set := range sets {
+		if !changed[rel] {
+			kept[rel] = set
+		}
+	}
+	return kept
 }
 
 // declaredTypes lists the short names of the classes and interfaces a file declares.
@@ -264,7 +319,17 @@ func buildGraphs(root string, headGraph analyzer.FileDependencyGraph, head, base
 	for _, c := range deletedCode {
 		stand(c)
 	}
-	return graphs{root: root, head: toGraph(root, headGraph, head.All, sourceReader(root, nil)), base: toGraph(root, analyzer.FileDependencies(baseFiles), baseFiles, sourceReader(root, base)), workspace: workspacePackages(root)}
+	// The dependencies before the change are resolved while the graph after
+	// it is put together: both only read the parsed files.
+	resolved := make(chan analyzer.FileDependencyGraph, 1)
+	go func() { resolved <- analyzer.FileDependencies(baseFiles) }()
+	idents := namesWrittenIn(root, headGraph)
+	headSide := toGraph(root, headGraph, head.All, sourceReader(root, nil), idents)
+	for _, c := range deletedCode {
+		changed[c.Path] = true
+	}
+	baseSide := toGraph(root, <-resolved, baseFiles, sourceReader(root, base), idents.without(changed))
+	return graphs{root: root, head: headSide, base: baseSide, workspace: workspacePackages(root)}
 }
 
 // module is the unit dependencies are judged between: the directory of a
