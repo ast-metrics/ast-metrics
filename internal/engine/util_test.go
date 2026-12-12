@@ -188,6 +188,47 @@ func TestGetClassesInFile_DeduplicatesNamespaceAndFileEntries(t *testing.T) {
 	}
 }
 
+func TestGetClassesInFile_IncludesANestedClassOnce(t *testing.T) {
+	inner := &pb.StmtClass{Name: &pb.Name{Short: "Inner", Qualified: "Outer::Inner"}}
+	outer := &pb.StmtClass{
+		Name:  &pb.Name{Short: "Outer", Qualified: "Outer"},
+		Stmts: &pb.Stmts{StmtClass: []*pb.StmtClass{inner}},
+	}
+	file := &pb.File{Stmts: &pb.Stmts{StmtClass: []*pb.StmtClass{outer, inner}}}
+
+	classes := GetClassesInFile(file)
+	if len(classes) != 2 {
+		t.Fatalf("expected outer and inner once each, got %d", len(classes))
+	}
+}
+
+func TestCountLinesOfCode_RubyBlockCommentStartsAtColumnZero(t *testing.T) {
+	syn := CommentSyntax{
+		Line:              []string{"#"},
+		BlockOpen:         "=begin",
+		BlockClose:        "=end",
+		BlockAtColumnZero: true,
+		Quote:             []rune{'"', '\''},
+	}
+	source := []string{
+		"=begin",
+		"doc",
+		"=end",
+		"def f",
+		"  x =begin",
+		"    1",
+		"  end",
+		"end",
+	}
+	loc := CountLinesOfCode(source, 1, len(source), syn)
+	if loc.CommentLinesOfCode != 3 {
+		t.Errorf("expected the =begin block only, got %d comment lines", loc.CommentLinesOfCode)
+	}
+	if loc.NonCommentLinesOfCode != 5 {
+		t.Errorf("expected the method to stay code, got %d code lines", loc.NonCommentLinesOfCode)
+	}
+}
+
 func TestGetClassesInFile_DeduplicatesEquivalentClassesByQualifiedName(t *testing.T) {
 	classInNamespace := &pb.StmtClass{Name: &pb.Name{Short: "Foo", Qualified: "Acme\\Foo"}}
 	classInFile := &pb.StmtClass{Name: &pb.Name{Short: "Foo", Qualified: "Acme\\Foo"}}
@@ -207,6 +248,28 @@ func TestGetClassesInFile_DeduplicatesEquivalentClassesByQualifiedName(t *testin
 	classes := GetClassesInFile(file)
 	if len(classes) != 1 {
 		t.Errorf("expected 1 deduplicated class by qualified name, got %d", len(classes))
+	}
+}
+
+func TestGetClassesInFile_KeepsReopenedClassesWithDistinctLocations(t *testing.T) {
+	first := &pb.StmtClass{
+		Name:     &pb.Name{Short: "Foo", Qualified: "Foo"},
+		Location: &pb.StmtLocationInFile{StartFilePos: 0},
+		Stmts:    &pb.Stmts{StmtFunction: []*pb.StmtFunction{{Name: &pb.Name{Short: "a"}, Location: &pb.StmtLocationInFile{StartFilePos: 10}}}},
+	}
+	second := &pb.StmtClass{
+		Name:     &pb.Name{Short: "Foo", Qualified: "Foo"},
+		Location: &pb.StmtLocationInFile{StartFilePos: 40},
+		Stmts:    &pb.Stmts{StmtFunction: []*pb.StmtFunction{{Name: &pb.Name{Short: "b"}, Location: &pb.StmtLocationInFile{StartFilePos: 50}}}},
+	}
+	file := &pb.File{Stmts: &pb.Stmts{StmtClass: []*pb.StmtClass{first, second}}}
+	classes := GetClassesInFile(file)
+	if len(classes) != 2 {
+		t.Fatalf("expected both reopenings, got %d", len(classes))
+	}
+	fns := GetFunctionsInFile(file)
+	if len(fns) != 2 {
+		t.Fatalf("expected methods from both reopenings, got %d", len(fns))
 	}
 }
 

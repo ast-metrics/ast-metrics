@@ -133,18 +133,46 @@ func GetClassesInFile(file *pb.File) []*pb.StmtClass {
 		classes = append(classes, class)
 	}
 
-	if file.Stmts.StmtNamespace != nil {
-		for _, namespace := range file.Stmts.StmtNamespace {
-			if namespace == nil || namespace.Stmts == nil {
-				continue
-			}
-			for _, class := range namespace.Stmts.StmtClass {
-				addClass(class)
-			}
+	seenNamespace := map[*pb.StmtNamespace]struct{}{}
+	seenClass := map[*pb.StmtClass]struct{}{}
+	var walkNamespace func(*pb.StmtNamespace)
+	var walkClass func(*pb.StmtClass)
+	walkNamespace = func(namespace *pb.StmtNamespace) {
+		if namespace == nil || namespace.Stmts == nil {
+			return
+		}
+		if _, ok := seenNamespace[namespace]; ok {
+			return
+		}
+		seenNamespace[namespace] = struct{}{}
+		for _, class := range namespace.Stmts.StmtClass {
+			walkClass(class)
+		}
+		for _, nested := range namespace.Stmts.StmtNamespace {
+			walkNamespace(nested)
 		}
 	}
-	for _, class := range file.Stmts.StmtClass {
+	walkClass = func(class *pb.StmtClass) {
+		if class == nil {
+			return
+		}
+		if _, ok := seenClass[class]; ok {
+			return
+		}
+		seenClass[class] = struct{}{}
 		addClass(class)
+		if class.Stmts == nil {
+			return
+		}
+		for _, nested := range class.Stmts.StmtClass {
+			walkClass(nested)
+		}
+	}
+	for _, namespace := range file.Stmts.StmtNamespace {
+		walkNamespace(namespace)
+	}
+	for _, class := range file.Stmts.StmtClass {
+		walkClass(class)
 	}
 	return classes
 }
@@ -250,17 +278,28 @@ func GetFunctionsOutsideClassesInFile(file *pb.File) []*pb.StmtFunction {
 	return functions
 }
 
+// classDedupKey identifies one class declaration. Engines attach a class to
+// several parents (namespace and file), and an AST reloaded from the cache may
+// hold each attachment as a separate copy. Copies share their name and start
+// offset; two reopenings (Ruby `class Foo; end; class Foo; end`) share a name
+// but never a start offset, so both must be kept.
 func classDedupKey(class *pb.StmtClass) string {
 	if class == nil {
 		return ""
 	}
+	name := ""
 	if class.Name != nil {
 		if q := strings.TrimSpace(class.Name.Qualified); q != "" {
-			return "q:" + q
+			name = "q:" + q
+		} else if s := strings.TrimSpace(class.Name.Short); s != "" {
+			name = "s:" + s
 		}
-		if s := strings.TrimSpace(class.Name.Short); s != "" {
-			return "s:" + s
-		}
+	}
+	if class.Location != nil {
+		return fmt.Sprintf("%s@%d", name, class.Location.StartFilePos)
+	}
+	if name != "" {
+		return name
 	}
 	return fmt.Sprintf("ptr:%p", class)
 }

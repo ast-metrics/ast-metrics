@@ -14,7 +14,7 @@ Deterministic: same code, same verdict. Works offline: no data leaves your machi
 Fast: 20,000+ lines of code analyzed per second, on a laptop.
 <br />
 <br />
-<code>Go</code> · <code>PHP</code> · <code>Python</code> · <code>Rust</code> · <code>Java</code> · <code>C#</code> · <code>TypeScript</code> · <code>C++</code>
+<code>Go</code> · <code>PHP</code> · <code>Python</code> · <code>Rust</code> · <code>Java</code> · <code>C#</code> · <code>TypeScript</code> · <code>C++</code> · <code>Ruby</code>
 </p>
 <br />
 
@@ -139,7 +139,7 @@ It names the import that closes a cycle and the way back, and the lines the chan
 
 ## Supported languages
 
-Go, PHP, Python, Rust, Java, C#, TypeScript and C++.
+Go, PHP, Python, Rust, Java, C#, TypeScript, C++ and Ruby.
 
 C++ is read from its syntax alone, without a preprocessor or the build. A `.h`
 file is analyzed when its content looks like C++, so plain C headers are left

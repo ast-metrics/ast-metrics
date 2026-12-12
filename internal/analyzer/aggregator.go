@@ -19,6 +19,7 @@ import (
 	javadeps "github.com/ast-metrics/ast-metrics/internal/engine/java/deps"
 	phpdeps "github.com/ast-metrics/ast-metrics/internal/engine/php/deps"
 	pythondeps "github.com/ast-metrics/ast-metrics/internal/engine/python/deps"
+	rubydeps "github.com/ast-metrics/ast-metrics/internal/engine/ruby/deps"
 	rustdeps "github.com/ast-metrics/ast-metrics/internal/engine/rust/deps"
 	typescriptdeps "github.com/ast-metrics/ast-metrics/internal/engine/typescript/deps"
 	Scm "github.com/ast-metrics/ast-metrics/internal/scm"
@@ -187,6 +188,7 @@ func NewAggregator(files []*pb.File, gitSummaries []ResultOfGitAnalysis) *Aggreg
 		csharpdeps.NewFileDependencyResolver(),
 		rustdeps.NewFileDependencyResolver(),
 		pythondeps.NewFileDependencyResolver(),
+		rubydeps.NewFileDependencyResolver(),
 	))
 	a.WithAggregateAnalyzer(NewGraphAggregator())
 	// Run community detection after graph is built
@@ -1206,7 +1208,7 @@ func sourcesOfDependencies(files []*pb.File, dependenciesOf func(*pb.File) []*pb
 		}
 		language := file.GetProgrammingLanguage()
 		for _, dependency := range dependenciesOf(file) {
-			if dependency == nil || dependency.From == "" {
+			if dependency == nil || dependency.From == "" || namesAFile(dependency, file) {
 				continue
 			}
 			if sources[language] == nil {

@@ -5,8 +5,11 @@ import (
 )
 
 type ImportItem struct {
-	Module string // e.g., "pkg.sub" (for `from pkg.sub import X`) or full module for `import pkg.sub`
+	Module string // e.g. "pkg.sub" (for `from pkg.sub import X`) or full module for `import pkg.sub`
 	Name   string // imported symbol (empty for plain `import pkg.sub`)
+	// Form labels a file-path import whose Module is a path (Name empty), so
+	// a resolver can tell require_relative from require. Empty for type imports.
+	Form string
 }
 
 type LangAdapter interface {

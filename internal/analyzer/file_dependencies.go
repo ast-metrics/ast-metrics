@@ -7,6 +7,7 @@ import (
 	javadeps "github.com/ast-metrics/ast-metrics/internal/engine/java/deps"
 	phpdeps "github.com/ast-metrics/ast-metrics/internal/engine/php/deps"
 	pythondeps "github.com/ast-metrics/ast-metrics/internal/engine/python/deps"
+	rubydeps "github.com/ast-metrics/ast-metrics/internal/engine/ruby/deps"
 	rustdeps "github.com/ast-metrics/ast-metrics/internal/engine/rust/deps"
 	typescriptdeps "github.com/ast-metrics/ast-metrics/internal/engine/typescript/deps"
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -23,6 +24,7 @@ func FileDependencies(files []*pb.File) FileDependencyGraph {
 		csharpdeps.NewFileDependencyResolver(),
 		rustdeps.NewFileDependencyResolver(),
 		pythondeps.NewFileDependencyResolver(),
+		rubydeps.NewFileDependencyResolver(),
 	)
 }
 
@@ -38,5 +40,6 @@ func AllFileDependencies(files []*pb.File) FileDependencyGraph {
 		csharpdeps.NewFileDependencyResolver(),
 		rustdeps.NewFileDependencyResolver(),
 		pythondeps.NewFileDependencyResolver(),
+		rubydeps.NewFileDependencyResolver(),
 	)
 }

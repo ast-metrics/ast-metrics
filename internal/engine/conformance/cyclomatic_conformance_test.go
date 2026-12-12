@@ -22,6 +22,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -36,6 +37,7 @@ const (
 	langCSharp = "csharp"
 	langRust   = "rust"
 	langCpp    = "cpp"
+	langRuby   = "ruby"
 )
 
 func runnerFor(lang string) engine.Engine {
@@ -56,6 +58,8 @@ func runnerFor(lang string) engine.Engine {
 		return &rust.RustRunner{}
 	case langCpp:
 		return &cpp.CppRunner{}
+	case langRuby:
+		return &ruby.RubyRunner{}
 	}
 	return nil
 }
@@ -130,6 +134,8 @@ var scenarios = []scenario{
 			langCSharp: "class C { int f(int a) { return a; } }\n",
 			langRust:   "fn f(a: i32) -> i32 { a }\n",
 			langCpp:    "int f(int a) { return a; }\n",
+
+			langRuby: "def f(a)\n  a\nend\n",
 		},
 	},
 	{
@@ -145,6 +151,8 @@ var scenarios = []scenario{
 			langCSharp: "class C { int f(int a) { if (a > 0) { return 1; } else { return 2; } } }\n",
 			langRust:   "fn f(a: i32) -> i32 { if a > 0 { 1 } else { 2 } }\n",
 			langCpp:    "int f(int a) { if (a > 0) return 1; else return 2; }\n",
+
+			langRuby: "def f(a)\n  if a > 0\n    1\n  else\n    2\n  end\nend\n",
 		},
 	},
 	{
@@ -160,6 +168,8 @@ var scenarios = []scenario{
 			langCSharp: "class C { int f(int a) { if (a > 0) { return 1; } else if (a < 0) { return 2; } else { return 3; } } }\n",
 			langRust:   "fn f(a: i32) -> i32 { if a > 0 { 1 } else if a < 0 { 2 } else { 3 } }\n",
 			langCpp:    "int f(int a) { if (a > 0) return 1; else if (a < 0) return 2; else return 3; }\n",
+
+			langRuby: "def f(a)\n  if a > 0\n    1\n  elsif a < 0\n    2\n  else\n    3\n  end\nend\n",
 		},
 	},
 	{
@@ -175,6 +185,8 @@ var scenarios = []scenario{
 			langCSharp: "class C { int f(int a) { while (a < 10) { a++; } return a; } }\n",
 			langRust:   "fn f(a: i32) -> i32 { let mut a = a; while a < 10 { a += 1 } a }\n",
 			langCpp:    "int f(int a) { while (a < 10) ++a; return a; }\n",
+
+			langRuby: "def f(a)\n  while a < 10\n    a += 1\n  end\n  a\nend\n",
 		},
 	},
 	{
@@ -190,6 +202,8 @@ var scenarios = []scenario{
 			langCSharp: "class C { int f(int[] xs) { int t = 0; foreach (var x in xs) { t += x; } return t; } }\n",
 			langRust:   "fn f(xs: Vec<i32>) -> i32 { let mut t = 0; for x in xs { t += x } t }\n",
 			langCpp:    "int f(int* xs) { int t = 0; for (int x : xs) t += x; return t; }\n",
+
+			langRuby: "def f(xs)\n  t = 0\n  for x in xs\n    t += x\n  end\n  t\nend\n",
 		},
 	},
 	{
@@ -205,6 +219,8 @@ var scenarios = []scenario{
 			langCSharp: "class C { int f(int a) { switch (a) { case 1: return 1; case 2: return 2; default: return 0; } } }\n",
 			langRust:   "fn f(a: i32) -> i32 { match a { 1 => 1, 2 => 2, _ => 0 } }\n",
 			langCpp:    "int f(int a) { switch (a) { case 1: return 1; case 2: return 2; default: return 0; } }\n",
+
+			langRuby: "def f(a)\n  case a\n  when 1\n    1\n  when 2\n    2\n  else\n    0\n  end\nend\n",
 		},
 	},
 	{
@@ -223,6 +239,8 @@ var scenarios = []scenario{
 			langCSharp: "class C {\n\tint f(int a) {\n\t\tswitch (a) {\n\t\t\tcase 1:\n\t\t\t\tif (a > 0) {\n\t\t\t\t\tfor (int i = 0; i < 3; i++) { a++; }\n\t\t\t\t}\n\t\t\t\tbreak;\n\t\t\tcase 2:\n\t\t\t\tif (a < 0) { a--; }\n\t\t\t\tbreak;\n\t\t}\n\t\treturn a;\n\t}\n}\n",
 			langRust:   "fn f(a: i32) -> i32 {\n\tlet mut a = a;\n\tmatch a {\n\t\t1 => { if a > 0 { for _i in 0..3 { a += 1 } } }\n\t\t2 => { if a < 0 { a -= 1 } }\n\t\t_ => {}\n\t}\n\ta\n}\n",
 			langCpp:    "int f(int a) { switch (a) { case 1: if (a > 0) for (int i=0; i<3; ++i) ++a; break; case 2: if (a < 0) --a; } return a; }\n",
+
+			langRuby: "def f(a)\n  case a\n  when 1\n    if a > 0\n      for i in 0...3\n        a += 1\n      end\n    end\n  when 2\n    if a < 0\n      a -= 1\n    end\n  end\n  a\nend\n",
 		},
 	},
 	{
@@ -241,6 +259,8 @@ var scenarios = []scenario{
 			langCSharp: "class C { int f(int a, int b) { if (a > 0 && b > 0 || a < 0) { return 1; } return 0; } }\n",
 			langRust:   "fn f(a: i32, b: i32) -> i32 { if a > 0 && b > 0 || a < 0 { return 1 } 0 }\n",
 			langCpp:    "int f(int a, int b) { if (a > 0 && b > 0 || a < 0) return 1; return 0; }\n",
+
+			langRuby: "def f(a, b)\n  if a > 0 && b > 0 || a < 0\n    return 1\n  end\n  0\nend\n",
 		},
 	},
 	{
@@ -254,6 +274,8 @@ var scenarios = []scenario{
 			langJava:   "class C { int f(int a) { return a > 0 ? 1 : 2; } }\n",
 			langCSharp: "class C { int f(int a) { return a > 0 ? 1 : 2; } }\n",
 			langCpp:    "int f(int a) { return a > 0 ? 1 : 2; }\n",
+
+			langRuby: "def f(a)\n  a > 0 ? 1 : 2\nend\n",
 		},
 	},
 	{
@@ -268,6 +290,8 @@ var scenarios = []scenario{
 			langJava:   "class C { int f(int a) { try { g(); } catch (RuntimeException e) { return 1; } catch (Error e) { return 2; } return 0; } }\n",
 			langCSharp: "class C { int f(int a) { try { G(); } catch (System.Exception e) { return 1; } catch { return 2; } return 0; } }\n",
 			langCpp:    "int f(int a) { try { g(); } catch (A& e) { return 1; } catch (B& e) { return 2; } return 0; }\n",
+
+			langRuby: "def f(a)\n  begin\n    g\n  rescue A\n    return 1\n  rescue B\n    return 2\n  end\n  0\nend\n",
 		},
 	},
 	{
@@ -297,6 +321,8 @@ var scenarios = []scenario{
 			langCSharp: "class C { int g(int a) { if (a > 0) { return 1; } if (a < 0) { return 2; } return 0; } int f(int a) { if (a > 0) { return 1; } return 0; } }\n",
 			langRust:   "fn g(a: i32) -> i32 { if a > 0 { return 1 } if a < 0 { return 2 } 0 }\nfn f(a: i32) -> i32 { if a > 0 { return 1 } 0 }\n",
 			langCpp:    "int g(int a) { if (a > 0) return 1; if (a < 0) return 2; return 0; } int f(int a) { if (a > 0) return 1; return 0; }\n",
+
+			langRuby: "def g(a)\n  if a > 0\n    return 1\n  end\n  if a < 0\n    return 2\n  end\n  0\nend\ndef f(a)\n  if a > 0\n    return 1\n  end\n  0\nend\n",
 		},
 	},
 }
@@ -325,7 +351,7 @@ func TestEveryLanguageCoversEveryUniversalConstruct(t *testing.T) {
 		"logical_operators_in_condition":              true,
 		"nested_function_does_not_inflate_its_parent": true,
 	}
-	all := []string{langGo, langPHP, langPython, langTS, langJava, langCSharp, langRust, langCpp}
+	all := []string{langGo, langPHP, langPython, langTS, langJava, langCSharp, langRust, langCpp, langRuby}
 	for _, sc := range scenarios {
 		if !universal[sc.name] {
 			continue

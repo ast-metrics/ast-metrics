@@ -136,6 +136,7 @@ var importLines = map[string]importShapes{
 	},
 	"Java": {statements: compileAll(`^\s*import\s+(static\s+)?[\w.*]+\s*;`, `^\s*package\s+[\w.]+\s*;`)},
 	"C#":   {statements: compileAll(`^\s*(global\s+)?using\s+(static\s+)?[\w.]+(\s*=\s*[\w.<>,\s]+)?\s*;`, `^\s*namespace\s+[\w.]+\s*;?`)},
+	"Ruby": {statements: compileAll(`^\s*require(_relative)?\s+['"][^'"]+['"]\s*$`, `^\s*require(_relative)?\s*\(\s*['"][^'"]+['"]\s*\)\s*$`)},
 }
 
 func compileAll(patterns ...string) []*regexp.Regexp {

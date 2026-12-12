@@ -234,6 +234,57 @@ func TestIsExported(t *testing.T) {
 	assert.True(t, isExported("Rust", "run", "pub(crate) fn run() {"))
 	assert.True(t, isExported("Java", "Foo::run", "    public static void run() {"))
 	assert.False(t, isExported("Java", "Foo::run", "    void run() {"))
+	assert.True(t, isExported("Ruby", "Foo::run", "  def run"))
+	assert.False(t, isExported("Ruby", "Foo::run", "  private def run"))
+	assert.False(t, isExported("Ruby", "Foo::run", "private\n  def run"))
+	lines := []string{"class Foo", "  private", "", "  # note", "  def run", "  end"}
+	assert.False(t, isExported("Ruby", "Foo::run", declarationOf("Ruby", lines, 5)))
+	assert.True(t, isExported("Ruby", "Foo::run", declarationOf("Ruby", []string{"  def run"}, 1)))
+	section := []string{
+		"class Foo",
+		"  def public_one",
+		"  end",
+		"",
+		"  private",
+		"",
+		"  def helper",
+		"    x = 1",
+		"  end",
+		"",
+		"  def other",
+		"  end",
+		"end",
+	}
+	assert.False(t, isExported("Ruby", "Foo::helper", declarationOf("Ruby", section, 7)))
+	assert.False(t, isExported("Ruby", "Foo::other", declarationOf("Ruby", section, 11)))
+	assert.True(t, isExported("Ruby", "Foo::public_one", declarationOf("Ruby", section, 2)))
+	outdented := []string{
+		"class Foo",
+		"  def public_one",
+		"  end",
+		"",
+		"private # section",
+		"",
+		"  attr_reader :x",
+		"  def helper",
+		"  end",
+		"end",
+	}
+	assert.False(t, isExported("Ruby", "Foo::helper", declarationOf("Ruby", outdented, 8)))
+	symbolForm := []string{
+		"class Foo",
+		"  def foo",
+		"  end",
+		"  private :foo",
+		"  def bar",
+		"  end",
+		"  protected :bar, :baz",
+		"end",
+	}
+	assert.False(t, isExported("Ruby", "Foo::foo", declarationOf("Ruby", symbolForm, 2)))
+	assert.False(t, isExported("Ruby", "Foo::bar", declarationOf("Ruby", symbolForm, 5)))
+	assert.True(t, isExported("Ruby", "Foo::public_one", declarationOf("Ruby", []string{"  def public_one"}, 1)))
+	assert.True(t, isEntryPoint("Foo::initialize"))
 }
 
 func TestSortFacts(t *testing.T) {
@@ -389,4 +440,64 @@ func TestGraphFactsLeaveOutALongCycle(t *testing.T) {
 	changes = []Change{{Path: "f/f.go", Status: 'M'}}
 	facts = graphFacts(buildGraphs(head.Root, analyzer.FileDependencies(head.All), head, base, changes, nil), changes)
 	assert.Empty(t, factTexts(facts, FactCycle))
+}
+
+func TestRubySymbolVisibilityAfterCurrentBehavior(t *testing.T) {
+	// A method hidden by a following `private :sym` symbol list.
+	symbol := []string{
+		"class Foo",
+		"  def foo",
+		"  end",
+		"  private :foo",
+		"end",
+	}
+	assert.False(t, isExported("Ruby", "Foo::foo", declarationOf("Ruby", symbol, 2)))
+
+	// A method under a sticky `private` section.
+	section := []string{
+		"class Foo",
+		"  private",
+		"  def secret",
+		"  end",
+		"end",
+	}
+	assert.False(t, isExported("Ruby", "Foo::secret", declarationOf("Ruby", section, 3)))
+
+	// A normal public method.
+	public := []string{
+		"class Foo",
+		"  def run",
+		"  end",
+		"end",
+	}
+	assert.True(t, isExported("Ruby", "Foo::run", declarationOf("Ruby", public, 2)))
+
+	// An intervening def stops a later `private :first` from hiding `first`:
+	// the symbol list only governs the immediately preceding def.
+	intervening := []string{
+		"class Foo",
+		"  def first",
+		"  end",
+		"  def second",
+		"  end",
+		"  private :second",
+		"end",
+	}
+	assert.True(t, isExported("Ruby", "Foo::first", declarationOf("Ruby", intervening, 2)))
+	assert.False(t, isExported("Ruby", "Foo::second", declarationOf("Ruby", intervening, 4)))
+}
+
+func TestRubySymbolVisibilitySetterAndOperator(t *testing.T) {
+	lines := []string{
+		"class Foo",
+		"  def x=(v)",
+		"  end",
+		"  private :\"x=\"",
+		"  def <=>",
+		"  end",
+		"  protected :<=>",
+		"end",
+	}
+	assert.False(t, isExported("Ruby", "Foo::x=", declarationOf("Ruby", lines, 2)))
+	assert.False(t, isExported("Ruby", "Foo::<=>", declarationOf("Ruby", lines, 5)))
 }

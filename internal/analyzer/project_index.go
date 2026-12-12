@@ -30,7 +30,11 @@ type projectIndex struct {
 	// others depend on.
 	types                    map[string]*projectType // qualified name -> type
 	typesByNamespaceAndShort map[string]*projectType
-	typesOfFile              map[*pb.File][]*projectType
+	// typesByShort maps a unique short name to its type; ambiguous short
+	// names are omitted. Used as a last-resort lookup for languages that
+	// resolve bare names from the project top level.
+	typesByShort map[string]*projectType
+	typesOfFile  map[*pb.File][]*projectType
 	// scopes caches, per file, what its imports let a simple name stand for.
 	scopes map[*pb.File]*importScope
 }
@@ -63,9 +67,11 @@ func indexProject(files []*pb.File) *projectIndex {
 		namespaceOfFile:            make(map[*pb.File]string),
 		types:                      make(map[string]*projectType),
 		typesByNamespaceAndShort:   make(map[string]*projectType),
+		typesByShort:               make(map[string]*projectType),
 		typesOfFile:                make(map[*pb.File][]*projectType),
 		scopes:                     make(map[*pb.File]*importScope),
 	}
+	ambiguousShort := map[string]bool{}
 	for _, file := range files {
 		if file == nil || file.Stmts == nil || file.GetIsTest() {
 			continue
@@ -80,6 +86,15 @@ func indexProject(files []*pb.File) *projectIndex {
 			ix.types[t.Qualified] = t
 			ix.typesByNamespaceAndShort[namespace+"|"+t.Short] = t
 			ix.typesOfFile[file] = append(ix.typesOfFile[file], t)
+			if t.Short == "" || ambiguousShort[t.Short] {
+				return
+			}
+			if _, seen := ix.typesByShort[t.Short]; seen {
+				delete(ix.typesByShort, t.Short)
+				ambiguousShort[t.Short] = true
+				return
+			}
+			ix.typesByShort[t.Short] = t
 		}
 		for _, class := range engine.GetClassesInFile(file) {
 			if class == nil || class.Name == nil || class.Name.Qualified == "" {
@@ -136,13 +151,17 @@ func (ix *projectIndex) targetTypeOf(dependency *pb.StmtExternalDependency, file
 // languages write a qualified name absolute, or resolve it in their engine.
 var namesLookedUpFromEnclosingScopes = map[string]bool{"C++": true}
 
-// namesAFile tells a dependency naming a file rather than a module or a type:
-// a C++ #include. The engine's resolver brings it back to the file it names,
-// for the file graph and the libraries, but it names no namespace: the
-// namespace graph and the coupling read C++ from the names its code uses, and
-// a header is included to use them.
+// A file-level dependency can name a file (C++ #include, Ruby require) instead
+// of a type. Such a dependency feeds the file graph, not the namespace graph.
+var languagesWhoseDependenciesNameAFile = map[string]bool{"C++": true, "Ruby": true}
+
+// languagesResolvingBareNamesProjectWide resolve a bare type name from the
+// project's unique short names when imports and nesting do not bind it.
+var languagesResolvingBareNamesProjectWide = map[string]bool{"Ruby": true}
+
+// namesAFile tells a dependency that names a file rather than a type.
 func namesAFile(dependency *pb.StmtExternalDependency, file *pb.File) bool {
-	return dependency != nil && dependency.ClassName == "" && file.GetProgrammingLanguage() == "C++"
+	return dependency != nil && dependency.ClassName == "" && languagesWhoseDependenciesNameAFile[file.GetProgrammingLanguage()]
 }
 
 // lookupFromEnclosingScopes finds the type a name written in a scope stands
@@ -199,6 +218,9 @@ func (ix *projectIndex) resolveSimpleName(name string, file *pb.File) *projectTy
 		if t := ix.typesByNamespaceAndShort[namespace+"|"+name]; t != nil {
 			return t
 		}
+	}
+	if languagesResolvingBareNamesProjectWide[file.GetProgrammingLanguage()] {
+		return ix.typesByShort[name]
 	}
 	return nil
 }

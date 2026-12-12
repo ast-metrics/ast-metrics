@@ -31,6 +31,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 )
@@ -513,6 +514,37 @@ var typescriptScenarios = []dependencyScenario{
 	},
 }
 
+var rubyScenarios = []dependencyScenario{
+	{
+		name: "require_relative names the file next to the requiring file",
+		why:  "Ruby resolves require_relative from the requiring file and appends .rb",
+		files: map[string]string{
+			"include/relay.rb":  "class Relay\nend\n",
+			"src/controller.rb": "require_relative \"../include/relay\"\nclass Controller\nend\n",
+			"src/unrelated.rb":  "class Unrelated\nend\n",
+		},
+		edges: map[string][]string{"src/controller.rb": {"include/relay.rb"}},
+	},
+	{
+		name: "a bare require does not bind to a project file of the same name",
+		why:  "require searches the load path, not the project directory",
+		files: map[string]string{
+			"src/set.rb": "class Set\nend\n",
+			"src/app.rb": "require \"set\"\nclass App\nend\n",
+		},
+		edges: map[string][]string{},
+	},
+	{
+		name: "a dotted require is not resolved beside the file",
+		why:  "only require_relative is file-relative; require \"./x\" still searches the load path",
+		files: map[string]string{
+			"src/foo.rb": "class Foo\nend\n",
+			"src/app.rb": "require \"./foo\"\nclass App\nend\n",
+		},
+		edges: map[string][]string{},
+	},
+}
+
 var cppScenarios = []dependencyScenario{
 	{
 		name: "a relative include names an analyzed header",
@@ -548,6 +580,7 @@ func TestDependencyConformance(t *testing.T) {
 		{langPHP, phpScenarios},
 		{langTS, typescriptScenarios},
 		{langCpp, cppScenarios},
+		{langRuby, rubyScenarios},
 	}
 
 	for _, suite := range suites {
@@ -596,6 +629,7 @@ func dependencyEdges(t *testing.T, root string) map[string][]string {
 		&rust.RustRunner{}, &typescript.TypeScriptRunner{},
 		&java.JavaRunner{}, &csharp.CSharpRunner{},
 		&cpp.CppRunner{},
+		&ruby.RubyRunner{},
 	})
 	if err != nil {
 		t.Fatalf("parse error: %v", err)

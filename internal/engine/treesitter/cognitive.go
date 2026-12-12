@@ -6,8 +6,25 @@ import (
 	sitter "github.com/tree-sitter/go-tree-sitter"
 )
 
-// parenthesizedExpression is the node type of `(e)` in every supported grammar.
 const parenthesizedExpression = "parenthesized_expression"
+
+// GroupingAware names the nodes that wrap an expression the way parentheses
+// do: they change nothing about control flow, so a boolean run continues
+// through them. Most grammars call that node parenthesized_expression; Ruby
+// spells it parenthesized_statements.
+type GroupingAware interface {
+	IsGrouping(*sitter.Node) bool
+}
+
+func (v *Visitor) isGrouping(n *sitter.Node) bool {
+	if n == nil {
+		return false
+	}
+	if ga, ok := v.ad.(GroupingAware); ok {
+		return ga.IsGrouping(n)
+	}
+	return n.Kind() == parenthesizedExpression
+}
 
 // Cognitive complexity model shared by every language.
 //
@@ -81,11 +98,14 @@ func (v *Visitor) cognitiveComplexity(fn *sitter.Node) int32 {
 			score++
 			body := ifBody(n)
 			children(n, func(ch *sitter.Node) {
-				if comesBefore(ch, body) {
+				switch {
+				case v.continuesChain(n, ch):
 					visit(ch, nesting, false)
-					return
+				case comesBefore(ch, body):
+					visit(ch, nesting, false)
+				default:
+					visit(ch, nesting+1, false)
 				}
-				visit(ch, nesting+1, false)
 			})
 		case DecLoop, DecSwitch, DecCatch, DecTernary:
 			score += 1 + nesting
@@ -262,13 +282,25 @@ func (v *Visitor) continuesChain(n, ch *sitter.Node) bool {
 	return alt != nil && alt.StartByte() == ch.StartByte() && alt.EndByte() == ch.EndByte()
 }
 
+// NestedElseIf marks a grammar with no `else if` continuation. Ruby: `else`
+// then `if` is a nested if on any row; `elsif` continues the chain. Braced
+// grammars (TypeScript, Rust, PHP) do not implement it.
+type NestedElseIf interface {
+	NestedElseIf()
+}
+
 // elseIfIn returns the if statement an else clause holds directly, the shape
 // of `else if` in grammars with an else node (TypeScript, Rust), or nil for a
 // plain else. A branch that does not start with the `else` keyword is the block
 // held in the `alternative` field by grammars without an else node (Go, Java,
 // C#): an if among its statements is nested in the else, not an else-if.
+// NestedElseIf never continues through `else` + `if`.
 func (v *Visitor) elseIfIn(n *sitter.Node) *sitter.Node {
-	if first := n.Child(0); first == nil || first.Kind() != "else" {
+	if _, nested := v.ad.(NestedElseIf); nested {
+		return nil
+	}
+	first := n.Child(0)
+	if first == nil || first.Kind() != "else" {
 		return nil
 	}
 	for i := uint(0); i < n.NamedChildCount(); i++ {
@@ -283,7 +315,7 @@ func (v *Visitor) elseIfIn(n *sitter.Node) *sitter.Node {
 // parentheses aside, and so was already counted with the outermost.
 func (v *Visitor) insideRun(n *sitter.Node) bool {
 	parent := n.Parent()
-	for parent != nil && parent.Kind() == parenthesizedExpression {
+	for parent != nil && v.isGrouping(parent) {
 		parent = parent.Parent()
 	}
 	return parent != nil && v.ad.Decision(parent) == DecLogical
@@ -303,7 +335,7 @@ func (v *Visitor) operatorRuns(n *sitter.Node) int32 {
 	previous := ""
 	var walk func(e *sitter.Node)
 	walk = func(e *sitter.Node) {
-		for e != nil && e.Kind() == parenthesizedExpression && e.NamedChildCount() == 1 {
+		for e != nil && v.isGrouping(e) && e.NamedChildCount() == 1 {
 			e = e.NamedChild(0)
 		}
 		if e == nil || v.ad.Decision(e) != DecLogical {

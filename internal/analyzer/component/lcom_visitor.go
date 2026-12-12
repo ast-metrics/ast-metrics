@@ -27,6 +27,7 @@ var lifecycleMethodsByLanguage = map[string][]string{
 	"Rust":       {"new", "drop"},
 	"Golang":     {},
 	"C++":        {},
+	"Ruby":       {"initialize"},
 }
 
 // genericLifecycleMethods is used when the language is unknown. It only contains the
