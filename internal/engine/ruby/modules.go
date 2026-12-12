@@ -1,6 +1,7 @@
 package ruby
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -75,6 +76,26 @@ func promoteModules(file *pb.File, adapter *TreeSitterAdapter, root *sitter.Node
 		reparentClasses(file.Stmts, it.ns)
 		reparentFunctions(file.Stmts, it.ns)
 		reparentFromClasses(file, it.ns)
+	}
+	for _, it := range items {
+		attachToFile(file.Stmts, it.ns)
+	}
+}
+
+// attachToFile lists what a module declares in the file too, the way every
+// other engine does: what describes a file (its complexity, its volume, the
+// functions it holds) is read from there, and the code of a Ruby project sits
+// in modules, often nested ones.
+func attachToFile(fileStmts *pb.Stmts, ns *pb.StmtNamespace) {
+	for _, class := range ns.Stmts.StmtClass {
+		if !slices.Contains(fileStmts.StmtClass, class) {
+			fileStmts.StmtClass = append(fileStmts.StmtClass, class)
+		}
+	}
+	for _, fn := range ns.Stmts.StmtFunction {
+		if !slices.Contains(fileStmts.StmtFunction, fn) {
+			fileStmts.StmtFunction = append(fileStmts.StmtFunction, fn)
+		}
 	}
 }
 
