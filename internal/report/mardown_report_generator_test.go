@@ -4,6 +4,7 @@ import (
 	"io/ioutil"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
@@ -119,7 +120,9 @@ func TestMarkdownListsTheRiskiestFiles(t *testing.T) {
 	assert.NoError(t, err)
 	content, err := os.ReadFile(path)
 	assert.NoError(t, err)
-	assert.Contains(t, string(content), "| --- | --- | --- | --- |\n| context.go | 1.99 | 71 | 3 |\n| low.go | 0.50 | 71 | 3 |\n")
+	// a checkout on Windows may give the template its line endings
+	text := strings.ReplaceAll(string(content), "\r\n", "\n")
+	assert.Contains(t, text, "| --- | --- | --- | --- |\n| context.go | 1.99 | 71 | 3 |\n| low.go | 0.50 | 71 | 3 |\n")
 	assert.NotContains(t, string(content), "calm.go")
 	assert.NotContains(t, string(content), "context_test.go")
 }
