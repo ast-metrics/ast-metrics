@@ -49,6 +49,19 @@ type AggregateResult struct {
 	Counter int
 }
 
+// observe adds a measured value. Min and Max mean nothing while nothing has
+// been observed: 0 is a value like another one.
+func (a *AggregateResult) observe(value float64) {
+	if a.Counter == 0 || value < a.Min {
+		a.Min = value
+	}
+	if a.Counter == 0 || value > a.Max {
+		a.Max = value
+	}
+	a.Sum += value
+	a.Counter++
+}
+
 func NewAggregateResult() AggregateResult {
 	return AggregateResult{
 		Sum:     0,
@@ -665,8 +678,7 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 		}
 	}
 
-	result.Loc.Sum += float64(file.LinesOfCode.LinesOfCode)
-	result.Loc.Counter++
+	result.Loc.observe(float64(file.LinesOfCode.LinesOfCode))
 	result.Cloc.Sum += float64(file.LinesOfCode.CommentLinesOfCode)
 	result.Cloc.Counter++
 	result.Lloc.Sum += float64(file.LinesOfCode.LogicalLinesOfCode)
@@ -684,17 +696,10 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 		// Average cognitive complexity per method, for the languages that score it
 		if function.Stmts.Analyze != nil && function.Stmts.Analyze.Complexity != nil && function.Stmts.Analyze.Complexity.Cognitive != nil {
 			cognitive := float64(*function.Stmts.Analyze.Complexity.Cognitive)
-			if result.CognitiveComplexityPerMethod.Counter == 0 || cognitive < result.CognitiveComplexityPerMethod.Min {
-				result.CognitiveComplexityPerMethod.Min = cognitive
-			}
-			if cognitive > result.CognitiveComplexityPerMethod.Max {
-				result.CognitiveComplexityPerMethod.Max = cognitive
-			}
 			if cognitive > HardToFollow {
 				result.MethodsHardToFollow++
 			}
-			result.CognitiveComplexityPerMethod.Sum += cognitive
-			result.CognitiveComplexityPerMethod.Counter++
+			result.CognitiveComplexityPerMethod.observe(cognitive)
 		}
 
 		// Average cyclomatic complexity per method
@@ -704,97 +709,41 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 				// @todo: only for functions and methods of classes (not interfaces)
 				// otherwise, average may be lower than 1
 				ccn := float64(*function.Stmts.Analyze.Complexity.Cyclomatic)
-				result.CyclomaticComplexityPerMethod.Sum += ccn
-				result.CyclomaticComplexityPerMethod.Counter++
-				if specificAggregation.CyclomaticComplexityPerMethod.Min == 0 || ccn < specificAggregation.CyclomaticComplexityPerMethod.Min {
-					result.CyclomaticComplexityPerMethod.Min = ccn
-				}
-				if specificAggregation.CyclomaticComplexityPerMethod.Max == 0 || ccn > specificAggregation.CyclomaticComplexityPerMethod.Max {
-					result.CyclomaticComplexityPerMethod.Max = ccn
-				}
+				result.CyclomaticComplexityPerMethod.observe(ccn)
 
-				result.CyclomaticComplexity.Sum += ccn
-				result.CyclomaticComplexity.Counter++
-				if specificAggregation.CyclomaticComplexity.Min == 0 || ccn < specificAggregation.CyclomaticComplexity.Min {
-					result.CyclomaticComplexity.Min = ccn
-				}
-				if specificAggregation.CyclomaticComplexity.Max == 0 || ccn > specificAggregation.CyclomaticComplexity.Max {
-					result.CyclomaticComplexity.Max = ccn
-				}
+				result.CyclomaticComplexity.observe(ccn)
 			}
 		}
 
 		// Average maintainability index per method
 		if function.Stmts.Analyze != nil && function.Stmts.Analyze.Maintainability != nil {
 			if function.Stmts.Analyze.Maintainability.MaintainabilityIndex != nil && !math.IsNaN(float64(*function.Stmts.Analyze.Maintainability.MaintainabilityIndex)) {
-				result.MaintainabilityIndex.Sum += *function.Stmts.Analyze.Maintainability.MaintainabilityIndex
-				result.MaintainabilityIndex.Counter++
-				if specificAggregation.MaintainabilityIndex.Min == 0 || *function.Stmts.Analyze.Maintainability.MaintainabilityIndex < specificAggregation.MaintainabilityIndex.Min {
-					result.MaintainabilityIndex.Min = *function.Stmts.Analyze.Maintainability.MaintainabilityIndex
-				}
-				if specificAggregation.MaintainabilityIndex.Max == 0 || *function.Stmts.Analyze.Maintainability.MaintainabilityIndex > specificAggregation.MaintainabilityIndex.Max {
-					result.MaintainabilityIndex.Max = *function.Stmts.Analyze.Maintainability.MaintainabilityIndex
-				}
+				result.MaintainabilityIndex.observe(*function.Stmts.Analyze.Maintainability.MaintainabilityIndex)
 			}
 
 			// Maintainability index without comments
 			if function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments != nil && !math.IsNaN(float64(*function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments)) {
-				result.MaintainabilityIndexWithoutComments.Sum += *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments
-				result.MaintainabilityIndexWithoutComments.Counter++
-				if specificAggregation.MaintainabilityIndexWithoutComments.Min == 0 || *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments < specificAggregation.MaintainabilityIndexWithoutComments.Min {
-					result.MaintainabilityIndexWithoutComments.Min = *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments
-				}
-				if specificAggregation.MaintainabilityIndexWithoutComments.Max == 0 || *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments > specificAggregation.MaintainabilityIndexWithoutComments.Max {
-					result.MaintainabilityIndexWithoutComments.Max = *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments
-				}
+				result.MaintainabilityIndexWithoutComments.observe(*function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments)
 			}
 
 			// Comment weight
 			if function.Stmts.Analyze.Maintainability.CommentWeight != nil && !math.IsNaN(float64(*function.Stmts.Analyze.Maintainability.CommentWeight)) {
-				result.MaintainabilityCommentWeight.Sum += *function.Stmts.Analyze.Maintainability.CommentWeight
-				result.MaintainabilityCommentWeight.Counter++
-				if specificAggregation.MaintainabilityCommentWeight.Min == 0 || *function.Stmts.Analyze.Maintainability.CommentWeight < specificAggregation.MaintainabilityCommentWeight.Min {
-					result.MaintainabilityCommentWeight.Min = *function.Stmts.Analyze.Maintainability.CommentWeight
-				}
-				if specificAggregation.MaintainabilityCommentWeight.Max == 0 || *function.Stmts.Analyze.Maintainability.CommentWeight > specificAggregation.MaintainabilityCommentWeight.Max {
-					result.MaintainabilityCommentWeight.Max = *function.Stmts.Analyze.Maintainability.CommentWeight
-				}
+				result.MaintainabilityCommentWeight.observe(*function.Stmts.Analyze.Maintainability.CommentWeight)
 			}
 
 			// Maintainability index per method
 			if function.Stmts.Analyze.Maintainability.MaintainabilityIndex != nil && !math.IsNaN(float64(*function.Stmts.Analyze.Maintainability.MaintainabilityIndex)) {
-				result.MaintainabilityPerMethod.Sum += *function.Stmts.Analyze.Maintainability.MaintainabilityIndex
-				result.MaintainabilityPerMethod.Counter++
-				if specificAggregation.MaintainabilityPerMethod.Min == 0 || *function.Stmts.Analyze.Maintainability.MaintainabilityIndex < specificAggregation.MaintainabilityPerMethod.Min {
-					result.MaintainabilityPerMethod.Min = *function.Stmts.Analyze.Maintainability.MaintainabilityIndex
-				}
-				if specificAggregation.MaintainabilityPerMethod.Max == 0 || *function.Stmts.Analyze.Maintainability.MaintainabilityIndex > specificAggregation.MaintainabilityPerMethod.Max {
-					result.MaintainabilityPerMethod.Max = *function.Stmts.Analyze.Maintainability.MaintainabilityIndex
-				}
+				result.MaintainabilityPerMethod.observe(*function.Stmts.Analyze.Maintainability.MaintainabilityIndex)
 			}
 
 			// Maintainability index per method without comments
 			if function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments != nil && !math.IsNaN(float64(*function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments)) {
-				result.MaintainabilityPerMethodWithoutComments.Sum += *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments
-				result.MaintainabilityPerMethodWithoutComments.Counter++
-				if specificAggregation.MaintainabilityPerMethodWithoutComments.Min == 0 || *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments < specificAggregation.MaintainabilityPerMethodWithoutComments.Min {
-					result.MaintainabilityPerMethodWithoutComments.Min = *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments
-				}
-				if specificAggregation.MaintainabilityPerMethodWithoutComments.Max == 0 || *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments > specificAggregation.MaintainabilityPerMethodWithoutComments.Max {
-					result.MaintainabilityPerMethodWithoutComments.Max = *function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments
-				}
+				result.MaintainabilityPerMethodWithoutComments.observe(*function.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments)
 			}
 
 			// Comment weight per method
 			if function.Stmts.Analyze.Maintainability.CommentWeight != nil && !math.IsNaN(float64(*function.Stmts.Analyze.Maintainability.CommentWeight)) {
-				result.MaintainabilityCommentWeightPerMethod.Sum += *function.Stmts.Analyze.Maintainability.CommentWeight
-				result.MaintainabilityCommentWeightPerMethod.Counter++
-				if specificAggregation.MaintainabilityCommentWeightPerMethod.Min == 0 || *function.Stmts.Analyze.Maintainability.CommentWeight < specificAggregation.MaintainabilityCommentWeightPerMethod.Min {
-					result.MaintainabilityCommentWeightPerMethod.Min = *function.Stmts.Analyze.Maintainability.CommentWeight
-				}
-				if specificAggregation.MaintainabilityCommentWeightPerMethod.Max == 0 || *function.Stmts.Analyze.Maintainability.CommentWeight > specificAggregation.MaintainabilityCommentWeightPerMethod.Max {
-					result.MaintainabilityCommentWeightPerMethod.Max = *function.Stmts.Analyze.Maintainability.CommentWeight
-				}
+				result.MaintainabilityCommentWeightPerMethod.observe(*function.Stmts.Analyze.Maintainability.CommentWeight)
 			}
 		}
 		// average lines of code per method
@@ -828,24 +777,10 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 		// Maintainability Index
 		if class.Stmts.Analyze.Maintainability != nil {
 			if class.Stmts.Analyze.Maintainability.MaintainabilityIndex != nil && !math.IsNaN(float64(*class.Stmts.Analyze.Maintainability.MaintainabilityIndex)) {
-				result.MaintainabilityIndex.Sum += *class.Stmts.Analyze.Maintainability.MaintainabilityIndex
-				result.MaintainabilityIndex.Counter++
-				if specificAggregation.MaintainabilityIndex.Min == 0 || *class.Stmts.Analyze.Maintainability.MaintainabilityIndex < specificAggregation.MaintainabilityIndex.Min {
-					result.MaintainabilityIndex.Min = *class.Stmts.Analyze.Maintainability.MaintainabilityIndex
-				}
-				if specificAggregation.MaintainabilityIndex.Max == 0 || *class.Stmts.Analyze.Maintainability.MaintainabilityIndex > specificAggregation.MaintainabilityIndex.Max {
-					result.MaintainabilityIndex.Max = *class.Stmts.Analyze.Maintainability.MaintainabilityIndex
-				}
+				result.MaintainabilityIndex.observe(*class.Stmts.Analyze.Maintainability.MaintainabilityIndex)
 			}
 			if class.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments != nil && !math.IsNaN(float64(*class.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments)) {
-				result.MaintainabilityIndexWithoutComments.Sum += *class.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments
-				result.MaintainabilityIndexWithoutComments.Counter++
-				if specificAggregation.MaintainabilityIndexWithoutComments.Min == 0 || *class.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments < specificAggregation.MaintainabilityIndexWithoutComments.Min {
-					result.MaintainabilityIndexWithoutComments.Min = *class.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments
-				}
-				if specificAggregation.MaintainabilityIndexWithoutComments.Max == 0 || *class.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments > specificAggregation.MaintainabilityIndexWithoutComments.Max {
-					result.MaintainabilityIndexWithoutComments.Max = *class.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments
-				}
+				result.MaintainabilityIndexWithoutComments.observe(*class.Stmts.Analyze.Maintainability.MaintainabilityIndexWithoutComments)
 			}
 		}
 
@@ -864,23 +799,9 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 		// cyclomatic complexity per class
 		if class.Stmts.Analyze.Complexity != nil && class.Stmts.Analyze.Complexity.Cyclomatic != nil {
 
-			result.CyclomaticComplexityPerClass.Sum += float64(*class.Stmts.Analyze.Complexity.Cyclomatic)
-			result.CyclomaticComplexityPerClass.Counter++
-			if specificAggregation.CyclomaticComplexityPerClass.Min == 0 || float64(*class.Stmts.Analyze.Complexity.Cyclomatic) < specificAggregation.CyclomaticComplexityPerClass.Min {
-				result.CyclomaticComplexityPerClass.Min = float64(*class.Stmts.Analyze.Complexity.Cyclomatic)
-			}
-			if specificAggregation.CyclomaticComplexityPerClass.Max == 0 || float64(*class.Stmts.Analyze.Complexity.Cyclomatic) > specificAggregation.CyclomaticComplexityPerClass.Max {
-				result.CyclomaticComplexityPerClass.Max = float64(*class.Stmts.Analyze.Complexity.Cyclomatic)
-			}
-
-			result.CyclomaticComplexity.Sum += float64(*class.Stmts.Analyze.Complexity.Cyclomatic)
-			result.CyclomaticComplexity.Counter++
-			if specificAggregation.CyclomaticComplexity.Min == 0 || float64(*class.Stmts.Analyze.Complexity.Cyclomatic) < specificAggregation.CyclomaticComplexity.Min {
-				result.CyclomaticComplexity.Min = float64(*class.Stmts.Analyze.Complexity.Cyclomatic)
-			}
-			if specificAggregation.CyclomaticComplexity.Max == 0 || float64(*class.Stmts.Analyze.Complexity.Cyclomatic) > specificAggregation.CyclomaticComplexity.Max {
-				result.CyclomaticComplexity.Max = float64(*class.Stmts.Analyze.Complexity.Cyclomatic)
-			}
+			result.CyclomaticComplexityPerClass.observe(float64(*class.Stmts.Analyze.Complexity.Cyclomatic))
+			// Not added to the total: the complexity of a class is the one of its
+			// methods, which are already in it.
 		}
 
 		// Halstead
@@ -919,14 +840,7 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 		if class.Stmts.Analyze.ClassCohesion != nil && class.Stmts.Analyze.ClassCohesion.Lcom4 != nil && *class.Stmts.Analyze.ClassCohesion.Lcom4 > 0 {
 			// want a float64, got a int32
 			lcom4 := float64(*class.Stmts.Analyze.ClassCohesion.Lcom4)
-			result.Lcom4PerClass.Sum += lcom4
-			result.Lcom4PerClass.Counter++
-			if specificAggregation.Lcom4PerClass.Min == 0 || lcom4 < specificAggregation.Lcom4PerClass.Min {
-				result.Lcom4PerClass.Min = lcom4
-			}
-			if specificAggregation.Lcom4PerClass.Max == 0 || lcom4 > specificAggregation.Lcom4PerClass.Max {
-				result.Lcom4PerClass.Max = lcom4
-			}
+			result.Lcom4PerClass.observe(lcom4)
 		}
 
 		// Coupling
@@ -954,17 +868,19 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 	return result
 }
 
-// mergeAggregateResults folds a chunk result into an accumulator. Min is stored
-// with 0 meaning "not set yet", which is the convention mapSums uses.
+// mergeAggregateResults folds a chunk result into an accumulator. A chunk that
+// observed nothing has no Min nor Max to give.
 func mergeAggregateResults(into *AggregateResult, chunk AggregateResult) {
+	if chunk.Counter > 0 {
+		if into.Counter == 0 || chunk.Min < into.Min {
+			into.Min = chunk.Min
+		}
+		if into.Counter == 0 || chunk.Max > into.Max {
+			into.Max = chunk.Max
+		}
+	}
 	into.Sum += chunk.Sum
 	into.Counter += chunk.Counter
-	if into.Min == 0 || (chunk.Min > 0 && chunk.Min < into.Min) {
-		into.Min = chunk.Min
-	}
-	if chunk.Max > into.Max {
-		into.Max = chunk.Max
-	}
 }
 
 // mergeChunks merges the sums of one chunk into an accumulator. It has to cover
@@ -1121,12 +1037,6 @@ func (r *Aggregator) reduceMetrics(aggregated Aggregated) Aggregated {
 	}
 	if result.AfferentCoupling.Counter > 0 {
 		result.AfferentCoupling.Avg = result.AfferentCoupling.Sum / float64(result.AfferentCoupling.Counter)
-	}
-
-	// afferent coupling
-	// Ce / (Ce + Ca)
-	if result.AfferentCoupling.Counter > 0 {
-		result.Instability.Avg = result.EfferentCoupling.Sum / result.AfferentCoupling.Sum
 	}
 
 	// Count commits for the period based on `ResultOfGitAnalysis` data
@@ -1499,8 +1409,9 @@ func (r *Aggregator) mapCoupling(aggregated *Aggregated) Aggregated {
 		}
 		coupling := file.Stmts.Analyze.Coupling
 		coupling.Afferent = int32(len(dependentFiles[file]))
-		// instability, Ce / (Ce + Ca)
-		if coupling.Afferent > 0 && coupling.Efferent > 0 {
+		// instability, Ce / (Ce + Ca): what nothing depends on is free to move,
+		// and is fully unstable
+		if coupling.Efferent > 0 {
 			coupling.Instability = float64(coupling.Efferent) / float64(coupling.Efferent+coupling.Afferent)
 		}
 	}
@@ -1514,9 +1425,9 @@ func (r *Aggregator) mapCoupling(aggregated *Aggregated) Aggregated {
 		if class.Stmts.Analyze.Coupling.Afferent > 0 {
 			result.AfferentCoupling.Sum += float64(class.Stmts.Analyze.Coupling.Afferent)
 			result.AfferentCoupling.Counter++
-			if class.Stmts.Analyze.Coupling.Efferent > 0 {
-				class.Stmts.Analyze.Coupling.Instability = float64(class.Stmts.Analyze.Coupling.Efferent) / float64(class.Stmts.Analyze.Coupling.Efferent+class.Stmts.Analyze.Coupling.Afferent)
-			}
+		}
+		if class.Stmts.Analyze.Coupling.Efferent > 0 {
+			class.Stmts.Analyze.Coupling.Instability = float64(class.Stmts.Analyze.Coupling.Efferent) / float64(class.Stmts.Analyze.Coupling.Efferent+class.Stmts.Analyze.Coupling.Afferent)
 		}
 	}
 

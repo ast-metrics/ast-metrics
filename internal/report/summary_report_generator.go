@@ -98,8 +98,9 @@ func (v *SummaryReportGenerator) Render(files []*pb.File, projectAggregated anal
 		metric(body, "Efferent coupling", combined.EfferentCoupling)
 		metric(body, "Afferent coupling", combined.AfferentCoupling)
 		// Instability is derived from the coupling sums, so it carries no
-		// counter of its own: it is measured exactly when the coupling is.
-		if combined.EfferentCoupling.Counter > 0 {
+		// counter of its own: it is known when both sides of the coupling are.
+		// Go imports packages, for one, and no class has a known user there.
+		if combined.EfferentCoupling.Counter > 0 && combined.AfferentCoupling.Counter > 0 {
 			row(body, "Instability (avg)", decimal(combined.Instability.Avg))
 		}
 		metric(body, "Lack of cohesion, LCOM4", byClass.Lcom4PerClass)
