@@ -101,3 +101,21 @@ func TestBusFactorCalculate(t *testing.T) {
 		})
 	}
 }
+
+func TestCommittersWithAsManyCommitsAreSortedByName(t *testing.T) {
+	var commits []*pb.Commit
+	for _, author := range []string{"d", "f", "a", "e", "c", "b"} {
+		commits = append(commits, &pb.Commit{Author: author})
+	}
+	for range 20 {
+		aggregate := analyzer.Aggregated{ConcernedFiles: []*pb.File{{Commits: &pb.Commits{Commits: commits}}}}
+		NewBusFactor().Calculate(&aggregate)
+		var names []string
+		for _, committer := range aggregate.TopCommitters {
+			names = append(names, committer.Name)
+		}
+		if want := []string{"a", "b", "c", "d"}; !reflect.DeepEqual(names, want) {
+			t.Fatalf("got %v, want %v", names, want)
+		}
+	}
+}

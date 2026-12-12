@@ -692,7 +692,10 @@ func GetDependenciesInFile(file *pb.File) []*pb.StmtExternalDependency {
 		return cached
 	}
 
-	uniq := make(map[string]*pb.StmtExternalDependency)
+	// The order is the one of the source: of two classes of the same name, the
+	// first one reached decides, and a report must not change from run to run.
+	uniq := make(map[string]struct{})
+	res := make([]*pb.StmtExternalDependency, 0)
 	add := func(dep *pb.StmtExternalDependency) {
 		if dep == nil {
 			return
@@ -706,7 +709,8 @@ func GetDependenciesInFile(file *pb.File) []*pb.StmtExternalDependency {
 		}
 		// Clone protobuf state as well as fields; a struct assignment would copy
 		// the message's internal mutex.
-		uniq[k] = proto.Clone(dep).(*pb.StmtExternalDependency)
+		uniq[k] = struct{}{}
+		res = append(res, proto.Clone(dep).(*pb.StmtExternalDependency))
 	}
 
 	// 1) file-level externals
@@ -790,12 +794,6 @@ func GetDependenciesInFile(file *pb.File) []*pb.StmtExternalDependency {
 				add(d)
 			}
 		}
-	}
-
-	// Build final list
-	res := make([]*pb.StmtExternalDependency, 0, len(uniq))
-	for _, v := range uniq {
-		res = append(res, v)
 	}
 
 	depCache.Lock()
