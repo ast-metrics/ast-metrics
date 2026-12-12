@@ -1,6 +1,7 @@
 package review
 
 import (
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -30,28 +31,32 @@ func DiffLint(headOutcomes []requirement.RuleOutcome, baseOutcomes []requirement
 			Rule:     "new-violation:" + out.Rule,
 			File:     relativize(out.File, headRoot),
 			Line:     out.Line,
-			Message:  strings.ReplaceAll(out.Message, relativizeToken(headRoot), ""),
+			Message:  withoutRoot(out.Message, headRoot),
 		})
 	}
 	return findings
 }
 
 func lintKey(out requirement.RuleOutcome, root string) string {
-	normalized := digitsPattern.ReplaceAllString(out.Message, "#")
-	normalized = strings.ReplaceAll(normalized, relativizeToken(root), "")
+	// The root goes first: the one of the base is a temporary directory, with
+	// digits in its name.
+	normalized := digitsPattern.ReplaceAllString(withoutRoot(out.Message, root), "#")
 	return out.Rule + "\x00" + relativize(out.File, root) + "\x00" + normalized
 }
 
-// relativizeToken returns the root with a trailing separator, so absolute
-// paths embedded in messages are neutralized before comparison.
-func relativizeToken(root string) string {
+// withoutRoot neutralizes the absolute paths a message embeds, so that the same
+// violation reads the same in both versions.
+func withoutRoot(message string, root string) string {
 	if root == "" {
-		return "\x01never-matches\x01"
+		return message
 	}
-	if !strings.HasSuffix(root, "/") {
-		return root + "/"
+	root = strings.TrimRight(root, `/\`)
+	for _, spelled := range []string{root, filepath.FromSlash(root), filepath.ToSlash(root)} {
+		for _, separator := range []string{"/", string(filepath.Separator)} {
+			message = strings.ReplaceAll(message, spelled+separator, "")
+		}
 	}
-	return root
+	return message
 }
 
 func lintSeverity(s requirement.Severity) Severity {

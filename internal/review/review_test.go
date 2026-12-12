@@ -254,6 +254,13 @@ func TestDiffLintKeepsOnlyNewViolations(t *testing.T) {
 	assert.Equal(t, SeverityHigh, findings[0].Severity)
 }
 
+func TestDiffLintIgnoresTheDigitsOfTheTemporaryDirectory(t *testing.T) {
+	outcome := func(root string) []requirement.RuleOutcome {
+		return []requirement.RuleOutcome{{Rule: "coupling", File: root + "/a.php", Message: "Coupling of 12 is too high in file " + root + "/a.php"}}
+	}
+	assert.Empty(t, DiffLint(outcome("/head"), outcome("/tmp/ast-metrics-worktree2099"), "/head", "/tmp/ast-metrics-worktree2099"))
+}
+
 func TestMarkdownOutput(t *testing.T) {
 	base := []*pb.File{newFile("/base/svc.go", "aaa", newFunction("Pay", 8, 10))}
 	head := []*pb.File{newFile("/head/svc.go", "bbb", newFunction("Pay", 15, 10))}
