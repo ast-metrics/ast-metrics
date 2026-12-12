@@ -2,6 +2,7 @@ package dependency
 
 import (
 	"sort"
+	"sync"
 
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
@@ -29,10 +30,15 @@ func QualifiedOrShort(name *pb.Name) string {
 // between two runs on the same sources.
 type Index struct {
 	entries map[string]map[string]struct{}
+	// sorted keeps the answer to a key once it was given: a resolver asks
+	// for the same namespaces thousands of times, and sorting them again
+	// each time was a tenth of the resolution on a large repository.
+	lock   sync.Mutex
+	sorted map[string][]string
 }
 
 func NewIndex() *Index {
-	return &Index{entries: make(map[string]map[string]struct{})}
+	return &Index{entries: make(map[string]map[string]struct{}), sorted: make(map[string][]string)}
 }
 
 func (index *Index) Add(key, path string) {
@@ -42,7 +48,13 @@ func (index *Index) Add(key, path string) {
 	if index.entries[key] == nil {
 		index.entries[key] = make(map[string]struct{})
 	}
+	if _, known := index.entries[key][path]; known {
+		return
+	}
 	index.entries[key][path] = struct{}{}
+	index.lock.Lock()
+	delete(index.sorted, key)
+	index.lock.Unlock()
 }
 
 // Get returns the files registered under key, sorted.
@@ -54,11 +66,20 @@ func (index *Index) Get(key string) []string {
 	if len(paths) == 0 {
 		return nil
 	}
+	index.lock.Lock()
+	defer index.lock.Unlock()
+	if known, ok := index.sorted[key]; ok {
+		return known
+	}
 	result := make([]string, 0, len(paths))
 	for path := range paths {
 		result = append(result, path)
 	}
 	sort.Strings(result)
+	// The capacity is cut to the length: a caller that appends to the
+	// answer gets a copy and leaves the one kept here alone.
+	result = result[:len(result):len(result)]
+	index.sorted[key] = result
 	return result
 }
 

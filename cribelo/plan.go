@@ -270,13 +270,24 @@ func Run(repo *Repo, opts Options) (*Plan, error) {
 		return nil, err
 	}
 
+	// The clones are indexed while the dependencies are resolved: both only
+	// read the parsed files.
+	var clones *CloneIndex
+	indexed := make(chan struct{})
+	go func() {
+		defer close(indexed)
+		if opts.Clones {
+			clones = buildCloneIndex(head)
+		}
+	}()
 	headGraph := analyzer.FileDependencies(head.All)
+	<-indexed
 	measure := &Measure{
 		Head: head, Base: base, Afferent: afferentFromGraph(head, headGraph), History: history,
 		At: opts.Now.Unix(), TestPaths: testPaths, HeadSource: headSource,
 	}
 	if opts.Clones {
-		measure.Clones = buildCloneIndex(head)
+		measure.Clones = clones
 		plan.CloneIndexed = measure.Clones.Len()
 	}
 	measure.Moves = buildMoveIndex(head, base, codeChanges, deletedCode)
