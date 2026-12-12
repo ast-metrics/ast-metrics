@@ -371,11 +371,28 @@ func (a *TreeSitterAdapter) typeReferences(n *sitter.Node) []Treesitter.ImportIt
 			if y == nil {
 				return
 			}
-			if y.Kind() == "attribute" {
+			switch y.Kind() {
+			case "attribute":
 				if name := y.ChildByFieldName("name"); name != nil {
 					add(text(a.src, name))
 				}
+				// What an attribute is given names types too:
+				// [Authorize(Policy = Policies.Admin)], [Type(typeof(Money))].
+				for i := uint(0); i < y.NamedChildCount(); i++ {
+					if ch := y.NamedChild(i); ch.Kind() == "attribute_argument_list" {
+						walk(ch)
+					}
+				}
 				return
+			case "typeof_expression":
+				typesUnder(y.ChildByFieldName("type"))
+				return
+			case "member_access_expression":
+				if object := y.ChildByFieldName("expression"); object != nil && object.Kind() == "identifier" {
+					if name := text(a.src, object); looksLikeCSharpType(name) {
+						add(name)
+					}
+				}
 			}
 			for i := uint(0); i < y.NamedChildCount(); i++ {
 				walk(y.NamedChild(i))
@@ -396,10 +413,16 @@ func (a *TreeSitterAdapter) typeReferences(n *sitter.Node) []Treesitter.ImportIt
 		}
 	case "method_declaration", "constructor_declaration", "local_function_statement", "destructor_declaration",
 		"operator_declaration", "conversion_operator_declaration", "delegate_declaration", "indexer_declaration":
+		// The name of the method is an identifier, and so is a return type
+		// written alone (`Invoice Bill()`): only the first is left out.
+		name := n.ChildByFieldName("name")
 		for i := uint(0); i < n.NamedChildCount(); i++ {
 			ch := n.NamedChild(i)
+			if name != nil && ch.StartByte() == name.StartByte() && ch.EndByte() == name.EndByte() {
+				continue
+			}
 			switch ch.Kind() {
-			case "block", "arrow_expression_clause", "identifier", "modifier", "type_parameter_list":
+			case "block", "arrow_expression_clause", "modifier", "type_parameter_list":
 				continue
 			case "attribute_list":
 				attributes(ch)
@@ -410,7 +433,7 @@ func (a *TreeSitterAdapter) typeReferences(n *sitter.Node) []Treesitter.ImportIt
 	case "variable_declaration", "parameter", "object_creation_expression", "cast_expression", "declaration_pattern",
 		"catch_declaration", "property_declaration", "event_declaration", "event_field_declaration", "typeof_expression",
 		"default_expression", "array_creation_expression", "stackalloc_expression", "recursive_pattern", "type_pattern",
-		"as_expression", "is_expression", "sizeof_expression":
+		"as_expression", "is_expression", "sizeof_expression", "foreach_statement", "tuple_element", "local_function_statement_type":
 		if t := n.ChildByFieldName("type"); t != nil {
 			typesUnder(t)
 		}
@@ -421,6 +444,10 @@ func (a *TreeSitterAdapter) typeReferences(n *sitter.Node) []Treesitter.ImportIt
 				}
 			}
 		}
+	case "type_argument_list":
+		// Resolve<Invoice>(), policies.GetAsync<Requirement>(id): the types a
+		// generic method is called with
+		typesUnder(n)
 	case "member_access_expression":
 		// Money.Zero, OrderStatus.Pending: a capitalised receiver that is
 		// not a variable is a type by convention

@@ -1,6 +1,7 @@
 package deps
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/engine"
@@ -55,7 +56,17 @@ func (r *FileDependencyResolver) ForFiles(files []*pb.File) dependency.ScopedRes
 		}
 		location := crateModule{crate: located.Crate, module: located.Module}
 		locations[path] = location
-		imports[path] = engine.GetDependenciesInFile(file)
+		// The dependencies come in no fixed order, and following a re-export
+		// takes the first that resolves: sorted, the same tree always reads
+		// the same.
+		listed := append([]*pb.StmtExternalDependency(nil), engine.GetDependenciesInFile(file)...)
+		sort.SliceStable(listed, func(i, j int) bool {
+			if listed[i].GetNamespace() != listed[j].GetNamespace() {
+				return listed[i].GetNamespace() < listed[j].GetNamespace()
+			}
+			return listed[i].GetClassName() < listed[j].GetClassName()
+		})
+		imports[path] = listed
 		declared[path] = declaredItems(file)
 		modules.Add(moduleKey(location.crate, location.module), path)
 		if located.Name != "" {

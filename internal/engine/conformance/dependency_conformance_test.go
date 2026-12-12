@@ -154,15 +154,41 @@ var javaScenarios = []dependencyScenario{
 
 var csharpScenarios = []dependencyScenario{
 	{
-		name: "a using resolves to the files declaring the namespace",
-		why:  "no class is named after a namespace, so name matching finds nothing at all in C#",
+		name: "a using resolves to the types the file names in the namespace",
+		why:  "a using names a namespace of as many files as its author likes: the dependency is the type that is named, not all of them",
 		files: map[string]string{
 			"Model/User.cs":  "namespace Demo.Model;\n\npublic class User { public string Name { get; set; } }\n",
 			"Model/Order.cs": "namespace Demo.Model;\n\npublic class Order { public int Id { get; set; } }\n",
 			"Store/Store.cs": "using Demo.Model;\n\nnamespace Demo.Store;\n\npublic class Store { public User Find() => new User(); }\n",
 		},
 		edges: map[string][]string{
-			"Store/Store.cs": {"Model/Order.cs", "Model/User.cs"},
+			"Store/Store.cs": {"Model/User.cs"},
+		},
+	},
+	{
+		name: "a using none of whose types is named counts for all of the namespace",
+		why:  "extension methods are called without naming the class that holds them, and nothing tells them from a using that is not needed",
+		files: map[string]string{
+			"Text/Casing.cs":  "namespace Demo.Text;\n\npublic static class Casing { public static string Upper(this string s) => s.ToUpper(); }\n",
+			"Text/Spacing.cs": "namespace Demo.Text;\n\npublic static class Spacing { public static string Tight(this string s) => s.Trim(); }\n",
+			"App.cs":          "using Demo.Text;\n\nnamespace Demo;\n\npublic class App { string Show(string s) => s.Upper(); }\n",
+		},
+		edges: map[string][]string{
+			"App.cs": {"Text/Casing.cs", "Text/Spacing.cs"},
+		},
+	},
+	{
+		name: "a type of the same namespace needs no using",
+		why:  "the files of a namespace see each other, and so do those of the namespaces that enclose it",
+		files: map[string]string{
+			"Shop/Cart.cs":   "namespace Demo.Shop;\n\npublic class Cart { Price total; Level level; }\n",
+			"Shop/Price.cs":  "namespace Demo.Shop;\n\npublic class Price {}\n",
+			"Shop/Unused.cs": "namespace Demo.Shop;\n\npublic class Unused {}\n",
+			"Level.cs":       "namespace Demo;\n\npublic enum Level { High }\n",
+			"Other/Price.cs": "namespace Demo.Other;\n\npublic class Price {}\n",
+		},
+		edges: map[string][]string{
+			"Shop/Cart.cs": {"Level.cs", "Shop/Price.cs"},
 		},
 	},
 	{

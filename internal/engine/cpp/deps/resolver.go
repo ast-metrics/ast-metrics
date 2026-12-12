@@ -3,6 +3,7 @@ package deps
 import (
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/ast-metrics/ast-metrics/internal/engine"
 	"github.com/ast-metrics/ast-metrics/internal/engine/dependency"
@@ -76,6 +77,11 @@ type scopedFileDependencyResolver struct {
 	types *dependency.Index
 	// file -> what it includes
 	includes map[string]map[string]bool
+	// file -> the files it sees through its includes and theirs, for the
+	// last files asked about, and file -> the files its includes name
+	lock    sync.Mutex
+	visible map[string]map[string]bool
+	reached map[string][]string
 }
 
 var (
@@ -91,16 +97,16 @@ func (r *scopedFileDependencyResolver) Resolve(source *pb.File, dep *pb.StmtExte
 		return nil, false
 	}
 	if dep.GetClassName() != "" {
-		return r.resolveType(dep), true
+		return r.resolveType(source, dep), true
 	}
-	return r.resolveInclude(source, dep.GetNamespace()), true
+	return r.resolveInclude(source.GetPath(), dep.GetNamespace()), true
 }
 
-func (r *scopedFileDependencyResolver) resolveInclude(source *pb.File, include string) []string {
+func (r *scopedFileDependencyResolver) resolveInclude(source, include string) []string {
 	if include == "" || filepath.IsAbs(include) {
 		return nil
 	}
-	target := filepath.Clean(filepath.Join(filepath.Dir(source.GetPath()), filepath.FromSlash(include)))
+	target := filepath.Clean(filepath.Join(filepath.Dir(source), filepath.FromSlash(include)))
 	if path := r.paths[target]; path != "" {
 		return []string{path}
 	}
@@ -113,18 +119,76 @@ func (r *scopedFileDependencyResolver) resolveInclude(source *pb.File, include s
 	return r.suffixes.GetUnambiguous(strings.TrimPrefix(filepath.ToSlash(filepath.Clean(include)), "/"))
 }
 
-func (r *scopedFileDependencyResolver) resolveType(dep *pb.StmtExternalDependency) []string {
+// resolveType returns the files that declare a type a file names, among
+// those it can see: itself, what it includes, and what those include. A
+// name alone says too much in C++, where two programs of one repository
+// each declare their own Benchmark: the compiler only knows the one the
+// includes lead to.
+func (r *scopedFileDependencyResolver) resolveType(source *pb.File, dep *pb.StmtExternalDependency) []string {
 	name := dep.GetNamespace()
 	if name == "" {
 		// a simple name
 		name = dep.GetClassName()
 	}
+	seen := r.seenFrom(source.GetPath())
+	among := func(targets []string) []string {
+		var kept []string
+		for _, target := range targets {
+			if seen[target] {
+				kept = append(kept, target)
+			}
+		}
+		return kept
+	}
 	for scope := dep.GetFrom(); scope != ""; scope = parentScope(scope) {
-		if targets := r.types.Get(scope + "::" + name); len(targets) > 0 {
+		if targets := among(r.types.Get(scope + "::" + name)); len(targets) > 0 {
 			return targets
 		}
 	}
-	return r.types.Get(name)
+	return among(r.types.Get(name))
+}
+
+// kept is how many files have what they see remembered at once. The
+// dependencies of a file are resolved one after the other, so a few are
+// enough; remembering it for every file of a large project, where each
+// sees thousands of headers, would take the memory of the files squared.
+const kept = 64
+
+// seenFrom lists what a file sees: itself and everything its includes
+// reach.
+func (r *scopedFileDependencyResolver) seenFrom(path string) map[string]bool {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	if known := r.visible[path]; known != nil {
+		return known
+	}
+	if r.visible == nil || len(r.visible) >= kept {
+		r.visible = make(map[string]map[string]bool, kept)
+	}
+	if r.reached == nil {
+		r.reached = make(map[string][]string)
+	}
+	seen := map[string]bool{path: true}
+	for stack := []string{path}; len(stack) > 0; {
+		at := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		// Where the includes of a file lead is read once.
+		targets, known := r.reached[at]
+		if !known {
+			for include := range r.includes[at] {
+				targets = append(targets, r.resolveInclude(at, include)...)
+			}
+			r.reached[at] = targets
+		}
+		for _, target := range targets {
+			if !seen[target] {
+				seen[target] = true
+				stack = append(stack, target)
+			}
+		}
+	}
+	r.visible[path] = seen
+	return seen
 }
 
 func parentScope(name string) string {

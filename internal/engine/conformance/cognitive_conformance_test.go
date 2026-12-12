@@ -59,6 +59,39 @@ var notReused = map[string]string{
 
 var cognitiveScenarios = []scenario{
 	{
+		name: "a_closure_nests_what_it_holds",
+		ccn:  3,
+		why:  "if 1, and the if of the closure one level deeper: 2",
+		impl: map[string]string{
+			langGo:   "package p\nfunc f(a int) int {\n\tg := func() int { if a > 1 { return 1 }; return 0 }\n\tif a > 0 { return g() }\n\treturn 0\n}\n",
+			langPHP:  "<?php\nfunction f($a) { $g = function () use ($a) { if ($a > 1) { return 1; } return 0; }; if ($a > 0) { return $g(); } return 0; }\n",
+			langJava: "class C { int f(int a) { java.util.function.Supplier<Integer> g = () -> { if (a > 1) { return 1; } return 0; }; if (a > 0) { return g.get(); } return 0; } }\n",
+			langRust: "fn f(a: i32) -> i32 { let g = || { if a > 1 { return 1 } 0 }; if a > 0 { return g() } 0 }\n",
+		},
+	},
+	{
+		name: "a_call_to_itself_adds_one",
+		ccn:  2,
+		why:  "if 1, the recursion 1",
+		impl: map[string]string{
+			langGo:     "package p\nfunc f(a int) int {\n\tif a > 0 { return f(a - 1) }\n\treturn 0\n}\n",
+			langPHP:    "<?php\nfunction f($a) { if ($a > 0) { return f($a - 1); } return 0; }\n",
+			langPython: "def f(a):\n    if a > 0:\n        return f(a - 1)\n    return 0\n",
+			langTS:     "function f(a: number): number { if (a > 0) { return f(a - 1) } return 0 }\n",
+			langRust:   "fn f(a: i32) -> i32 { if a > 0 { return f(a - 1) } 0 }\n",
+		},
+	},
+	{
+		name: "a_jump_to_a_label_adds_one",
+		ccn:  7,
+		why:  "loop 1, loop 2, if 3, the labelled continue 1",
+		impl: map[string]string{
+			langGo:   "package p\nfunc f(a int) int {\nouter:\n\tfor a > 0 {\n\t\tfor a > 1 {\n\t\t\tif a > 2 { continue outer }\n\t\t\ta--\n\t\t}\n\t\ta--\n\t}\n\treturn a\n}\n",
+			langJava: "class C { int f(int a) { outer: while (a > 0) { while (a > 1) { if (a > 2) { continue outer; } a--; } a--; } return a; } }\n",
+			langTS:   "function f(a: number): number { outer: while (a > 0) { while (a > 1) { if (a > 2) { continue outer } a-- } a-- } return a }\n",
+		},
+	},
+	{
 		name: "error_check_is_an_if",
 		ccn:  2,
 		why:  "one per if",
@@ -187,8 +220,8 @@ var cognitiveScenarios = []scenario{
 	},
 	{
 		name: "if_in_the_initializer_of_an_if",
-		ccn:  2,
-		why:  "if 1, the if of the closure in its initializer stays at nesting 0: 1",
+		ccn:  3,
+		why:  "if 1; the initializer stays at nesting 0, and the closure in it nests what it holds: its if 2",
 		impl: map[string]string{
 			langGo: "package p\nfunc f(a int) int {\n\tif x := func() bool { if a > 1 { return true }; return false }(); x { return 1 }\n\treturn 0\n}\n",
 		},
@@ -277,9 +310,22 @@ var cognitiveScenarios = []scenario{
 	},
 }
 
+// defaultOperators gives what a scenario scores in TypeScript when it holds a
+// || : SonarSource's analyzer for JavaScript and TypeScript reads it as a
+// default value and leaves it out, where every other language counts it.
+var defaultOperators = map[string]int32{
+	"logical_operators_in_condition":             2, // if + the run of &&
+	"operator_runs_follow_the_source_order":      2, // if + the run of &&
+	"parentheses_keep_different_operators_apart": 2, // if + the run of &&
+}
+
 func TestCognitiveComplexityIsTheSameInEveryLanguage(t *testing.T) {
 	check := func(name string, want int32, why string, impl map[string]string) {
 		for lang, src := range impl {
+			want := want
+			if own, differs := defaultOperators[name]; differs && lang == langTS {
+				want = own
+			}
 			t.Run(name+"/"+lang, func(t *testing.T) {
 				if got := cognitiveOfF(t, lang, src); got != want {
 					t.Errorf("cognitive complexity of f = %d, want %d (%s)", got, want, why)

@@ -78,3 +78,32 @@ func TestFileDependencyResolverLeavesTestFilesOutOfPackages(t *testing.T) {
 		t.Fatalf("expected %v, got %v", want, targets)
 	}
 }
+
+// A library whose import path ends like a directory of the project is still
+// a library: github.com/cli/go-gh/v2/pkg/auth is not the pkg/auth of cli/cli.
+func TestFileDependencyResolverDoesNotBindALibraryToALocalPackageOfTheSameSuffix(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(root, "pkg", "auth", "auth.go")
+	caller := filepath.Join(root, "internal", "flow", "flow.go")
+	for _, path := range []string{local, caller} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []*pb.File{
+		{Path: local, ProgrammingLanguage: Language, Stmts: &pb.Stmts{}},
+		{Path: caller, ProgrammingLanguage: Language, Stmts: &pb.Stmts{}},
+	}
+	resolver := NewFileDependencyResolver().ForFiles(files)
+	targets, claimed := resolver.Resolve(files[1], &pb.StmtExternalDependency{Namespace: "github.com/other/lib/v2/pkg/auth"})
+	if !claimed || len(targets) != 0 {
+		t.Fatalf("a library must resolve to no file, got %v", targets)
+	}
+	targets, _ = resolver.Resolve(files[1], &pb.StmtExternalDependency{Namespace: "example.com/demo/pkg/auth"})
+	if len(targets) != 1 || targets[0] != local {
+		t.Fatalf("the package of the module must resolve to its file, got %v", targets)
+	}
+}

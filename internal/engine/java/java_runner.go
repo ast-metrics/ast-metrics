@@ -3,6 +3,7 @@ package java
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/configuration"
@@ -92,19 +93,24 @@ func (r *JavaRunner) getFileList() file.FileList {
 // 2. Maven/Gradle conventional test directory (src/test/)
 // 3. Source code containing JUnit/TestNG markers (@Test, org.junit, org.testng)
 func (r JavaRunner) isTestFile(path string, src []byte) bool {
+	normalized := filepath.ToSlash(path)
+	// The layout Maven and Gradle share says it first: what sits under
+	// src/main is the code, whatever it is called and whatever it imports.
+	// TestReporter.java of a testing library is not a test.
+	if strings.Contains(normalized, "/src/main/") {
+		return false
+	}
+	if strings.Contains(normalized, "/src/test/") {
+		return true
+	}
 	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	if strings.HasSuffix(base, "Test") || strings.HasSuffix(base, "Tests") || strings.HasPrefix(base, "Test") {
 		return true
 	}
-	normalized := filepath.ToSlash(path)
-	if strings.Contains(normalized, "/src/test/") {
-		return true
-	}
-
-	source := string(src)
-	if strings.Contains(source, "@Test") || strings.Contains(source, "org.junit") || strings.Contains(source, "org.testng") {
-		return true
-	}
-
-	return false
+	// A test imports a testing library. Naming one is not enough: the files
+	// of JUnit itself are in the package org.junit, and @Test is written in
+	// many a comment.
+	return testImport.Match(src)
 }
+
+var testImport = regexp.MustCompile(`(?m)^[ \t]*import[ \t]+(static[ \t]+)?(org\.junit|org\.testng|junit\.framework)\b`)
