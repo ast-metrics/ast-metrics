@@ -37,6 +37,7 @@ func NewFileDependencyResolver() *FileDependencyResolver {
 func (r *FileDependencyResolver) ForFiles(files []*pb.File) dependency.ScopedResolver {
 	namespaces := dependency.NewIndex()
 	types := dependency.NewIndex()
+	namespaceEnds, typeEnds := map[string]struct{}{}, map[string]struct{}{}
 
 	for _, file := range files {
 		path := file.GetPath()
@@ -46,6 +47,7 @@ func (r *FileDependencyResolver) ForFiles(files []*pb.File) dependency.ScopedRes
 		for _, namespace := range file.GetStmts().GetStmtNamespace() {
 			if name := namespace.GetName(); name != nil {
 				namespaces.Add(dependency.QualifiedOrShort(name), path)
+				namespaceEnds[lastSegment(dependency.QualifiedOrShort(name))] = struct{}{}
 			}
 		}
 		// Only the types declared at the top of a file answer to the name
@@ -76,18 +78,56 @@ func (r *FileDependencyResolver) ForFiles(files []*pb.File) dependency.ScopedRes
 			}
 			if !nested {
 				types.Add(d.name, path)
+				typeEnds[lastSegment(d.name)] = struct{}{}
 			}
 		}
 	}
-	return &scopedFileDependencyResolver{namespaces: namespaces, types: types, own: map[*pb.File]*scope{}}
+	return &scopedFileDependencyResolver{namespaces: namespaces, types: types, namespaceEnds: namespaceEnds, typeEnds: typeEnds, own: map[*pb.File]*scope{}}
+}
+
+// lastSegment is what follows the last dot of a dotted name, the name
+// itself when it has none.
+func lastSegment(dotted string) string {
+	return dotted[strings.LastIndex(dotted, ".")+1:]
 }
 
 type scopedFileDependencyResolver struct {
 	namespaces *dependency.Index
 	types      *dependency.Index
+	// namespaceEnds and typeEnds hold the last segment of every namespace
+	// and of every type of the project. Most of the names a file writes
+	// are no type of the project (string, List, Task): a name whose last
+	// segment ends no declared type is found under no namespace, and is
+	// not looked up under each namespace in sight.
+	namespaceEnds map[string]struct{}
+	typeEnds      map[string]struct{}
 	// own keeps, per file, where the names it writes are looked up.
 	lock sync.Mutex
 	own  map[*pb.File]*scope
+}
+
+// mayBeType tells whether some type of the project ends in the last segment
+// of a name: when none does, no prefix makes the name a type.
+func (r *scopedFileDependencyResolver) mayBeType(name string) bool {
+	_, found := r.typeEnds[lastSegment(name)]
+	return found
+}
+
+// mayBeNamed is mayBeType for a name that may be an attribute written
+// without the end of its name.
+func (r *scopedFileDependencyResolver) mayBeNamed(name string) bool {
+	if r.mayBeType(name) {
+		return true
+	}
+	_, found := r.typeEnds[lastSegment(name)+"Attribute"]
+	return found
+}
+
+// mayBeNamespace tells whether some namespace of the project ends in the
+// last segment of a name.
+func (r *scopedFileDependencyResolver) mayBeNamespace(name string) bool {
+	_, found := r.namespaceEnds[lastSegment(name)]
+	return found
 }
 
 // scope is where a file looks a name up: the namespaces it is in, those
@@ -134,9 +174,9 @@ func (r *scopedFileDependencyResolver) scopeOf(file *pb.File) *scope {
 		used := dep.GetNamespace()
 		// `using Models;` written inside `namespace Shop` is Shop.Models
 		// when there is one.
-		if len(r.namespaces.Get(used)) == 0 {
+		if !r.namespaces.Has(used) && r.mayBeNamespace(used) {
 			for _, namespace := range enclosing {
-				if len(r.namespaces.Get(namespace+"."+used)) > 0 {
+				if r.namespaces.Has(namespace + "." + used) {
 					used = namespace + "." + used
 					break
 				}
@@ -153,7 +193,7 @@ func (r *scopedFileDependencyResolver) scopeOf(file *pb.File) *scope {
 		}
 	}
 	for _, dep := range deps {
-		if dep.GetNamespace() == "" && dep.GetClassName() != "" {
+		if dep.GetNamespace() == "" && dep.GetClassName() != "" && r.mayBeNamed(dep.GetClassName()) {
 			for _, namespace := range found.visible {
 				if targets := r.named(namespace, dep.GetClassName()); len(targets) > 0 {
 					found.given[namespace] = append(found.given[namespace], targets...)
@@ -177,12 +217,14 @@ func (r *scopedFileDependencyResolver) typed(own *scope, dotted string) ([]strin
 		if at != dotted && r.isNamespace(own, dotted) {
 			break
 		}
-		if targets := r.types.Get(at); len(targets) > 0 {
-			return targets, ""
-		}
-		for _, namespace := range own.visible {
-			if targets := r.types.Get(namespace + "." + at); len(targets) > 0 {
-				return targets, namespace
+		if r.mayBeType(at) {
+			if targets := r.types.Get(at); len(targets) > 0 {
+				return targets, ""
+			}
+			for _, namespace := range own.visible {
+				if targets := r.types.Get(namespace + "." + at); len(targets) > 0 {
+					return targets, namespace
+				}
 			}
 		}
 		cut := strings.LastIndex(at, ".")
@@ -197,11 +239,14 @@ func (r *scopedFileDependencyResolver) typed(own *scope, dotted string) ([]strin
 // isNamespace tells whether a dotted name is a namespace of the project,
 // read as it is or from a namespace in sight.
 func (r *scopedFileDependencyResolver) isNamespace(own *scope, dotted string) bool {
-	if len(r.namespaces.Get(dotted)) > 0 {
+	if !r.mayBeNamespace(dotted) {
+		return false
+	}
+	if r.namespaces.Has(dotted) {
 		return true
 	}
 	for _, namespace := range own.visible {
-		if len(r.namespaces.Get(namespace+"."+dotted)) > 0 {
+		if r.namespaces.Has(namespace + "." + dotted) {
 			return true
 		}
 	}
@@ -241,6 +286,9 @@ func (r *scopedFileDependencyResolver) Resolve(source *pb.File, dep *pb.StmtExte
 		}
 		// A name written alone: the first namespace in sight that declares
 		// it, the nearest first.
+		if !r.mayBeNamed(name) {
+			return nil, true
+		}
 		for _, namespace := range own.visible {
 			if targets := r.named(namespace, name); len(targets) > 0 {
 				return targets, true
@@ -253,7 +301,7 @@ func (r *scopedFileDependencyResolver) Resolve(source *pb.File, dep *pb.StmtExte
 	// `using U = Demo.Model.User` both name one, and so does a name written
 	// with its namespace in the code. A namespace never shares its name
 	// with a type in the same scope.
-	if name != "" {
+	if name != "" && r.mayBeType(name) {
 		// Demo.Model.User written in the code: the type is the name.
 		if targets := r.types.Get(target + "." + name); len(targets) > 0 {
 			return targets, true
@@ -269,9 +317,9 @@ func (r *scopedFileDependencyResolver) Resolve(source *pb.File, dep *pb.StmtExte
 	}
 	// A using whose types the file names is carried by those types.
 	// `using Models;` written inside `namespace Shop` is Shop.Models.
-	if len(r.namespaces.Get(target)) == 0 {
+	if !r.namespaces.Has(target) {
 		for _, namespace := range own.visible {
-			if strings.HasSuffix(namespace, "."+target) && len(r.namespaces.Get(namespace)) > 0 {
+			if strings.HasSuffix(namespace, "."+target) && r.namespaces.Has(namespace) {
 				target = namespace
 				break
 			}
