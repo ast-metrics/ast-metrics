@@ -72,21 +72,25 @@ type Aggregated struct {
 	// TestLoc holds the physical lines of the test files, the one measure kept
 	// about them. It exists so a report can account for the whole tree: without
 	// it, Loc covers a part of NbFiles and nothing on screen says which part.
-	TestLoc                                 AggregateResult
-	NbFunctions                             int
-	NbClasses                               int
-	NbClassesWithCode                       int
-	NbMethods                               int
-	Loc                                     AggregateResult
-	Cloc                                    AggregateResult
-	Lloc                                    AggregateResult
-	MethodsPerClass                         AggregateResult
-	LocPerClass                             AggregateResult
-	LocPerMethod                            AggregateResult
-	LlocPerMethod                           AggregateResult
-	ClocPerMethod                           AggregateResult
-	CyclomaticComplexity                    AggregateResult
-	CyclomaticComplexityPerMethod           AggregateResult
+	TestLoc                       AggregateResult
+	NbFunctions                   int
+	NbClasses                     int
+	NbClassesWithCode             int
+	NbMethods                     int
+	Loc                           AggregateResult
+	Cloc                          AggregateResult
+	Lloc                          AggregateResult
+	MethodsPerClass               AggregateResult
+	LocPerClass                   AggregateResult
+	LocPerMethod                  AggregateResult
+	LlocPerMethod                 AggregateResult
+	ClocPerMethod                 AggregateResult
+	CyclomaticComplexity          AggregateResult
+	CyclomaticComplexityPerMethod AggregateResult
+	CognitiveComplexityPerMethod  AggregateResult
+	// MethodsHardToFollow counts the methods whose cognitive complexity is
+	// above 15, the threshold SonarSource ships its rule with.
+	MethodsHardToFollow                     int
 	CyclomaticComplexityPerClass            AggregateResult
 	HalsteadDifficulty                      AggregateResult
 	HalsteadEffort                          AggregateResult
@@ -215,6 +219,7 @@ func newAggregated() Aggregated {
 		ClocPerMethod:                           NewAggregateResult(),
 		CyclomaticComplexity:                    NewAggregateResult(),
 		CyclomaticComplexityPerMethod:           NewAggregateResult(),
+		CognitiveComplexityPerMethod:            NewAggregateResult(),
 		CyclomaticComplexityPerClass:            NewAggregateResult(),
 		HalsteadEffort:                          NewAggregateResult(),
 		HalsteadVolume:                          NewAggregateResult(),
@@ -674,6 +679,22 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 
 		result.NbMethods++
 
+		// Average cognitive complexity per method, for the languages that score it
+		if function.Stmts.Analyze != nil && function.Stmts.Analyze.Complexity != nil && function.Stmts.Analyze.Complexity.Cognitive != nil {
+			cognitive := float64(*function.Stmts.Analyze.Complexity.Cognitive)
+			if result.CognitiveComplexityPerMethod.Counter == 0 || cognitive < result.CognitiveComplexityPerMethod.Min {
+				result.CognitiveComplexityPerMethod.Min = cognitive
+			}
+			if cognitive > result.CognitiveComplexityPerMethod.Max {
+				result.CognitiveComplexityPerMethod.Max = cognitive
+			}
+			if cognitive > HardToFollow {
+				result.MethodsHardToFollow++
+			}
+			result.CognitiveComplexityPerMethod.Sum += cognitive
+			result.CognitiveComplexityPerMethod.Counter++
+		}
+
 		// Average cyclomatic complexity per method
 		if function.Stmts.Analyze != nil && function.Stmts.Analyze.Complexity != nil {
 			if function.Stmts.Analyze.Complexity.Cyclomatic != nil {
@@ -971,6 +992,8 @@ func (r *Aggregator) mergeChunks(aggregated Aggregated, chunk *Aggregated) Aggre
 
 	mergeAggregateResults(&result.CyclomaticComplexity, chunk.CyclomaticComplexity)
 	mergeAggregateResults(&result.CyclomaticComplexityPerMethod, chunk.CyclomaticComplexityPerMethod)
+	mergeAggregateResults(&result.CognitiveComplexityPerMethod, chunk.CognitiveComplexityPerMethod)
+	result.MethodsHardToFollow += chunk.MethodsHardToFollow
 	mergeAggregateResults(&result.CyclomaticComplexityPerClass, chunk.CyclomaticComplexityPerClass)
 
 	mergeAggregateResults(&result.HalsteadDifficulty, chunk.HalsteadDifficulty)
@@ -1041,6 +1064,9 @@ func (r *Aggregator) reduceMetrics(aggregated Aggregated) Aggregated {
 	}
 	if result.LocPerMethod.Counter > 0 {
 		result.LocPerMethod.Avg = result.LocPerMethod.Sum / float64(result.LocPerMethod.Counter)
+	}
+	if result.CognitiveComplexityPerMethod.Counter > 0 {
+		result.CognitiveComplexityPerMethod.Avg = result.CognitiveComplexityPerMethod.Sum / float64(result.CognitiveComplexityPerMethod.Counter)
 	}
 	if result.CyclomaticComplexityPerMethod.Counter > 0 {
 		result.CyclomaticComplexityPerMethod.Avg = result.CyclomaticComplexityPerMethod.Sum / float64(result.CyclomaticComplexityPerMethod.Counter)
@@ -1507,3 +1533,7 @@ func (r *Aggregator) mapCoupling(aggregated *Aggregated) Aggregated {
 
 	return result
 }
+
+// HardToFollow is the cognitive complexity above which a method is counted
+// as hard to follow: the default of SonarSource's rule.
+const HardToFollow = 15
