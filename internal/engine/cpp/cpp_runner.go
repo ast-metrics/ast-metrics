@@ -23,11 +23,15 @@ type CppRunner struct {
 	foundFiles    file.FileList
 }
 
-func (r CppRunner) Name() string                                     { return "C++" }
-func (r *CppRunner) IsRequired() bool                                { return len(r.getFileList().Files) > 0 }
-func (r *CppRunner) Ensure() error                                   { return nil }
-func (r *CppRunner) SetProgressbar(p *pterm.SpinnerPrinter)          { r.progressbar = p }
-func (r *CppRunner) SetConfiguration(c *configuration.Configuration) { r.Configuration = c }
+func (r CppRunner) Name() string                            { return "C++" }
+func (r *CppRunner) IsRequired() bool                       { return len(r.getFileList().Files) > 0 }
+func (r *CppRunner) Ensure() error                          { return nil }
+func (r *CppRunner) SetProgressbar(p *pterm.SpinnerPrinter) { r.progressbar = p }
+func (r *CppRunner) SetConfiguration(c *configuration.Configuration) {
+	r.Configuration = c
+	// the files found were those of the previous configuration
+	r.foundFiles = file.FileList{}
+}
 
 func (r *CppRunner) DumpAST() []*pb.File {
 	return engine.DumpFiles(r.getFileList().Files, r.progressbar, r.Parse, engine.DumpOptions{Label: r.Name()})

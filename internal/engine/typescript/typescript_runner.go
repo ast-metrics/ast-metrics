@@ -59,6 +59,8 @@ func (r *TypeScriptRunner) SetProgressbar(progressbar *pterm.SpinnerPrinter) {
 
 func (r *TypeScriptRunner) SetConfiguration(configuration *configuration.Configuration) {
 	r.Configuration = configuration
+	// the files found were those of the previous configuration
+	r.foundFiles = file.FileList{}
 }
 
 func (r TypeScriptRunner) Parse(path string) (*pb.File, error) {

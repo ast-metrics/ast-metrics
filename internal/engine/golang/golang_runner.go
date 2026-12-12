@@ -36,7 +36,9 @@ func (r *GolangRunner) SetProgressbar(progressbar *pterm.SpinnerPrinter) {
 
 // SetConfiguration sets the configuration
 func (r *GolangRunner) SetConfiguration(configuration *configuration.Configuration) {
-	(*r).Configuration = configuration
+	r.Configuration = configuration
+	// the files found were those of the previous configuration
+	r.foundFiles = File.FileList{}
 }
 
 // Ensure ensures Go is ready to run.

@@ -11,6 +11,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
 	"github.com/ast-metrics/ast-metrics/internal/architecture"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/repo"
+	"github.com/ast-metrics/ast-metrics/internal/configuration"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
 	"github.com/ast-metrics/ast-metrics/internal/report"
 )
@@ -91,37 +92,76 @@ func (v *AnalyzeCommand) writeArchitecture(reporters []report.Reporter, today an
 // measure weighs the code of a past revision laid out in dir, the way the
 // analysis weighs today's: same sources, same configuration, same numbers.
 func (v *AnalyzeCommand) measure(dir string) (architecture.Measure, error) {
-	root := ""
-	if len(v.Configuration.SourcesToAnalyzePath) > 0 {
-		if r, err := repo.Open(v.Configuration.SourcesToAnalyzePath[0]); err == nil {
-			root = r.Root
-		}
-	}
-	var sources []string
-	for _, source := range v.Configuration.SourcesToAnalyzePath {
-		rel, err := filepath.Rel(root, source)
-		if err != nil || strings.HasPrefix(rel, "..") {
-			continue
-		}
-		// A directory that did not exist yet held no code.
-		if then := filepath.Join(dir, rel); exists(then) {
-			sources = append(sources, then)
-		}
-	}
-	if len(sources) == 0 {
-		return architecture.Measure{}, nil
-	}
-	config := *v.Configuration
-	config.FileDiscovery = nil
-	if err := config.SetSourcesToAnalyzePath(sources); err != nil {
+	config, err := configurationOfRevision(v.Configuration, dir)
+	if err != nil || len(config.SourcesToAnalyzePath) == 0 {
 		return architecture.Measure{}, err
 	}
-	parsed, err := engine.ParseFiles(&config, v.runners)
+	parsed, err := engine.ParseFiles(config, v.runners)
 	if err != nil {
 		return architecture.Measure{}, err
 	}
 	aggregator := analyzer.NewAggregator(analyzer.AnalyzeFiles(parsed, nil), nil)
 	return measureOf(aggregator.Aggregates().Combined), nil
+}
+
+// configurationOfRevision turns the configuration of a project into the one
+// that analyzes a past revision of it, laid out in dir: every source, and the
+// directory its exclude patterns are written against, move from the repository
+// to dir. Without the latter the patterns would see where dir itself lies,
+// under .git, and "/.git/" would leave every file out.
+func configurationOfRevision(today *configuration.Configuration, dir string) (*configuration.Configuration, error) {
+	config := *today
+	config.FileDiscovery = nil
+	config.SourcesToAnalyzePath, config.Scopes = nil, nil
+	if len(today.SourcesToAnalyzePath) == 0 {
+		return &config, nil
+	}
+	r, err := repo.Open(today.SourcesToAnalyzePath[0])
+	if err != nil {
+		return nil, err
+	}
+	then := func(path string) (string, bool) {
+		rel, err := filepath.Rel(r.Root, resolved(path))
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return "", false
+		}
+		return filepath.Join(dir, rel), true
+	}
+	root := dir
+	if wd, err := os.Getwd(); err == nil {
+		if moved, ok := then(wd); ok {
+			root = moved
+		}
+	}
+	for _, scope := range today.Scopes {
+		path, ok := then(scope.Path)
+		// A directory that did not exist yet held no code.
+		if !ok || !exists(path) {
+			continue
+		}
+		moved := configuration.Scope{Path: path, Configuration: scope.Configuration, Root: root}
+		if scope.Root != "" {
+			moved.Root = path
+		}
+		if scope.Configuration == today {
+			moved.Configuration = &config
+		}
+		config.SourcesToAnalyzePath = append(config.SourcesToAnalyzePath, path)
+		config.Scopes = append(config.Scopes, moved)
+	}
+	return &config, nil
+}
+
+// resolved names a path the way git names it, through symbolic links.
+func resolved(path string) string {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return path
+	}
+	if target, err := filepath.EvalSymlinks(absolute); err == nil {
+		return target
+	}
+	return absolute
 }
 
 func exists(path string) bool {
@@ -158,11 +198,7 @@ func complexityOf(path string, a analyzer.Aggregated) map[string]int {
 	}
 	found := map[string]int{}
 	for _, file := range a.ConcernedFiles {
-		absolute, err := filepath.Abs(file.Path)
-		if err != nil {
-			continue
-		}
-		rel, err := filepath.Rel(r.Root, absolute)
+		rel, err := filepath.Rel(r.Root, resolved(file.Path))
 		if err != nil || strings.HasPrefix(rel, "..") {
 			continue
 		}

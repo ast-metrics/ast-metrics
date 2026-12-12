@@ -31,7 +31,9 @@ func (r *PhpRunner) SetProgressbar(progressbar *pterm.SpinnerPrinter) {
 
 // SetConfiguration sets the configuration
 func (r *PhpRunner) SetConfiguration(configuration *configuration.Configuration) {
-	(*r).Configuration = configuration
+	r.Configuration = configuration
+	// the files found were those of the previous configuration
+	r.foundFiles = file.FileList{}
 }
 
 // Ensure ensures Go is ready to run.

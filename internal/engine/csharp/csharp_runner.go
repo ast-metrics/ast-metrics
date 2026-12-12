@@ -20,11 +20,15 @@ type CSharpRunner struct {
 	foundFiles    file.FileList
 }
 
-func (r CSharpRunner) Name() string                                     { return "C#" }
-func (r CSharpRunner) IsRequired() bool                                 { return len(r.getFileList().Files) > 0 }
-func (r *CSharpRunner) Ensure() error                                   { return nil }
-func (r *CSharpRunner) SetProgressbar(p *pterm.SpinnerPrinter)          { r.progressbar = p }
-func (r *CSharpRunner) SetConfiguration(c *configuration.Configuration) { r.Configuration = c }
+func (r CSharpRunner) Name() string                            { return "C#" }
+func (r CSharpRunner) IsRequired() bool                        { return len(r.getFileList().Files) > 0 }
+func (r *CSharpRunner) Ensure() error                          { return nil }
+func (r *CSharpRunner) SetProgressbar(p *pterm.SpinnerPrinter) { r.progressbar = p }
+func (r *CSharpRunner) SetConfiguration(c *configuration.Configuration) {
+	r.Configuration = c
+	// the files found were those of the previous configuration
+	r.foundFiles = file.FileList{}
+}
 
 func (r CSharpRunner) DumpAST() []*pb.File {
 	return engine.DumpFiles(

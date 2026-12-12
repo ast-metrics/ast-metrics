@@ -32,6 +32,8 @@ func (r *RubyRunner) SetProgressbar(progressbar *pterm.SpinnerPrinter) {
 
 func (r *RubyRunner) SetConfiguration(configuration *configuration.Configuration) {
 	r.Configuration = configuration
+	// the files found were those of the previous configuration
+	r.foundFiles = file.FileList{}
 }
 
 func (r *RubyRunner) Ensure() error { return nil }
