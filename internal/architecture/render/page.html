@@ -355,7 +355,7 @@ let view, viewId, selected = null, tiles = [], drawn = '', current = new URLSear
 function cut(label) {
   /* the files a directory holds besides its subdirectories are called by
      the directory: in Go they are the package of that name */
-  if (label === '*') return ['', 'its own files'];
+  if (label === './*') return ['', 'its own files'];
   if (label.endsWith('/*')) label = label.slice(0, -2);
   /* a module is called by its own name, not by the directory its build tool
      keeps sources in: junit-platform-commons, not java */

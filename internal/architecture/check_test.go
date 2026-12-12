@@ -124,3 +124,37 @@ func TestDiffPathReadsWhatGitWrites(t *testing.T) {
 		}
 	}
 }
+
+// The package at the root of a project has no directory to be named after. An
+// import towards it used to read as an import of nothing.
+func TestTheRootHasAName(t *testing.T) {
+	t.Setenv("AST_METRICS_ARCHITECTURE_CACHE", "off")
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	git("init", "-q", "-b", "main")
+	write(t, dir, "go.mod", "module example.com/shop\n\ngo 1.22\n")
+	write(t, dir, "shop.go", "package shop\n\nimport \"example.com/shop/codec\"\n\nvar S = codec.C\n")
+	write(t, dir, "codec/c.go", "package codec\n\nvar C = 1\n")
+	write(t, dir, "store/s.go", "package store\n\nvar S = 1\n")
+	git("add", "-A")
+	git("commit", "-qm", "first")
+	write(t, dir, "codec/c.go", "package codec\n\nimport \"example.com/shop\"\n\nvar C = shop.S\n")
+
+	change, err := Check(dir, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := change.Text()
+	for _, want := range []string{"codec now imports ./*, which already depends on it", "codec/c.go imports ./\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q is missing from:\n%s", want, text)
+		}
+	}
+}

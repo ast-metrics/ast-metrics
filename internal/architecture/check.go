@@ -78,7 +78,7 @@ func Check(path, since string) (*Change, error) {
 		if fact.Kind == arch.Cycle {
 			change.Cycles++
 		}
-		change.Facts = append(change.Facts, fact)
+		change.Facts = append(change.Facts, spelled(fact))
 	}
 	switch {
 	case change.Cycles > 0:
@@ -120,6 +120,22 @@ func Check(path, since string) (*Change, error) {
 		}
 	}
 	return change, nil
+}
+
+// spelled names the parts of a fact the way the map does: what holds the own
+// files of a directory is an identifier of the model, not something to read.
+func spelled(f arch.Fact) arch.Fact {
+	label := func(id string) string { return arch.Label("", id) }
+	all := func(ids []string) []string {
+		var out []string
+		for _, id := range ids {
+			out = append(out, label(id))
+		}
+		return out
+	}
+	f.From, f.To = label(f.From), label(f.To)
+	f.Path, f.Spread, f.Uses, f.UsedBy = all(f.Path), all(f.Spread), all(f.Uses), all(f.UsedBy)
+	return f
 }
 
 // added reads the lines the working tree holds that a revision did not:

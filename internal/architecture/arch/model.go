@@ -24,6 +24,10 @@ const sampleLimit = 5
 // in it.
 const Own = "."
 
+// Root is how the top directory of the project is written: alone for the package
+// that sits there, and followed by a star for its own files.
+const Root = "./"
+
 // File is a source file kept in the model.
 type File struct {
 	Path  string
@@ -510,6 +514,9 @@ func (m *Model) eachImport(from int, targets []int32, visit func(int32)) {
 // unit, the directory where a package is imported as a whole.
 func (m *Model) imported(j int32) string {
 	if f := m.Files[j]; !f.Module {
+		if f.Dir == "" || f.Dir == "." {
+			return Root
+		}
 		return f.Dir
 	}
 	return m.Files[j].Path
@@ -529,7 +536,7 @@ func Label(dir, id string) string {
 		} else if own != "" {
 			return path.Base(own) + "/*"
 		}
-		return "*"
+		return Root + "*"
 	}
 	return l
 }
