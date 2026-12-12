@@ -28,6 +28,8 @@ func NewMCPServer(version string, config *configuration.Configuration, runners [
 	s.AddTool(getCommunitiesTool(), handleGetCommunities(svc))
 	s.AddTool(getTestQualityTool(), handleGetTestQuality(svc))
 	s.AddTool(listComponentsTool(), handleListComponents(svc))
+	s.AddTool(getArchitectureTool(), handleGetArchitecture(svc))
+	s.AddTool(checkArchitectureChangeTool(), handleCheckArchitectureChange(svc))
 
 	return s
 }

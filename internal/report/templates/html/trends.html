@@ -1,0 +1,151 @@
+{% extends "layout.html" %}
+
+{% block pageTitle %}AST Metrics - Trends{% endblock %}
+
+{% block content %}
+{% include "partials/trends.html" %}
+<style>
+    .trend-value { font-family: var(--font-mono); font-size: 1.75rem; line-height: 1; font-weight: 700; letter-spacing: -0.03em; color: #0f172a; }
+    .trend-value.big { font-size: 3.25rem; }
+    .trend-unit { font-size: 0.75rem; color: #64748b; font-weight: 500; }
+    .trend-name { font-size: 0.875rem; font-weight: 600; color: #0f172a; letter-spacing: -0.005em; }
+    .trend-foot { font-size: 0.75rem; line-height: 1.35; color: #64748b; min-height: 2.1rem; font-variant-numeric: tabular-nums; }
+    .trend-foot b { color: #334155; font-weight: 600; }
+    .trend-icon { flex: none; color: #64748b; display: grid; place-items: center; }
+    .trend-icon svg { width: 1.5rem; height: 1.5rem; }
+    .trend-section { margin-top: 2.75rem; }
+    .trend-section-head { display: flex; align-items: center; gap: 0.875rem; padding-bottom: 0.875rem; margin-bottom: 1rem; border-bottom: 1px solid #e2e8f0; }
+    .trend-section-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; color: #0f172a; line-height: 1.2; }
+    .trend-tally { margin-left: auto; display: flex; gap: 0.875rem; font-size: 0.75rem; font-weight: 500; color: #64748b; white-space: nowrap; }
+    .trend-tally i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; transform: translateY(-1px); }
+    .trend-card { padding: 1.125rem 1.25rem; border-radius: 16px; position: relative; overflow: hidden; }
+    .trend-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #6366f1; }
+    .trend-card.better::before { background: #22c55e; }
+    .trend-card.worse::before { background: #ef4444; }
+    .trend-steady { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.875rem; }
+    .trend-steady .item { display: inline-flex; align-items: baseline; gap: 0.5rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 99px;
+        padding: 0.35rem 0.875rem; font-size: 0.8125rem; color: #475569; }
+    .trend-steady b { font-family: var(--font-mono); font-weight: 600; color: #0f172a; }
+    .trend-steady em { font-style: normal; color: #94a3b8; font-size: 0.75rem; }
+    a.trend-card, a.trend-lead, .trend-steady a.item { display: block; color: inherit; text-decoration: none; transition: box-shadow .15s, border-color .15s, transform .15s; }
+    .trend-steady a.item { display: inline-flex; }
+    a.trend-card:hover, a.trend-lead:hover { box-shadow: 0 10px 30px -12px rgba(15, 23, 42, .25); transform: translateY(-1px); }
+    .trend-steady a.item:hover { border-color: #94a3b8; }
+    .trend-lead { border-radius: 24px; padding: 2rem; background: #fff; border: 1px solid #e2e8f0; }
+</style>
+
+<div class="page-hero animate-fade-in-up">
+    <p class="page-kicker mb-3" id="trend-kicker"></p>
+    <h1 class="verdict-title max-w-4xl">
+        <span id="trend-headline"></span>
+        <span class="verdict-muted block" id="trend-subline"></span>
+    </h1>
+    {% if scopeKind != "all" %}<p class="text-sm text-slate-500 mt-4">Trends follow the whole project, not {{ scopeLabel }} alone.</p>{% endif %}
+</div>
+
+<a id="trend-lead" class="trend-lead mt-6 animate-fade-in-up stagger-1" style="display:none"></a>
+
+<div id="trend-code"></div>
+<div id="trend-shape"></div>
+{% if hasArchitecture %}
+<div class="soft-card mt-4">
+    <div class="flex items-start justify-between gap-4 mb-4">
+        <div>
+            <h3 class="card-title">Evolution of architecture
+                <span class="text-slate-300 text-xs font-normal ml-1" tabindex="0" data-tip="One band per component, as thick as its code, foundations at the bottom. Above, the imports that run against the layers. Pick a month to open its map.">&#9432;</span></h3>
+        </div>
+        <a href="architecture{{ scopeSuffix }}.html" class="shrink-0 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">Open the map</a>
+    </div>
+    <iframe id="architecture-stream" src="{{ architectureMap }}?stream=architecture{{ scopeSuffix }}.html" scrolling="no"
+            title="The components of the architecture over the year" style="display:block;width:100%;height:332px;border:0"></iframe>
+    <script>
+    window.addEventListener('message', function (e) {
+        var frame = document.getElementById('architecture-stream');
+        var tall = e.data && e.data.architectureStream;
+        if (frame && e.source === frame.contentWindow && tall > 0 && tall < 2000) frame.style.height = tall + 'px';
+    });
+    </script>
+</div>
+{% endif %}
+<div class="grid gap-x-8 xl:grid-cols-2">
+    <div id="trend-tests"></div>
+    <div id="trend-people"></div>
+</div>
+
+<p class="text-xs text-slate-500 mt-10 max-w-3xl">
+    Each point is the code at the last commit of a month, measured the way this report measures today's. A dotted line marks the month
+    that made most of a move, with the commit that changed the most code that month: where to look first, not a culprit.
+    People are counted over the twelve months before each point.
+</p>
+
+<script>
+(function () {
+    const T = window.astTrends;
+    if (!T.moments.length) return;
+    const first = T.moments[0], last = T.moments[T.moments.length - 1];
+    document.getElementById('trend-kicker').textContent = T.moments.length + ' months read · ' + T.month(first.date) + ' to ' + T.month(last.date);
+
+    // The verdict: what moved on the scale the front page judges the code on.
+    const judged = T.movers();
+    const better = judged.filter(x => x.m.way === 'better'), worse = judged.filter(x => x.m.way === 'worse');
+    const since = ' since ' + T.month(first.date) + '.';
+    document.getElementById('trend-headline').textContent =
+        !judged.length ? 'Holding steady' + since : !worse.length ? 'Getting better' + since : !better.length ? 'Slipping' + since : 'Better here, worse there' + since;
+    const tell = x => { const said = x.s.said + ' went from ' + x.s.show(x.m.from) + ' to ' + x.s.show(x.m.to) + '.'; return said.charAt(0).toUpperCase() + said.slice(1); };
+    document.getElementById('trend-subline').textContent = judged.length ? judged.slice(0, 2).map(tell).join(' ') : 'No number the code is judged on moved enough to matter.';
+
+    const rest = s => { const p = T.points(s); return T.told(s) || (s.target.charAt(0).toUpperCase() + s.target.slice(1) + ' · ' + s.show(p[0].v) + ' in ' + T.month(p[0].at)); };
+    const hover = (s, foot) => point => { foot.innerHTML = point ? '<b>' + T.month(point.at) + '</b> ' + s.show(point.v) + (s.unit ? ' ' + s.unit : '') : rest(s); };
+    const tone = (s, m) => !m || !m.shown ? 'steady' : s.better === 'none' ? 'moved' : m.way;
+
+    // First, the number that moved the most, with room to be read.
+    if (judged.length) {
+        const s = judged[0].s, m = judged[0].m, box = document.getElementById('trend-lead');
+        box.style.display = ''; box.href = T.href(s);
+        box.innerHTML = '<div class="grid gap-8 lg:grid-cols-3 items-center"><div>'
+            + '<p class="section-title mb-3">What moved the most</p><h2 class="card-title flex items-center gap-2">' + s.label + T.tip(s) + '</h2>'
+            + '<div class="flex items-baseline gap-3 mt-4"><span class="trend-value big">' + s.show(m.to) + '</span>' + (s.unit ? '<span class="trend-unit">' + s.unit + '</span>' : '') + T.chip(s) + '</div>'
+            + '<p class="text-sm text-slate-500 mt-3">It was ' + s.show(m.from) + ' in ' + T.month(m.since) + '. ' + (m.way === 'better' ? 'That is the right way.' : 'That is the wrong way.') + '</p>'
+            + '<p class="trend-foot mt-4"></p></div><div class="lg:col-span-2 min-w-0"><div class="chart"></div></div></div>';
+        const foot = box.querySelector('.trend-foot');
+        foot.innerHTML = rest(s);
+        T.chart(box.querySelector('.chart'), s, { height: 230, hover: hover(s, foot) });
+    }
+
+    // Then every number, by what it speaks of: what moved gets a card, what
+    // did not gets a line.
+    for (const group of T.groups) {
+        const host = document.getElementById('trend-' + group.key);
+        const members = T.series.filter(s => s.group === group.key && T.points(s).length >= 2);
+        if (!host || !members.length) continue;
+        const moved = members.filter(s => T.move(s).shown), still = members.filter(s => !T.move(s).shown);
+        const count = way => moved.filter(s => tone(s, T.move(s)) === way).length;
+        const tally = [['worse', '#ef4444', 'worse'], ['better', '#22c55e', 'better']].filter(t => count(t[0]))
+            .map(t => '<span><i style="background:' + t[1] + '"></i>' + count(t[0]) + ' ' + t[2] + '</span>').join('')
+            + (still.length ? '<span><i style="background:#cbd5e1"></i>' + still.length + ' steady</span>' : '');
+        const section = document.createElement('section');
+        section.className = 'trend-section';
+        const half = group.key === 'tests' || group.key === 'people';
+        section.innerHTML = '<div class="trend-section-head"><span class="trend-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="' + group.icon + '"/></svg></span>'
+            + '<div><h2 class="trend-section-title">' + group.label + '</h2><p class="card-sub">' + group.sub + '</p></div><div class="trend-tally">' + tally + '</div></div>'
+            + '<div class="grid gap-4 sm:grid-cols-2' + (half ? '' : moved.length === 5 ? ' xl:grid-cols-5' : ' xl:grid-cols-4') + '"></div>'
+            + (still.length ? '<div class="trend-steady">' + still.map(s => { const p = T.points(s); return '<a class="item" href="' + T.href(s) + '">' + s.label + ' <b>' + s.show(p[p.length - 1].v) + (s.unit ? ' ' + s.unit : '') + '</b><em>steady</em>' + T.tip(s) + '</a>'; }).join('') + '</div>' : '');
+        host.appendChild(section);
+        const grid = section.querySelector('.grid');
+        if (!moved.length) grid.remove();
+        for (const s of moved) {
+            const p = T.points(s), card = document.createElement('a');
+            card.href = T.href(s);
+            card.className = 'soft-card trend-card min-w-0 ' + tone(s, T.move(s));
+            card.innerHTML = '<div class="flex items-start justify-between gap-2"><h3 class="trend-name flex items-center gap-1.5">' + s.label + T.tip(s) + '</h3>' + T.chip(s) + '</div>'
+                + '<div class="flex items-baseline gap-2 mt-3 mb-3"><span class="trend-value">' + s.show(p[p.length - 1].v) + '</span>' + (s.unit ? '<span class="trend-unit">' + s.unit + '</span>' : '') + '</div>'
+                + '<div class="chart"></div><p class="trend-foot mt-2"></p>';
+            grid.appendChild(card);
+            const foot = card.querySelector('.trend-foot');
+            foot.innerHTML = rest(s);
+            T.chart(card.querySelector('.chart'), s, { height: 104, hover: hover(s, foot) });
+        }
+    }
+})();
+</script>
+{% endblock %}

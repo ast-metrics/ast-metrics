@@ -79,7 +79,18 @@ type HtmlReportGenerator struct {
 	langCache map[string]*cachedLangData
 	// templates is the set rooted at this run's own template directory
 	templates *pongo2.TemplateSet
+	// Architecture is the page of the map of the project and of its history,
+	// written whole by the architecture reader. Empty, the report has no such
+	// page.
+	Architecture string
+	// Trends holds, as JSON, what the code weighed at every moment of that
+	// history. Empty, the report has no page of trends.
+	Trends string
 }
+
+// architectureMap is the file of the report that holds the map; the page of
+// the report frames it under the navigation.
+const architectureMap = "architecture-map.html"
 
 func NewHtmlReportGenerator(reportPath string) Reporter {
 	return &HtmlReportGenerator{
@@ -126,6 +137,9 @@ func (v *HtmlReportGenerator) Generate(files []*pb.File, projectAggregated analy
 		"metrics.html",
 		"linters.html",
 		"classification.html",
+		"architecture.html",
+		"trends.html",
+		"partials/trends.html",
 		"componentChartRadiusBar.html",
 		"componentTableRisks.html",
 		"componentTableCompareBranch.html",
@@ -341,6 +355,15 @@ func (v *HtmlReportGenerator) generatePages(baseTemplateDir string, scopeDefs []
 		"testquality.html",
 		"classification.html",
 	}
+	if v.Architecture != "" {
+		if err := os.WriteFile(filepath.Join(v.ReportPath, architectureMap), []byte(v.Architecture), 0644); err != nil {
+			return nil, err
+		}
+		pageTemplates = append(pageTemplates, "architecture.html")
+	}
+	if v.Trends != "" {
+		pageTemplates = append(pageTemplates, "trends.html")
+	}
 
 	var pages sync.WaitGroup
 	slots := make(chan struct{}, runtime.NumCPU())
@@ -471,12 +494,15 @@ func pruneFile(f *pb.File) {
 	s := f.Stmts
 
 	classes := engine.GetClassesInFile(f)
+	// The functions outside classes are told from the methods by where they
+	// start: they have to be listed before pruning drops the locations, or
+	// every method comes out a second time as a function of the file.
+	outsideFunctions := engine.GetFunctionsOutsideClassesInFile(f)
 	for _, c := range classes {
 		pruneClass(c)
 	}
 	s.StmtClass = classes
 
-	outsideFunctions := engine.GetFunctionsOutsideClassesInFile(f)
 	for _, fn := range outsideFunctions {
 		pruneFunction(fn)
 	}
@@ -492,6 +518,9 @@ func pruneFile(f *pb.File) {
 	s.StmtDecisionCase = nil
 	s.StmtLoop = nil
 	s.StmtDecisionSwitch = nil
+	s.StmtDecisionCatch = nil
+	s.StmtDecisionTernary = nil
+	s.StmtDecisionLogical = nil
 	s.StmtExternalDependencies = nil
 }
 
@@ -519,6 +548,9 @@ func pruneClass(c *pb.StmtClass) {
 		c.Stmts.StmtDecisionCase = nil
 		c.Stmts.StmtLoop = nil
 		c.Stmts.StmtDecisionSwitch = nil
+		c.Stmts.StmtDecisionCatch = nil
+		c.Stmts.StmtDecisionTernary = nil
+		c.Stmts.StmtDecisionLogical = nil
 		c.Stmts.StmtExternalDependencies = nil
 	}
 }
@@ -553,6 +585,9 @@ func pruneFunction(m *pb.StmtFunction) {
 		m.Stmts.StmtDecisionCase = nil
 		m.Stmts.StmtLoop = nil
 		m.Stmts.StmtDecisionSwitch = nil
+		m.Stmts.StmtDecisionCatch = nil
+		m.Stmts.StmtDecisionTernary = nil
+		m.Stmts.StmtDecisionLogical = nil
 		m.Stmts.StmtExternalDependencies = nil
 	}
 }
@@ -1008,6 +1043,10 @@ func (v *HtmlReportGenerator) GenerateScopePage(template string, scope scopeDef,
 		"scopeKind":              scope.Kind,
 		"scopes":                 scopesForTemplate,
 		"hasDirectoryScopes":     hasDirectoryScopes,
+		"hasArchitecture":        v.Architecture != "",
+		"hasTrends":              v.Trends != "",
+		"trendsJSON":             v.Trends,
+		"architectureMap":        architectureMap,
 	})
 	if err != nil {
 		log.Error(err)
