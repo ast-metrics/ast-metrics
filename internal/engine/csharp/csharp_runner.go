@@ -53,7 +53,7 @@ func (r CSharpRunner) Parse(path string) (*pb.File, error) {
 	}
 
 	adapter := NewTreeSitterAdapter(src)
-	parsed, err := Treesitter.Parse(adapter, src)
+	parsed, err := parseSource(adapter, src)
 	if err != nil {
 		return &pb.File{Path: path, ProgrammingLanguage: "C#"}, err
 	}
