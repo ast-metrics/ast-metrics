@@ -103,3 +103,23 @@ func TestGenerateWithTemplateFiles(t *testing.T) {
 
 	assert.Equal(t, 1, len(reports))
 }
+
+func TestMarkdownListsTheRiskiestFiles(t *testing.T) {
+	index := 71.4
+	scored := func(path string, risk float64, test bool) *pb.File {
+		return &pb.File{Path: path, IsTest: test, Commits: &pb.Commits{Count: 3}, Stmts: &pb.Stmts{
+			StmtClass: []*pb.StmtClass{{Name: &pb.Name{Qualified: "Class"}, Stmts: &pb.Stmts{Analyze: &pb.Analyze{}}}},
+			Analyze:   &pb.Analyze{Risk: &pb.Risk{Score: risk}, Maintainability: &pb.Maintainability{MaintainabilityIndex: &index}},
+		}}
+	}
+	path := filepath.Join(t.TempDir(), "report.md")
+	project := analyzer.ProjectAggregated{}
+	project.Combined.ConcernedFiles = []*pb.File{scored("calm.go", 0, false), scored("low.go", 0.5, false), scored("context.go", 1.99, false), scored("context_test.go", 5, true)}
+	_, err := (&MarkdownReportGenerator{ReportPath: path}).Generate(nil, project)
+	assert.NoError(t, err)
+	content, err := os.ReadFile(path)
+	assert.NoError(t, err)
+	assert.Contains(t, string(content), "| --- | --- | --- | --- |\n| context.go | 1.99 | 71 | 3 |\n| low.go | 0.50 | 71 | 3 |\n")
+	assert.NotContains(t, string(content), "calm.go")
+	assert.NotContains(t, string(content), "context_test.go")
+}

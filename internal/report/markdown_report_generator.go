@@ -114,46 +114,24 @@ func (v *MarkdownReportGenerator) Generate(files []*pb.File, projectAggregated a
 
 func (v *MarkdownReportGenerator) RegisterFilters() {
 
-	pongo2.RegisterFilter("sortRisk", func(in *pongo2.Value, param *pongo2.Value) (out *pongo2.Value, err *pongo2.Error) {
-		// get the list to sort
-		// create new empty list
+	// The riskiest files first, the ones nobody should refactor left out: the
+	// tests, and what carries no risk. The name is its own: filters are global,
+	// and the first report to register one keeps it.
+	pongo2.RegisterFilter("refactoringCandidates", func(in *pongo2.Value, param *pongo2.Value) (out *pongo2.Value, err *pongo2.Error) {
 		list := make([]*pb.File, 0)
-
-		// append to the list when file contains at lease one class
 		for _, file := range in.Interface().([]*pb.File) {
-			if file.Stmts.StmtClass == nil {
+			if file.GetIsTest() || file.GetStmts().GetAnalyze().GetRisk().GetScore() <= 0 {
 				continue
 			}
-
 			list = append(list, file)
 		}
 
-		// sort the list
-		sort.Slice(list, func(i, j int) bool {
-
-			if list[i].Stmts.Analyze.Risk == nil {
-				return false
+		sort.SliceStable(list, func(i, j int) bool {
+			a, b := list[i].Stmts.Analyze.Risk.Score, list[j].Stmts.Analyze.Risk.Score
+			if a != b {
+				return a > b
 			}
-
-			if list[i].Stmts.StmtClass == nil {
-				return true
-			}
-
-			if list[j].Stmts.StmtClass == nil {
-				return true
-			}
-
-			class1 := list[i].Stmts.StmtClass[0]
-			class2 := list[j].Stmts.StmtClass[0]
-
-			if class1.Stmts.Analyze.Risk == nil {
-				return false
-			}
-			if class2.Stmts.Analyze.Risk == nil {
-				return true
-			}
-
-			return class1.Stmts.Analyze.Risk.Score > class2.Stmts.Analyze.Risk.Score
+			return list[i].Path < list[j].Path
 		})
 
 		// keep only the first 10
