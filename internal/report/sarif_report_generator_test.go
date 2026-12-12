@@ -135,3 +135,15 @@ func TestCapSarifLevel(t *testing.T) {
 	assert.Equal(t, "note", capSarifLevel("note", "warning"))
 	assert.Equal(t, "error", capSarifLevel("error", "unknown"))
 }
+
+// Without its results a run says nothing was computed. An empty list says
+// nothing was found, which is what closes the alerts of the previous run.
+func TestSarifGenerator_NoViolationStillHasResults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.sarif.json")
+	gen := &SarifReportGenerator{ReportPath: path}
+	_, err := gen.Generate(nil, analyzer.ProjectAggregated{Evaluation: &requirement.EvaluationResult{}})
+	assert.NoError(t, err)
+	content, err := os.ReadFile(path)
+	assert.NoError(t, err)
+	assert.Contains(t, string(content), "\"results\": []")
+}

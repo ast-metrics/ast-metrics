@@ -497,6 +497,8 @@ func bugsOf(file *pb.File) (float64, bool) {
 	return *file.Stmts.Analyze.Volume.HalsteadBugs, true
 }
 
+// relativize names a file the way git does, from the root of the repository and
+// with slashes on every system.
 func relativize(path string, root string) string {
 	if root == "" {
 		return path
@@ -505,7 +507,7 @@ func relativize(path string, root string) string {
 	if err != nil || strings.HasPrefix(rel, "..") {
 		return path
 	}
-	return rel
+	return filepath.ToSlash(rel)
 }
 
 func severityRank(s Severity) int {

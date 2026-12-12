@@ -83,7 +83,8 @@
     const T = window.astTrends;
     if (!T.moments.length) return;
     const first = T.moments[0], last = T.moments[T.moments.length - 1];
-    document.getElementById('trend-kicker').textContent = T.moments.length + ' months read · ' + T.month(first.date) + ' to ' + T.month(last.date);
+    document.getElementById('trend-kicker').textContent = T.moments.length > 1
+        ? T.moments.length + ' months read · ' + T.month(first.date) + ' to ' + T.month(last.date) : '1 month read · ' + T.month(first.date);
 
     // The verdict: what moved on the scale the front page judges the code on.
     const judged = T.movers();
@@ -97,6 +98,11 @@
     const rest = s => { const p = T.points(s); return T.told(s) || (s.target.charAt(0).toUpperCase() + s.target.slice(1) + ' · ' + s.show(p[0].v) + ' in ' + T.month(p[0].at)); };
     const hover = (s, foot) => point => { foot.innerHTML = point ? '<b>' + T.month(point.at) + '</b> ' + s.show(point.v) + (s.unit ? ' ' + s.unit : '') : rest(s); };
     const tone = (s, m) => !m || !m.shown ? 'steady' : s.better === 'none' ? 'moved' : m.way;
+
+    if (T.moments.length < 2) {
+        document.getElementById('trend-headline').textContent = 'Too early to tell.';
+        document.getElementById('trend-subline').textContent = 'A trend needs two months of code of a comparable size.';
+    }
 
     // First, the number that moved the most, with room to be read.
     if (judged.length) {

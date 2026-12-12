@@ -166,7 +166,7 @@ func chapters(s *Story) (string, []render.Chapter) {
 		for _, n := range nodes {
 			// The files a directory holds beside its subdirectories go
 			// by its name.
-			if label := strings.TrimSuffix(n.Label, "/*"); label != "*" {
+			if label := strings.TrimSuffix(n.Label, "/*"); label != "." {
 				names = append(names, label)
 			}
 		}

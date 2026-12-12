@@ -50,7 +50,10 @@ func (busFactor *BusFactor) Calculate(aggregate *analyzer.Aggregated) {
 		ss = append(ss, kv{k, v})
 	}
 	sort.Slice(ss, func(i, j int) bool {
-		return ss[i].Value > ss[j].Value
+		if ss[i].Value != ss[j].Value {
+			return ss[i].Value > ss[j].Value
+		}
+		return ss[i].Key < ss[j].Key
 	})
 
 	// calculate bus factor
@@ -101,11 +104,6 @@ func (busFactor *BusFactor) Calculate(aggregate *analyzer.Aggregated) {
 		}
 		aggregate.TopCommitters = append(aggregate.TopCommitters, commiter)
 	}
-
-	// sort TopCommitters by commits count
-	sort.Slice(aggregate.TopCommitters, func(i, j int) bool {
-		return aggregate.TopCommitters[i].Count > aggregate.TopCommitters[j].Count
-	})
 
 	aggregate.BusFactor = resultBusFactor
 }

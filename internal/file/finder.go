@@ -149,7 +149,10 @@ func (r Finder) Search(fileExtension string) FileList {
 			matches = append(matches, path)
 		} else {
 			globbed, err := filepathx.Glob(path + "/**/*" + fileExtension)
-			if err != nil {
+			if isSymlink(path) {
+				// the double-star glob does not enter a source that is a link
+				matches = walkMatchingFiles(path, fileExtension)
+			} else if err != nil {
 				// A filename with glob metacharacters (an unbalanced "[", a
 				// stray "*") makes the double-star glob give up on the whole
 				// tree. Walking instead keeps the rest of the project
@@ -164,6 +167,9 @@ func (r Finder) Search(fileExtension string) FileList {
 
 		// deal with excluded files
 		for _, file := range matches {
+			if inGitDirectory(path, file) {
+				continue
+			}
 			if isExcluded(file, projectRoot, path, excludes) {
 				continue
 			}
@@ -186,13 +192,47 @@ func (r Finder) Search(fileExtension string) FileList {
 	return result
 }
 
+// gitDirectory holds the data of git, and what AST Metrics keeps beside it: the
+// past revisions it lays out to compare with are sources, but not those of the
+// project. It is never analyzed, whatever the exclude patterns say. Only what
+// lies below a source counts: a past revision is itself analyzed from there.
+const gitDirectory = ".git"
+
+func inGitDirectory(source, file string) bool {
+	rel, ok := relativeTo(source, file)
+	return ok && strings.Contains(rel, "/"+gitDirectory+"/")
+}
+
+func isSymlink(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode()&os.ModeSymlink != 0
+}
+
+// walkSource walks an analyzed source. filepath.WalkDir does not follow a root
+// that is a symbolic link and would find nothing there: the target is walked
+// instead, and its files keep the name the source was given.
+func walkSource(source string, visit func(path string, d fs.DirEntry) error) {
+	root := source
+	if isSymlink(source) {
+		if target, err := filepath.EvalSymlinks(source); err == nil {
+			root = target
+		}
+	}
+	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		return visit(source+strings.TrimPrefix(path, root), d)
+	})
+}
+
 // walkMatchingFiles collects every regular file under root whose extension
 // equals extension. It is the fallback for when double-star globbing cannot
 // run, so exclusions and scope ownership stay with the caller.
 func walkMatchingFiles(root, extension string) []string {
 	var matches []string
-	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+	walkSource(root, func(path string, d fs.DirEntry) error {
+		if d.IsDir() {
 			return nil
 		}
 		if filepath.Ext(path) == extension {
@@ -252,11 +292,11 @@ func (r Finder) SearchMultiple(extensions []string) map[string]FileList {
 		}
 
 		// Single walk for all extensions
-		filepath.WalkDir(srcPath, func(path string, d os.DirEntry, err error) error {
-			if err != nil {
-				return nil
-			}
+		walkSource(srcPath, func(path string, d fs.DirEntry) error {
 			if d.IsDir() {
+				if path != srcPath && d.Name() == gitDirectory {
+					return filepath.SkipDir
+				}
 				// A directory that is itself an analyzed source is walked by
 				// its own scope, with its own configuration. Stopping here is
 				// what makes the most specific source own its files, and what

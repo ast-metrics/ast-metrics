@@ -228,6 +228,13 @@ func TestEvaluateGate(t *testing.T) {
 	assert.Equal(t, "failed", result.EvaluateGate("any"))
 }
 
+func TestValidateGateRefusesAMisspelledLevel(t *testing.T) {
+	for _, level := range []string{"", "never", "any", "low", "medium", "high", " HIGH "} {
+		assert.NoError(t, ValidateGate(level), level)
+	}
+	assert.ErrorContains(t, ValidateGate("hihg"), `"hihg"`)
+}
+
 func TestDiffLintKeepsOnlyNewViolations(t *testing.T) {
 	baseOutcomes := []requirement.RuleOutcome{
 		{Rule: "coupling", File: "/base/a.php", Message: "Coupling of 12 is too high in file /base/a.php"},
@@ -245,6 +252,13 @@ func TestDiffLintKeepsOnlyNewViolations(t *testing.T) {
 	assert.Equal(t, "new-violation:forbidden-dependency", findings[0].Rule)
 	assert.Equal(t, "b.php", findings[0].File)
 	assert.Equal(t, SeverityHigh, findings[0].Severity)
+}
+
+func TestDiffLintIgnoresTheDigitsOfTheTemporaryDirectory(t *testing.T) {
+	outcome := func(root string) []requirement.RuleOutcome {
+		return []requirement.RuleOutcome{{Rule: "coupling", File: root + "/a.php", Message: "Coupling of 12 is too high in file " + root + "/a.php"}}
+	}
+	assert.Empty(t, DiffLint(outcome("/head"), outcome("/tmp/ast-metrics-worktree2099"), "/head", "/tmp/ast-metrics-worktree2099"))
 }
 
 func TestMarkdownOutput(t *testing.T) {

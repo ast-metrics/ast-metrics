@@ -100,8 +100,9 @@ end
 	if len(ns.Stmts.StmtFunction) != 1 || ns.Stmts.StmtFunction[0].Name.Short != "helper" || ns.Stmts.StmtFunction[0].Name.Qualified != "Artifact.helper" {
 		t.Fatalf("expected Artifact.helper on the module, got %v", ns.Stmts.StmtFunction)
 	}
-	if len(file.Stmts.StmtFunction) != 0 {
-		t.Fatalf("module methods must leave file.Stmts, got %v", file.Stmts.StmtFunction)
+	// the file lists them too, as in every other language, and each counts once
+	if len(file.Stmts.StmtFunction) != 2 || len(engine.GetFunctionsInFile(file)) != 2 {
+		t.Fatalf("expected the file to hold its 2 methods once, got %v", file.Stmts.StmtFunction)
 	}
 	inner := ns.Stmts.StmtNamespace
 	if len(inner) != 1 || len(inner[0].Stmts.StmtFunction) != 1 || inner[0].Stmts.StmtFunction[0].Name.Qualified != "Artifact::Nested.inner" {

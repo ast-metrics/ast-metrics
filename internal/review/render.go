@@ -8,7 +8,17 @@ import (
 	requirement "github.com/ast-metrics/ast-metrics/internal/analyzer/requirement"
 )
 
-// GateLabel returns "passed" or "failed" depending on the fail-on level.
+// ValidateGate refuses a fail-on level that is not one. A misspelled level
+// would otherwise let every regression through.
+func ValidateGate(level string) error {
+	switch strings.ToLower(strings.TrimSpace(level)) {
+	case "", "never", "any", "low", "medium", "high":
+		return nil
+	}
+	return fmt.Errorf("unknown fail-on level %q: expected high, medium, any or never", level)
+}
+
+// EvaluateGate returns "passed" or "failed" depending on the fail-on level.
 // level is one of "high", "medium", "any" (alias of "low"), "never".
 func (r *Result) EvaluateGate(level string) string {
 	failed := false

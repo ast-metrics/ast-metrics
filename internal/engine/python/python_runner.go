@@ -65,6 +65,8 @@ func (r *PythonRunner) SetProgressbar(progressbar *pterm.SpinnerPrinter) {
 // Give the configuration to the engine
 func (r *PythonRunner) SetConfiguration(configuration *configuration.Configuration) {
 	r.Configuration = configuration
+	// the files found were those of the previous configuration
+	r.foundFiles = file.FileList{}
 }
 
 // Parse a file and return a protobuf-compatible AST object (no store)

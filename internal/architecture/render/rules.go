@@ -28,7 +28,7 @@ func Rules(v *arch.View, l *arch.Layers) string {
 		var members []string
 		for i, p := range portraits {
 			if p.Role == band.role {
-				members = append(members, "`"+ruled(v.Nodes[i].Label)+"`")
+				members = append(members, "`"+v.Nodes[i].Label+"`")
 			}
 		}
 		if len(members) > 0 {
@@ -38,7 +38,7 @@ func Rules(v *arch.View, l *arch.Layers) string {
 	}
 	for i, p := range portraits {
 		if p.Role == arch.Alone {
-			apart = append(apart, "`"+ruled(v.Nodes[i].Label)+"`")
+			apart = append(apart, "`"+v.Nodes[i].Label+"`")
 		}
 	}
 	if len(apart) > 0 {
@@ -51,21 +51,12 @@ func Rules(v *arch.View, l *arch.Layers) string {
 	} else {
 		fmt.Fprintf(&b, "\n%s today. They are debt: never add to them, and remove one when your change touches it.\n\n", plural(len(back), "import path breaks this rule", "import paths break this rule"))
 		for _, e := range back {
-			fmt.Fprintf(&b, "- `%s` imports `%s` (%s)\n", ruled(v.Nodes[e.From].Label), ruled(v.Nodes[e.To].Label), plural(e.Imports, "import", "imports"))
+			fmt.Fprintf(&b, "- `%s` imports `%s` (%s)\n", v.Nodes[e.From].Label, v.Nodes[e.To].Label, plural(e.Imports, "import", "imports"))
 		}
 	}
 	care(&b, v, portraits)
 	fmt.Fprintf(&b, "\nBefore you call a change done, run `ast-metrics architecture --since HEAD`. It says in a second what your uncommitted work did to the architecture: %d %s against the layers today. If it reports a new cycle, move the code instead of keeping the import. If it reports lines that already exist elsewhere, call what is there instead of keeping the copy. With `--strict` it fails when the change made things worse, which makes it a hook.\n", len(back), map[bool]string{true: "dependency runs", false: "dependencies run"}[len(back) == 1])
 	return b.String()
-}
-
-// ruled names a component in the rules: the files at the root of the
-// project, which the map calls *, read better as a path.
-func ruled(label string) string {
-	if label == "*" {
-		return "./*"
-	}
-	return label
 }
 
 // wide is the share of the rest of the code from which a component is
@@ -78,7 +69,7 @@ func care(b *strings.Builder, v *arch.View, portraits []arch.Portrait) {
 	var far, together []string
 	for i, p := range portraits {
 		if p.Touches >= wide {
-			line := fmt.Sprintf("- `%s`: %d%% of the rest of the code depends on it, directly or not", ruled(v.Nodes[i].Label), p.Touches)
+			line := fmt.Sprintf("- `%s`: %d%% of the rest of the code depends on it, directly or not", v.Nodes[i].Label, p.Touches)
 			if p.Surface > 0 && v.Nodes[i].Files > 1 {
 				line += fmt.Sprintf(". The others import %d of its %d files: keep what those show as it is, or change their callers in the same commit", p.Surface, v.Nodes[i].Files)
 			}
@@ -86,7 +77,7 @@ func care(b *strings.Builder, v *arch.View, portraits []arch.Portrait) {
 		}
 		for _, t := range p.Together {
 			if !t.Linked && i < t.With {
-				together = append(together, fmt.Sprintf("- `%s` and `%s` (%d commits over the last year)", ruled(v.Nodes[i].Label), ruled(v.Nodes[t.With].Label), t.Commits))
+				together = append(together, fmt.Sprintf("- `%s` and `%s` (%d commits over the last year)", v.Nodes[i].Label, v.Nodes[t.With].Label, t.Commits))
 			}
 		}
 	}
@@ -110,7 +101,7 @@ func care(b *strings.Builder, v *arch.View, portraits []arch.Portrait) {
 			}
 			if t.Lines >= 30 && !paired[[2]int{a, b}] {
 				paired[[2]int{a, b}] = true
-				copies = append(copies, shared{ruled(v.Nodes[a].Label), ruled(v.Nodes[b].Label), t.Lines})
+				copies = append(copies, shared{v.Nodes[a].Label, v.Nodes[b].Label, t.Lines})
 			}
 		}
 	}

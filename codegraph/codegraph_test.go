@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	log "github.com/sirupsen/logrus"
 )
 
 func write(t *testing.T, root string, files map[string]string) []string {
@@ -121,5 +123,15 @@ func TestCacheSurvivesAManifestThatKeepsItsName(t *testing.T) {
 	}
 	if len(renamed.Imports["cmd/main.go"]) != 0 {
 		t.Fatalf("example.com/shop/order is no longer this module, got %v", renamed.Imports["cmd/main.go"])
+	}
+}
+
+// The level of the log belongs to the program: --verbose has to survive a graph.
+func TestParseGivesTheLogLevelBack(t *testing.T) {
+	defer log.SetLevel(log.GetLevel())
+	log.SetLevel(log.DebugLevel)
+	imports(t, map[string]string{"a.py": "import os\n"})
+	if got := log.GetLevel(); got != log.DebugLevel {
+		t.Errorf("the log level is %s after a graph was read, want debug", got)
 	}
 }

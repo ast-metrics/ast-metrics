@@ -23,11 +23,15 @@ type RustRunner struct {
 	crates *module.Cache
 }
 
-func (r RustRunner) Name() string                                     { return "Rust" }
-func (r RustRunner) IsRequired() bool                                 { return len(r.getFileList().Files) > 0 }
-func (r *RustRunner) Ensure() error                                   { return nil }
-func (r *RustRunner) SetProgressbar(p *pterm.SpinnerPrinter)          { r.progressbar = p }
-func (r *RustRunner) SetConfiguration(c *configuration.Configuration) { r.Configuration = c }
+func (r RustRunner) Name() string                            { return "Rust" }
+func (r RustRunner) IsRequired() bool                        { return len(r.getFileList().Files) > 0 }
+func (r *RustRunner) Ensure() error                          { return nil }
+func (r *RustRunner) SetProgressbar(p *pterm.SpinnerPrinter) { r.progressbar = p }
+func (r *RustRunner) SetConfiguration(c *configuration.Configuration) {
+	r.Configuration = c
+	// the files found were those of the previous configuration
+	r.foundFiles = file.FileList{}
+}
 
 func (r RustRunner) DumpAST() []*pb.File {
 	// One cache for the whole run: every file of a crate otherwise reads the

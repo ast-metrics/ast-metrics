@@ -21,11 +21,15 @@ type JavaRunner struct {
 	foundFiles    file.FileList
 }
 
-func (r JavaRunner) Name() string                                     { return "Java" }
-func (r JavaRunner) IsRequired() bool                                 { return len(r.getFileList().Files) > 0 }
-func (r *JavaRunner) Ensure() error                                   { return nil }
-func (r *JavaRunner) SetProgressbar(p *pterm.SpinnerPrinter)          { r.progressbar = p }
-func (r *JavaRunner) SetConfiguration(c *configuration.Configuration) { r.Configuration = c }
+func (r JavaRunner) Name() string                            { return "Java" }
+func (r JavaRunner) IsRequired() bool                        { return len(r.getFileList().Files) > 0 }
+func (r *JavaRunner) Ensure() error                          { return nil }
+func (r *JavaRunner) SetProgressbar(p *pterm.SpinnerPrinter) { r.progressbar = p }
+func (r *JavaRunner) SetConfiguration(c *configuration.Configuration) {
+	r.Configuration = c
+	// the files found were those of the previous configuration
+	r.foundFiles = file.FileList{}
+}
 
 func (r JavaRunner) DumpAST() []*pb.File {
 	return engine.DumpFiles(

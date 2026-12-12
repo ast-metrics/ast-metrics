@@ -95,7 +95,9 @@ window.astTrends = (function () {
         const p = points(s);
         if (p.length < 2) return null;
         const from = p[0].v, to = p[p.length - 1].v;
-        const shown = s.show(from) !== s.show(to);
+        // Two values a hair apart may fall on either side of a rounding: 7.4 and
+        // 7.6 read 7 and 8, and differ by nothing one could show.
+        const shown = s.show(from) !== s.show(to) && s.show(Math.abs(to - from)) !== s.show(0);
         let way = 'same';
         if (shown && s.better !== 'none') way = (to < from) === (s.better === 'low') ? 'better' : 'worse';
         return { from, to, since: p[0].at, way, shown, weight: s.score ? s.score(to) - s.score(from) : 0 };

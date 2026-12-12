@@ -25,7 +25,9 @@ type sarifLog struct {
 
 type sarifRun struct {
 	Tool    sarifTool     `json:"tool"`
-	Results []sarifResult `json:"results,omitempty"`
+	// Written even when empty: without it a run reads as one that computed no
+	// result, not as one that found nothing, and the alerts stay open.
+	Results []sarifResult `json:"results"`
 }
 
 type sarifTool struct {

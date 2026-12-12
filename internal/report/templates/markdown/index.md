@@ -36,18 +36,12 @@ These components have a low maintainability index and have been recently modifie
 
 | File | Risk | Maintainability | Commits |
 | --- | --- | --- | --- |
-{%- set files = projectAggregated.Combined.ConcernedFiles|sortRisk -%}
+{%- set files = projectAggregated.Combined.ConcernedFiles|refactoringCandidates -%}
 {%- if files|length == 0 -%}
 | No component with high risk found |
 {%- else -%}
-    {%- for file in files -%}
-        {%- if len(file.Stmts.StmtClass) == 0 %}
-| {{ file.Path }} | {{ file.Stmts.Analyze.Risk.Score|floatformat:2 }} | {{ file.Stmts.Analyze.Maintainability.MaintainabilityIndex|floatformat:0 }} | {{ file.Commits.Count }} |
-        {%- else -%}
-            {%- for class in file.Stmts.StmtClass %}
-| {{ class.Name.Qualified }} | {{ class.Stmts.Analyze.Risk.Score|floatformat:2 }} | {{ class.Stmts.Analyze.Maintainability.MaintainabilityIndex|floatformat:0 }} | {{ file.Commits.Count }} |
-            {%- endfor -%}
-        {%- endif -%}
+    {%- for file in files %}
+| {{ file.Path }} | {{ file.Stmts.Analyze.Risk.Score|floatformat:2 }} | {% if file.Stmts.Analyze.Maintainability %}{{ file.Stmts.Analyze.Maintainability.MaintainabilityIndex|floatformat:0 }}{% else %}-{% endif %} | {{ file.Commits.Count }} |
     {%- endfor -%}
 {%- endif %}
 

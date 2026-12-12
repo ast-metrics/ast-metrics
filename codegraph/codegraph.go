@@ -119,6 +119,9 @@ var (
 // each other. tree lists every file of the tree, analyzed or not: manifests
 // are found there, and they are part of what a file is parsed from.
 func Parse(root string, tree []string, opts Options) (*Graph, error) {
+	// What the engines say while reading a graph is noise to who asked for one,
+	// but the level belongs to the program: it is given back.
+	defer log.SetLevel(log.GetLevel())
 	log.SetLevel(log.ErrorLevel)
 	root, err := filepath.Abs(root)
 	if err != nil {
@@ -134,9 +137,8 @@ func Parse(root string, tree []string, opts Options) (*Graph, error) {
 
 	contexts := newContexts(root, tree)
 	cacheDir := ""
-	if opts.CacheDir != "" && buildIdentity() != "" {
-		id := sha256.Sum256([]byte(buildIdentity()))
-		cacheDir = filepath.Join(opts.CacheDir, hex.EncodeToString(id[:6]))
+	if id := BuildID(); opts.CacheDir != "" && id != "" {
+		cacheDir = filepath.Join(opts.CacheDir, id)
 	}
 
 	type slot struct {
@@ -426,6 +428,18 @@ var (
 	buildOnce sync.Once
 	buildKey  string
 )
+
+// BuildID names the build of the engine, short enough to be part of a path:
+// whatever is kept on disk of what an engine read has to be kept under it.
+// Empty when the build cannot be told, and then nothing should be kept.
+func BuildID() string {
+	identity := buildIdentity()
+	if identity == "" {
+		return ""
+	}
+	id := sha256.Sum256([]byte(identity))
+	return hex.EncodeToString(id[:6])
+}
 
 // buildIdentity tells one build of the engine from another: a parser that
 // changed must not read what the previous one wrote.

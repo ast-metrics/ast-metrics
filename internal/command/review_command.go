@@ -60,8 +60,17 @@ func NewReviewCommand(configuration *configuration.Configuration, out io.Writer,
 var defaultBaseRefs = []string{"origin/main", "origin/master", "main", "master"}
 
 func (c *ReviewCommand) Execute() error {
+	if err := review.ValidateGate(c.FailOn); err != nil {
+		return err
+	}
 	if len(c.Configuration.SourcesToAnalyzePath) == 0 {
 		return fmt.Errorf("please provide a path to analyze")
+	}
+
+	// The files are compared by their path in the repository, which git names
+	// through symbolic links.
+	if err := c.followLinks(); err != nil {
+		return err
 	}
 
 	repository, err := scm.NewGitRepositoryFromPath(c.Configuration.SourcesToAnalyzePath[0])
@@ -122,8 +131,15 @@ func (c *ReviewCommand) Execute() error {
 
 	// New lint violations (only when requirements are configured)
 	if c.Configuration.Requirements != nil {
-		headOutcomes := c.evaluateRequirements(headFiles)
-		baseOutcomes := c.evaluateRequirements(baseFiles)
+		// The base is judged by the rules of today, so that a rule added or
+		// tightened does not turn old code into a regression. They govern the
+		// sources of the working tree: they have to follow them to the base.
+		baseRules, err := configurationOfRevision(c.Configuration, worktree)
+		if err != nil {
+			return err
+		}
+		headOutcomes := c.evaluateRequirements(headFiles, c.Configuration)
+		baseOutcomes := c.evaluateRequirements(baseFiles, baseRules)
 		result.AppendFindings(review.DiffLint(headOutcomes, baseOutcomes, repository.Path, worktree))
 	}
 
@@ -168,6 +184,29 @@ func (c *ReviewCommand) analyze(config *configuration.Configuration) ([]*pb.File
 	return analyzer.AnalyzeFiles(parsed, nil), nil
 }
 
+// followLinks names the sources by the directory they lead to.
+func (c *ReviewCommand) followLinks() error {
+	config := *c.Configuration
+	config.SourcesToAnalyzePath = nil
+	same := true
+	for _, source := range c.Configuration.SourcesToAnalyzePath {
+		target := resolved(source)
+		if absolute, err := filepath.Abs(source); err != nil || absolute != target {
+			same = false
+		}
+		config.SourcesToAnalyzePath = append(config.SourcesToAnalyzePath, target)
+	}
+	if same {
+		return nil
+	}
+	config.FileDiscovery = nil
+	if err := config.ResolveScopes(); err != nil {
+		return err
+	}
+	c.Configuration = &config
+	return nil
+}
+
 // configurationForBase maps the analyzed sources into the base worktree.
 // Returns nil when none of the source paths exist in the base version.
 func (c *ReviewCommand) configurationForBase(worktree string, repositoryRoot string) (*configuration.Configuration, error) {
@@ -201,16 +240,16 @@ func (c *ReviewCommand) configurationForBase(worktree string, repositoryRoot str
 	return &baseConfig, nil
 }
 
-func (c *ReviewCommand) evaluateRequirements(files []*pb.File) []requirement.RuleOutcome {
+func (c *ReviewCommand) evaluateRequirements(files []*pb.File, config *configuration.Configuration) []requirement.RuleOutcome {
 	if c.Configuration.Requirements == nil || len(files) == 0 {
 		return nil
 	}
 	aggregator := analyzer.NewAggregator(files, nil)
 	// One aggregate per analyzed source, so that a project holding its own
 	// requirements is judged on its own metrics.
-	aggregator.WithAnalyzedPaths(c.Configuration.SourcesToAnalyzePath)
+	aggregator.WithAnalyzedPaths(config.SourcesToAnalyzePath)
 	projectAggregated := aggregator.Aggregates()
-	evaluator := requirement.NewScopedRequirementsEvaluator(c.Configuration)
+	evaluator := requirement.NewScopedRequirementsEvaluator(config)
 	if baselinePath := requirement.ResolveBaselinePath(c.Configuration.Requirements.Baseline); baselinePath != "" {
 		if baseline, err := requirement.LoadBaseline(baselinePath); err == nil {
 			evaluator.Baseline = baseline
