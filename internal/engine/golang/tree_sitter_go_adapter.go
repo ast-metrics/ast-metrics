@@ -50,8 +50,24 @@ var (
 )
 
 func (a *TreeSitterAdapter) IsModule(n *sitter.Node) bool { return goModules.Has(n) }
+
+// IsClass is true of a struct declaration, "type Stack[T any] struct {…}" as
+// well as "type Counter struct {…}": the type parameters change what the
+// struct holds, not that it is one.
+//
+// The struct is read from the "type" field of the declaration rather than from
+// anywhere below it, so that "type IDs = map[string]struct{}" stays the alias
+// it is.
 func (a *TreeSitterAdapter) IsClass(n *sitter.Node) bool {
-	return goTypeDecls.Has(n) && firstChildOfType(n, "type_spec") != nil && firstDescendantOfType(n, "type_identifier") != nil && firstDescendantOfType(n, "type_parameter_list") == nil && firstDescendantOfType(n, "struct_type") != nil
+	if !goTypeDecls.Has(n) {
+		return false
+	}
+	spec := firstChildOfType(n, "type_spec")
+	if spec == nil || spec.ChildByFieldName("name") == nil {
+		return false
+	}
+	declared := spec.ChildByFieldName("type")
+	return declared != nil && declared.Kind() == "struct_type"
 }
 func (a *TreeSitterAdapter) IsFunction(n *sitter.Node) bool { return goFunctionsSet.Has(n) }
 
