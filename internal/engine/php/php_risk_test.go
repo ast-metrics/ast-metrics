@@ -39,12 +39,18 @@ func Test_Php_Risk_Computed_Under_Realistic_Conditions(t *testing.T) {
 	if project.Combined.ConcernedFiles == nil || len(project.Combined.ConcernedFiles) == 0 {
 		t.Fatalf("expected combined aggregation to include the file")
 	}
-	// Risk should be computed and be within [0,1]
+	// Risk should be computed on the file and on its class. Without any
+	// history nothing is a hotspot: the score is 0, not the sum of the class
+	// and the procedural code it once was.
 	f := project.Combined.ConcernedFiles[0]
 	if f == nil || f.Stmts == nil || f.Stmts.Analyze == nil || f.Stmts.Analyze.Risk == nil {
 		t.Fatalf("expected risk to be computed on file")
 	}
-	if f.Stmts.Analyze.Risk.Score != 2 {
+	if f.Stmts.Analyze.Risk.Score != 0 {
 		t.Fatalf("unexpected risk score: %v", f.Stmts.Analyze.Risk.Score)
+	}
+	classes := enginePkg.GetClassesInFile(f)
+	if len(classes) != 1 || classes[0].Stmts.Analyze.Risk == nil {
+		t.Fatalf("expected risk to be computed on the class")
 	}
 }
