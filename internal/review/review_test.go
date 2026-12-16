@@ -320,3 +320,40 @@ func TestToRuleOutcomes(t *testing.T) {
 	assert.Equal(t, "Pay: Cyclomatic complexity: 8 -> 15", outcomes[0].Message)
 	assert.Equal(t, requirement.SeverityHigh, outcomes[0].Severity)
 }
+
+func TestCompareChangeJudgesOnlyTheFunctionsTheChangeWrote(t *testing.T) {
+	at := func(fn *pb.StmtFunction, end int32) *pb.StmtFunction {
+		fn.Location.EndLine = end
+		return fn
+	}
+	// Pay was renamed Settle, so its key is new; Refund was written for real
+	base := []*pb.File{newFile("/base/svc.go", "aaa", newFunction("Pay", 20, 3))}
+	head := []*pb.File{
+		newFile("/head/svc.go", "bbb", at(newFunction("Settle", 20, 3), 30), at(newFunction("Refund", 12, 32), 50)),
+		newFile("/head/moved.go", "ccc", at(newFunction("Old", 15, 1), 20)),
+		newFile("/head/new.go", "ddd", at(newFunction("Fresh", 11, 1), 20)),
+	}
+	written := Lines{"svc.go": {{40, 41}}, "new.go": nil}
+
+	result := CompareChange(head, base, "/head", "/base", written, DefaultOptions())
+	var subjects []string
+	for _, f := range result.Regressions {
+		subjects = append(subjects, f.Subject)
+	}
+	assert.ElementsMatch(t, []string{"Refund", "Fresh"}, subjects)
+
+	// nothing known of the lines: every function is judged, as Compare does
+	all := CompareChange(head, base, "/head", "/base", nil, DefaultOptions())
+	assert.Len(t, all.Regressions, 4)
+}
+
+func TestLinesTouches(t *testing.T) {
+	lines := Lines{"a.go": {{10, 12}}, "b.go": nil}
+	assert.True(t, lines.touches("a.go", 12, 20))
+	assert.True(t, lines.touches("a.go", 1, 10))
+	assert.False(t, lines.touches("a.go", 13, 20))
+	assert.True(t, lines.touches("b.go", 100, 200))
+	assert.False(t, lines.touches("c.go", 1, 1000))
+	assert.True(t, lines.touches("c.go", 0, 0), "a function with no place is judged")
+	assert.True(t, Lines(nil).touches("c.go", 1, 2))
+}

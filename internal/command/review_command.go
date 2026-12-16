@@ -123,8 +123,17 @@ func (c *ReviewCommand) Execute() error {
 		}
 	}
 
+	// The lines the change wrote: a function it did not write a line of is
+	// not its doing, whatever a rename did to its key.
+	var written review.Lines
+	if lines, err := repository.ChangedLines(comparisonPoint); err == nil {
+		written = lines
+	} else {
+		log.Debugf("the lines of the change are unknown, every function is judged: %v", err)
+	}
+
 	// Compute findings
-	result := review.Compare(headFiles, baseFiles, repository.Path, worktree, review.DefaultOptions())
+	result := review.CompareChange(headFiles, baseFiles, repository.Path, worktree, written, review.DefaultOptions())
 	result.BaseRef = baseRef
 	result.BaseSha = comparisonPoint
 	result.HeadSha = headSha

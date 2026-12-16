@@ -15,7 +15,7 @@ import (
 // MethodologyVersion identifies the formulas and thresholds used to compute
 // findings. It must be bumped whenever a threshold or a formula changes, so
 // that users can distinguish a code evolution from a calculation evolution.
-const MethodologyVersion = "1.1"
+const MethodologyVersion = "1.2"
 
 type Severity string
 
@@ -111,10 +111,48 @@ func DefaultOptions() Options {
 	}
 }
 
+// Lines are the lines a change wrote, per file named from the root of the
+// repository: the spans of lines, first and last included, and no span for
+// a file written whole. A file the change did not write is not there.
+type Lines map[string][][2]int
+
+// touches tells whether the change wrote any line of a file between first
+// and last. Nil Lines know nothing of the change, and a function whose
+// place is unknown cannot be told apart: both are touched.
+func (l Lines) touches(path string, first, last int) bool {
+	if l == nil || first <= 0 {
+		return true
+	}
+	spans, written := l[path]
+	if !written {
+		return false
+	}
+	if spans == nil {
+		return true
+	}
+	if last < first {
+		last = first
+	}
+	for _, span := range spans {
+		if span[0] <= last && span[1] >= first {
+			return true
+		}
+	}
+	return false
+}
+
 // Compare analyzes the difference between head (current code) and base
 // (target branch) and returns deterministic findings. headRoot and baseRoot
 // are used to relativize file paths so both versions can be matched.
 func Compare(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, baseRoot string, opts Options) Result {
+	return CompareChange(headFiles, baseFiles, headRoot, baseRoot, nil, opts)
+}
+
+// CompareChange is Compare told which lines the change wrote: a function
+// the change did not write a line of is not judged, whatever its key says.
+// Renaming a class, or moving a file, gives its functions a key the base
+// does not know, and they would read as new.
+func CompareChange(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, baseRoot string, written Lines, opts Options) Result {
 	result := Result{
 		MethodologyVersion: MethodologyVersion,
 		Regressions:        []Finding{},
@@ -134,7 +172,7 @@ func Compare(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, baseRo
 
 		if !exists {
 			result.Summary.FilesAdded++
-			result.Regressions = append(result.Regressions, findingsForNewFile(head, path, opts)...)
+			result.Regressions = append(result.Regressions, findingsForNewFile(head, path, written, opts)...)
 			continue
 		}
 
@@ -143,7 +181,7 @@ func Compare(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, baseRo
 		}
 		result.Summary.FilesChanged++
 
-		regressions, improvements := findingsForModifiedFile(head, base, path, opts)
+		regressions, improvements := findingsForModifiedFile(head, base, path, written, opts)
 		result.Regressions = append(result.Regressions, regressions...)
 		result.Improvements = append(result.Improvements, improvements...)
 	}
@@ -194,9 +232,12 @@ func (r *Result) HasRegressionAtLeast(level Severity) bool {
 	return false
 }
 
-func findingsForNewFile(head *pb.File, path string, opts Options) []Finding {
+func findingsForNewFile(head *pb.File, path string, written Lines, opts Options) []Finding {
 	findings := []Finding{}
 	for key, fn := range collectFunctions(head) {
+		if !written.touches(path, lineOf(fn), endLineOf(fn)) {
+			continue
+		}
 		ccn := cyclomaticOf(fn)
 		if ccn < int32(opts.ComplexityMedium) {
 			continue
@@ -221,7 +262,7 @@ func findingsForNewFile(head *pb.File, path string, opts Options) []Finding {
 	return findings
 }
 
-func findingsForModifiedFile(head *pb.File, base *pb.File, path string, opts Options) ([]Finding, []Finding) {
+func findingsForModifiedFile(head *pb.File, base *pb.File, path string, written Lines, opts Options) ([]Finding, []Finding) {
 	regressions := []Finding{}
 	improvements := []Finding{}
 
@@ -229,6 +270,9 @@ func findingsForModifiedFile(head *pb.File, base *pb.File, path string, opts Opt
 	baseFunctions := collectFunctions(base)
 
 	for key, headFn := range headFunctions {
+		if !written.touches(path, lineOf(headFn), endLineOf(headFn)) {
+			continue
+		}
 		headCcn := cyclomaticOf(headFn)
 		baseFn, existed := baseFunctions[key]
 
@@ -469,6 +513,13 @@ func lineOf(fn *pb.StmtFunction) int {
 		return 0
 	}
 	return int(fn.Location.StartLine)
+}
+
+func endLineOf(fn *pb.StmtFunction) int {
+	if fn == nil || fn.Location == nil {
+		return 0
+	}
+	return int(fn.Location.EndLine)
 }
 
 func maintainabilityOf(file *pb.File) (float64, bool) {
