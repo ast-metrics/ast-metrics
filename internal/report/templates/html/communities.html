@@ -27,6 +27,13 @@
     .community-map.is-zoomed .cm-edge { stroke-opacity: 0.12; }
     .community-map.is-zoomed .cm-edge.in-focus { stroke-opacity: 0.85; }
     .community-map.is-zoomed .cm-shared { opacity: 1; }
+    .map-layer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.75rem; }
+    .map-layer-bar[hidden] { display: none; }
+    .map-layer-label { font-size: 0.75rem; color: #64748b; }
+    .map-layer-legend[hidden] { display: none; }
+    .map-layer-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; font-size: 0.75rem; color: #475569; }
+    .map-layer-legend .swatch { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 3px; border: 1px solid #e2e8f0; vertical-align: -2px; margin-right: 0.3rem; }
+    .map-layer-legend .note { color: #64748b; flex-basis: 100%; }
     .community-map-layout { display: flex; gap: 1.25rem; align-items: flex-start; }
     .community-folders { width: 17rem; flex-shrink: 0; border-left: 1px solid #f1f5f9; padding-left: 1.25rem; max-height: 720px; overflow-y: auto; }
     .community-folders-head { display: flex; flex-direction: column; gap: 0.15rem; margin-bottom: 0.75rem; }
@@ -378,7 +385,15 @@
             <div class="community-folders-tree" id="community-folders-tree"></div>
         </aside>
     </div>
+    <div class="map-layer-bar" id="map-layer-bar" hidden>
+        <span class="map-layer-label">Lay over the map</span>
+        <div class="seg" role="tablist" aria-label="Layer laid over the map" id="map-layer">
+            <button role="tab" class="seg-item seg-item--active" data-map-layer="" aria-selected="true">Nothing</button>
+        </div>
+        <div id="map-layer-legend" class="map-layer-legend" hidden></div>
+    </div>
     <p id="map-caption" class="map-caption" aria-live="polite"></p>
+    <script id="data-community-layers" type="application/json">{{ currentView|communityMapLayers }}</script>
     {% if cm.Blocks|length > 0 %}<div id="community-blocks-src" hidden>{{ cm|communityBlocks }}</div>{% endif %}
     <div id="zoom-table" class="zoom-table" style="display:none"></div>
     <div class="start-strip" id="actions-card">
@@ -777,6 +792,7 @@
         edges = Array.prototype.slice.call(svg.querySelectorAll('.cm-edge'));
         boxes = Array.prototype.slice.call(svg.querySelectorAll('.cm-box'));
         applyMode();
+        applyLayer();
         boxes.forEach(function (b) {
             b.addEventListener('mouseenter', function () { focus(b.getAttribute('data-id')); });
             b.addEventListener('mouseleave', blur);
@@ -792,6 +808,79 @@
                 b.addEventListener('click', open);
                 b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
             }
+        });
+    }
+    // ---- Layers: a measure of the history laid over the communities ------
+    // The report computes the tint of every community; the page only swaps
+    // the fill of the boxes, on whichever map is drawn.
+    var mapLayers = JSON.parse(document.getElementById('data-community-layers').textContent || '[]');
+    var mapLayer = '';
+    var layerControl = document.getElementById('map-layer');
+    var layerBar = document.getElementById('map-layer-bar');
+    var layerLegend = document.getElementById('map-layer-legend');
+    function applyLayer() {
+        var layer = null;
+        var local = svg.hasAttribute('data-local-ids');
+        if (!local) mapLayers.forEach(function (l) { if (l.key === mapLayer) layer = l; });
+        boxes.forEach(function (b) {
+            var card = b.querySelector('rect');
+            if (!card) return;
+            if (!card.hasAttribute('data-fill')) card.setAttribute('data-fill', card.getAttribute('fill'));
+            var id = b.getAttribute('data-id');
+            var tint = layer && layer.tints[id];
+            card.setAttribute('fill', tint || card.getAttribute('data-fill'));
+            var title = b.querySelector('title.cm-layer-title');
+            if (!layer || !layer.texts[id]) { if (title) title.remove(); return; }
+            if (!title) {
+                title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+                title.setAttribute('class', 'cm-layer-title');
+                (b.querySelector('g') || b).insertBefore(title, (b.querySelector('g') || b).firstChild);
+            }
+            title.textContent = layer.label + ': ' + layer.texts[id];
+        });
+        if (!layerLegend) return;
+        layerLegend.hidden = !layer && !(local && mapLayer);
+        layerLegend.innerHTML = '';
+        if (local && mapLayer) {
+            layerLegend.textContent = 'This folder is drawn with the communities its code forms on its own: the layers read the communities of the whole project, and are not laid over it.';
+            return;
+        }
+        if (!layer) return;
+        layer.legend.forEach(function (item) {
+            var span = document.createElement('span');
+            var swatch = document.createElement('span');
+            swatch.className = 'swatch';
+            swatch.style.background = item.tint;
+            span.appendChild(swatch);
+            span.appendChild(document.createTextNode(item.label));
+            layerLegend.appendChild(span);
+        });
+        var note = document.createElement('span');
+        note.className = 'note';
+        note.textContent = layer.note;
+        layerLegend.appendChild(note);
+    }
+    if (layerControl && mapLayers.length) {
+        mapLayers.forEach(function (l) {
+            var button = document.createElement('button');
+            button.setAttribute('role', 'tab');
+            button.className = 'seg-item';
+            button.setAttribute('data-map-layer', l.key);
+            button.setAttribute('aria-selected', 'false');
+            button.textContent = l.label;
+            layerControl.appendChild(button);
+        });
+        layerBar.hidden = false;
+        layerControl.querySelectorAll('[data-map-layer]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                mapLayer = button.getAttribute('data-map-layer');
+                applyLayer();
+                layerControl.querySelectorAll('[data-map-layer]').forEach(function (other) {
+                    var active = other === button;
+                    other.classList.toggle('seg-item--active', active);
+                    other.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+            });
         });
     }
     function focus(id) {
@@ -1179,6 +1268,7 @@
         });
         var edges = local.e.map(function (e) { return { from: String(e[0]), to: String(e[1]), weight: e[2], back: !!e[3] }; });
         return {
+            local: true,
             boxes: boxes, edges: edges, kernel: kernel, verdict: local.v, unitCount: local.u,
             kernelNote: kernel ? kernel.size + ' ' + unitWord + ' of this folder form its own shared kernel: ' + (kernel.hint || '') : '',
             caption: 'Linked to no other community of the folder'
@@ -1482,6 +1572,9 @@
         // the zoom on a folder is drawn at the grain of the communities
         if (mapLevel !== 'communities') setLevel('communities');
         showLevelControl(false);
+        // the communities of a folder analysed on its own are not the
+        // project's: no layer of the project applies to them
+        if (spec.local) drawn.svg.setAttribute('data-local-ids', '');
         wrap.innerHTML = '';
         wrap.appendChild(drawn.svg);
         wire(drawn.svg);
