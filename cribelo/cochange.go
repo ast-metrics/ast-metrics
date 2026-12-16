@@ -19,7 +19,8 @@ import (
 const (
 	// coChangeWindow is the span of history the rules are mined on. A
 	// shorter window states fewer rules and more of them right: on the
-	// bench, 90 days beat 365 at every threshold kept.
+	// bench, 90 days gave a better pooled precision than 365 at every
+	// support from 3 and confidence from 0.8.
 	coChangeWindow int64 = 90 * 24 * 3600
 	// coChangeMaxCommits bounds the one git call of a plan.
 	coChangeMaxCommits = 5000
@@ -45,8 +46,9 @@ type CoChangeThresholds struct {
 // precision first: a partner named for nothing costs the reader's trust.
 // On seven repositories, leaving one file out of each of their last
 // thousand commits, these bring the file back in 42% of the partners they
-// name (pooled; 10% to 91% per repository), and find 1.3% of the files
-// left out. No threshold did much better: the fact stays off by default.
+// name (pooled; from 10% to 91% on the five that named any), and find 1.3%
+// of the files left out. No threshold did much better: the fact stays off
+// by default.
 var DefaultCoChange = CoChangeThresholds{MinSupport: 5, MinConfidence: 0.9, MaxFacts: 1}
 
 // coFile is one file of a commit, as git log --name-status tells it.
