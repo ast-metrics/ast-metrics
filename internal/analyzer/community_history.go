@@ -59,26 +59,22 @@ const (
 )
 
 // historyCommit is one commit as the analysis sees it: the files it touched
-// that stand behind a placed unit, each with its community.
+// that stand behind a placed unit, each with its community, and its author.
 type historyCommit struct {
-	files map[string]string // path -> community id
+	files  map[string]string // path -> community id
+	author string
 }
 
-// historyOf crosses the communities with the commits touching their files:
-// how many commits touch each community, how many stay inside it, and which
-// other communities the same commits reach.
-func historyOf(aggregate *Aggregated, cm *CommunityMetrics, g *unitGraph) {
+// historyCommitsOf reads the commits of the year touching the files behind
+// the placed units, bulk changes left out. Both the history and the
+// ownership of the communities read them.
+func historyCommitsOf(aggregate *Aggregated, cm *CommunityMetrics, g *unitGraph) map[string]*historyCommit {
+	commits := map[string]*historyCommit{}
 	if aggregate == nil || cm == nil || len(cm.Communities) == 0 {
-		return
+		return commits
 	}
-	byID := map[string]*Community{}
-	for _, c := range cm.Communities {
-		byID[c.ID] = c
-	}
-
 	// One pass over the files: which commits touched which files, and the
 	// community each file belongs to.
-	commits := map[string]*historyCommit{}
 	for _, file := range aggregate.ConcernedFiles {
 		if file == nil || file.Stmts == nil || file.GetIsTest() || file.Commits == nil || isTestSupportPath(file.Path) {
 			continue
@@ -104,7 +100,7 @@ func historyOf(aggregate *Aggregated, cm *CommunityMetrics, g *unitGraph) {
 			}
 			c := commits[commit.Hash]
 			if c == nil {
-				c = &historyCommit{files: map[string]string{}}
+				c = &historyCommit{files: map[string]string{}, author: commit.Author}
 				commits[commit.Hash] = c
 			}
 			c.files[file.Path] = id
@@ -114,6 +110,20 @@ func historyOf(aggregate *Aggregated, cm *CommunityMetrics, g *unitGraph) {
 		if len(c.files) > historyMaxFilesPerCommit {
 			delete(commits, hash)
 		}
+	}
+	return commits
+}
+
+// historyOf crosses the communities with the commits touching their files:
+// how many commits touch each community, how many stay inside it, and which
+// other communities the same commits reach.
+func historyOf(commits map[string]*historyCommit, cm *CommunityMetrics, g *unitGraph) {
+	if cm == nil || len(cm.Communities) == 0 {
+		return
+	}
+	byID := map[string]*Community{}
+	for _, c := range cm.Communities {
+		byID[c.ID] = c
 	}
 	cm.HistoryCommits = len(commits)
 	if len(commits) == 0 {

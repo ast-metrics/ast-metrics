@@ -70,24 +70,28 @@ var andMore = regexp.MustCompile(`\b(and \d+ more)\b`)
 // issueOrder is the order the table's filters and pills follow, the same
 // as the findings: what is caught in a cycle first, then what has no
 // boundary, what is scattered, then what the commits say.
-var issueOrder = []string{"cycle", "exposed", "spread", "history-crossed", "history-loose"}
+var issueOrder = []string{"cycle", "exposed", "spread", "history-crossed", "history-loose", "ownership-split", "ownership-scattered"}
 
 // issueLabels are the words of the finding pills, reused on the rows.
 var issueLabels = map[string]string{
-	"cycle":           "cycle",
-	"exposed":         "no boundary",
-	"spread":          "spread",
-	"history-crossed": "changes together",
-	"history-loose":   "never as a whole",
+	"cycle":               "cycle",
+	"exposed":             "no boundary",
+	"spread":              "spread",
+	"history-crossed":     "changes together",
+	"history-loose":       "never as a whole",
+	"ownership-split":     "two groups",
+	"ownership-scattered": "work spans it",
 }
 
 // issueTips say in one line what each issue means, for the tooltips.
 var issueTips = map[string]string{
-	"cycle":           "In a cycle: this community and others reach each other through their dependencies, none can change alone.",
-	"exposed":         "No boundary: reached from everywhere, no member acts as its entry.",
-	"spread":          "Spread: filed in several folders, one module scattered across the tree.",
-	"history-crossed": "Changes together: the same commits keep touching this community and another.",
-	"history-loose":   "Never as a whole: its members change with other code more than with each other.",
+	"cycle":               "In a cycle: this community and others reach each other through their dependencies, none can change alone.",
+	"exposed":             "No boundary: reached from everywhere, no member acts as its entry.",
+	"spread":              "Spread: filed in several folders, one module scattered across the tree.",
+	"history-crossed":     "Changes together: the same commits keep touching this community and another.",
+	"history-loose":       "Never as a whole: its members change with other code more than with each other.",
+	"ownership-split":     "Two groups: the people changing it split into groups who never touch the same files.",
+	"ownership-scattered": "Work spans it: one regular contributor's work spreads over this community and several others, none dominant.",
 }
 
 // issueLabel gives the words of the pill for an issue kind.
