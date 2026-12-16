@@ -93,6 +93,31 @@ func pathInDiff(named, prefix string) string {
 	return named[len(prefix):]
 }
 
+// Renames reads the files the working tree holds under another name than at
+// a revision: the name at the revision, from the root of the repository,
+// gives the name now.
+func (git *GitRepository) Renames(since string) (map[string]string, error) {
+	out, err := git.output("diff", "--no-color", "--no-ext-diff", "-M", "--name-status", "-z", since, "--")
+	if err != nil {
+		return nil, err
+	}
+	renames := map[string]string{}
+	fields := strings.Split(out, "\x00")
+	for i := 0; i < len(fields); i++ {
+		status := fields[i]
+		switch {
+		case strings.HasPrefix(status, "R") || strings.HasPrefix(status, "C"):
+			if i+2 < len(fields) && strings.HasPrefix(status, "R") {
+				renames[fields[i+1]] = fields[i+2]
+			}
+			i += 2
+		case status != "":
+			i++
+		}
+	}
+	return renames, nil
+}
+
 // CommitsBetween lists the full hashes of the commits reachable from to and
 // not from from: the commits of a branch since it left its base.
 func (git *GitRepository) CommitsBetween(from, to string) ([]string, error) {

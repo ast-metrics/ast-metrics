@@ -34,6 +34,13 @@ func TestChangedLinesSaysWhereTheChangeWrote(t *testing.T) {
 	if !reflect.DeepEqual(changed, want) {
 		t.Errorf("changed = %v, want %v", changed, want)
 	}
+	renames, err := (&GitRepository{Path: repo.path}).Renames("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"moved.txt": "elsewhere.txt"}; !reflect.DeepEqual(renames, want) {
+		t.Errorf("renames = %v, want %v", renames, want)
+	}
 }
 
 func TestSpanOfHunk(t *testing.T) {

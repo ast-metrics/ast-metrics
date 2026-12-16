@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/ast-metrics/ast-metrics/internal/analyzer"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
@@ -66,6 +67,9 @@ type Result struct {
 	Regressions        []Finding `json:"regressions"`
 	Improvements       []Finding `json:"improvements"`
 	Gate               string    `json:"gate"`
+	// Footprint is what the change does to the communities of the code,
+	// nil when they could not be read.
+	Footprint *analyzer.CommunityFootprint `json:"footprint,omitempty"`
 }
 
 // Options gathers every threshold used by the review. Defaults are the

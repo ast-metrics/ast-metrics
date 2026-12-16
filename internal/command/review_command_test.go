@@ -118,3 +118,91 @@ func TestReviewDoesNotBlameAFunctionTheChangeDidNotWrite(t *testing.T) {
 	writeIn(t, dir, "src/Bill.php", class("Billing", complex+"\n"+strings.Replace(complex, "compute", "estimate", 1)))
 	assert.Equal(t, []string{"Billing::estimate"}, blamed())
 }
+
+// The review says where the change lands among the communities: a module it
+// makes depend on another for the first time, and two modules it touches
+// together that the history of the year never touched together. The commits
+// of the branch are the change itself, not its history.
+func TestReviewToldWhereTheChangeLandsAmongTheCommunities(t *testing.T) {
+	module := func(namespace string, extra map[string]string) map[string]string {
+		uses := map[string][]string{"A": {"B", "C"}, "B": {"C", "D"}, "C": {"D"}, "D": {}}
+		files := map[string]string{}
+		for _, name := range []string{"A", "B", "C", "D"} {
+			source := "<?php\nnamespace App\\" + namespace + ";\n\n"
+			params := []string{}
+			for i, used := range uses[name] {
+				source += "use App\\" + namespace + "\\" + used + ";\n"
+				params = append(params, fmt.Sprintf("%s $p%d", used, i))
+			}
+			if other, ok := extra[name]; ok {
+				source += "use " + other + ";\n"
+				params = append(params, other[strings.LastIndex(other, "\\")+1:]+" $other")
+			}
+			source += "\nfinal class " + name + "\n{\n    public function __construct(" + strings.Join(params, ", ") + ") {}\n}\n"
+			files["src/"+namespace+"/"+name+".php"] = source
+		}
+		return files
+	}
+	dir := t.TempDir()
+	write := func(files map[string]string) {
+		for path, source := range files {
+			writeIn(t, dir, path, source)
+		}
+	}
+	inRepository(t, dir, "init", "-q", "-b", "main")
+	// Both modules are written, then worked on, never together.
+	for _, namespace := range []string{"Billing", "Shipping"} {
+		write(module(namespace, nil))
+		inRepository(t, dir, "add", "-A")
+		inRepository(t, dir, "commit", "-qm", namespace)
+	}
+	for i := 0; i < 10; i++ {
+		for _, namespace := range []string{"Billing", "Shipping"} {
+			for _, name := range []string{"A", "B"} {
+				path := filepath.Join(dir, "src", namespace, name+".php")
+				f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+				require.NoError(t, err)
+				fmt.Fprintf(f, "// %d\n", i)
+				require.NoError(t, f.Close())
+			}
+			inRepository(t, dir, "commit", "-qam", fmt.Sprintf("%s %d", namespace, i))
+		}
+	}
+	// The branch touches them together, again and again.
+	inRepository(t, dir, "checkout", "-qb", "feature")
+	for i := 0; i < 6; i++ {
+		for _, path := range []string{"src/Billing/C.php", "src/Shipping/C.php"} {
+			f, err := os.OpenFile(filepath.Join(dir, path), os.O_APPEND|os.O_WRONLY, 0)
+			require.NoError(t, err)
+			fmt.Fprintf(f, "// branch %d\n", i)
+			require.NoError(t, f.Close())
+		}
+		inRepository(t, dir, "commit", "-qam", fmt.Sprintf("together %d", i))
+	}
+	// And Billing starts using Shipping.
+	write(map[string]string{"src/Billing/A.php": module("Billing", map[string]string{"A": `App\Shipping\D`})["src/Billing/A.php"]})
+
+	config := configuration.NewConfiguration()
+	require.NoError(t, config.SetSourcesToAnalyzePath([]string{filepath.Join(dir, "src")}))
+	var out bytes.Buffer
+	cmd := NewReviewCommand(config, &out, []engine.Engine{&php.PhpRunner{}})
+	cmd.BaseRef, cmd.Format = "main", "json"
+	require.NoError(t, cmd.Execute())
+	var result struct {
+		Regressions []struct{ Rule, File, Message string } `json:"regressions"`
+		Footprint   struct {
+			Touched []struct{ Name string } `json:"touched"`
+			Pairs   int                     `json:"pairs"`
+		} `json:"footprint"`
+	}
+	require.NoError(t, json.Unmarshal(out.Bytes(), &result), out.String())
+	told := map[string]string{}
+	for _, regression := range result.Regressions {
+		if strings.HasPrefix(regression.Rule, "community.") {
+			told[regression.Rule] = regression.File + ": " + regression.Message
+		}
+	}
+	assert.Equal(t, "src/Billing/A.php: Billing now depends on Shipping, which it did not use before: A uses D.", told["community.crossing"])
+	assert.Equal(t, "src/Billing/A.php: The change touches Billing and Shipping together, which no commit did this year (11 and 11 commits touched each).", told["community.unprecedented"])
+	assert.Len(t, result.Footprint.Touched, 2)
+}

@@ -184,6 +184,9 @@ func (r *Result) Text(maxFindings int) string {
 	for _, d := range r.metricDeltas() {
 		b.WriteString("- " + d.icon() + d.describe() + "\n")
 	}
+	if lines := r.footprintLines(); len(lines) > 0 {
+		b.WriteString("\n" + strings.Join(lines, "\n") + "\n")
+	}
 
 	if len(r.Regressions) > 0 {
 		b.WriteString("\nRegressions:\n")
@@ -224,6 +227,9 @@ func (r *Result) Markdown(maxFindings int) string {
 	b.WriteString("\n### Summary\n\n")
 	for _, d := range r.metricDeltas() {
 		b.WriteString("- " + d.icon() + "**" + d.describe() + "**\n")
+	}
+	if lines := r.footprintLines(); len(lines) > 0 {
+		b.WriteString("\n" + escapeMarkdown(strings.Join(lines, "\n\n")) + "\n")
 	}
 
 	if len(r.Regressions) > 0 {
