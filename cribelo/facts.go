@@ -26,7 +26,7 @@ import (
 // and says so plainly.
 type Fact struct {
 	// Kind is one of cycle, signature, history, coverage, dependency,
-	// library, clone, api.
+	// library, clone, api, cochange.
 	Kind string `json:"kind"`
 	// Path is the changed file the fact is about.
 	Path string `json:"path"`
@@ -62,11 +62,12 @@ const (
 	FactAPI        = "api"
 	FactHistory    = "history"
 	FactCoverage   = "coverage"
+	FactCoChange   = "cochange"
 )
 
 // factOrder is the order facts are shown in: what breaks the structure
 // first, what callers feel next, what was left behind last.
-var factOrder = map[string]int{FactCycle: 0, FactSignature: 1, FactHistory: 2, FactDependency: 3, FactLibrary: 4, FactClone: 5, FactAPI: 6, FactCoverage: 7}
+var factOrder = map[string]int{FactCycle: 0, FactSignature: 1, FactHistory: 2, FactDependency: 3, FactLibrary: 4, FactClone: 5, FactAPI: 6, FactCoverage: 7, FactCoChange: 8}
 
 // graphs holds the dependency graph of the project after the change and
 // the graph as it was before it, both keyed by repository-relative path.
