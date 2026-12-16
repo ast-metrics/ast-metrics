@@ -184,6 +184,7 @@ func historyOf(commits map[string]*historyCommit, cm *CommunityMetrics, g *unitG
 	if multi > 0 {
 		cm.HistoryAgreement = float64(agreeing) / float64(multi)
 	}
+	cm.coChanges = pairs
 	for id, c := range byID {
 		c.HistoryCommits = perCommunity[id]
 		c.HistoryMultiFileCommits = multiPerCommunity[id]
