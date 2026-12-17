@@ -109,6 +109,9 @@ type CommunityMetrics struct {
 	// spreads over many communities, none dominant, the busiest first; nil
 	// unless enough of the others keep to one community.
 	ScatteredWork []ScatteredWork
+	// coChanges counts, per pair of communities, the shared kernel left
+	// out, the commits of the year touching both, in both directions.
+	coChanges map[string]map[string]int
 }
 
 // Community is a group of units that depend on each other more than on the
