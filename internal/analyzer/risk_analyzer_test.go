@@ -10,15 +10,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestGetRiskIsOneAtTheCornerAndZeroAtTheOrigin(t *testing.T) {
-	ra := NewRiskAnalyzer()
-	assert.InDelta(t, 1, ra.GetRisk(1, 1), 1e-9)
-	assert.Equal(t, 0.0, ra.GetRisk(0, 0))
+func TestNearCornerIsOneAtTheCornerAndZeroAtTheOrigin(t *testing.T) {
+	assert.InDelta(t, 1, nearCorner(1, 1), 1e-9)
+	assert.Equal(t, 0.0, nearCorner(0, 0))
 	// one axis at its top, the other at its bottom: distance 1, risk 0
-	assert.Equal(t, 0.0, ra.GetRisk(1, 0))
-	assert.InDelta(t, 1-math.Sqrt(0.5), ra.GetRisk(0.5, 0.5), 1e-9)
+	assert.Equal(t, 0.0, nearCorner(1, 0))
+	assert.InDelta(t, 1-math.Sqrt(0.5), nearCorner(0.5, 0.5), 1e-9)
 	// ranks out of range are clamped
-	assert.InDelta(t, 1, ra.GetRisk(2, 3), 1e-9)
+	assert.InDelta(t, 1, nearCorner(2, 3), 1e-9)
 }
 
 func TestRankOfSharesTiesAndKeepsZeroAtZero(t *testing.T) {

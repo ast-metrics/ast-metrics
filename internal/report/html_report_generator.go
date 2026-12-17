@@ -1188,6 +1188,16 @@ func (v *HtmlReportGenerator) RegisterFilters() {
 		return pongo2.AsSafeValue(communityFilesJSON(cm)), nil
 	})
 
+	// communityMapLayers lays out the layers the community map can be tinted
+	// with, as JSON. Usage: {{ currentView|communityMapLayers }}
+	pongo2.RegisterFilter("communityMapLayers", func(in *pongo2.Value, param *pongo2.Value) (out *pongo2.Value, err *pongo2.Error) {
+		view, ok := in.Interface().(analyzer.Aggregated)
+		if !ok {
+			return pongo2.AsSafeValue("[]"), nil
+		}
+		return pongo2.AsSafeValue(communityMapLayersJSON(view.Community, view.ConcernedFiles)), nil
+	})
+
 	// communityFreeze reads the state of the no_cross_community_dependencies
 	// rule off the evaluation. Usage: {% set freeze = projectAggregated.Evaluation|communityFreeze %}
 	pongo2.RegisterFilter("communityFreeze", func(in *pongo2.Value, param *pongo2.Value) (out *pongo2.Value, err *pongo2.Error) {

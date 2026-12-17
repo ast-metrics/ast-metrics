@@ -5,28 +5,31 @@ import "strings"
 // CommunitiesExport is the community analysis laid out for a reader that did
 // not see the report: the JSON report and the MCP tools both serve it.
 type CommunitiesExport struct {
-	Verdict          string                   `json:"verdict"`
-	Granularity      string                   `json:"granularity"`
-	Root             string                   `json:"root,omitempty"`
-	CommunitiesCount int                      `json:"communitiesCount"`
-	LargestSize      int                      `json:"largestSize"`
-	UnitsGrouped     int                      `json:"unitsGrouped"`
-	UnitsIsolated    int                      `json:"unitsIsolated"`
-	InternalShare    float64                  `json:"internalShare"`
-	SharedShare      float64                  `json:"sharedShare"`
-	CrossShare       float64                  `json:"crossShare"`
-	Modularity       float64                  `json:"modularity"`
-	Confidence       float64                  `json:"confidence"`
-	LargestCycle     int                      `json:"largestCycle"`
-	CohesiveCount    int                      `json:"cohesiveCount"`
-	HistoryAvailable bool                     `json:"historyAvailable"`
-	HistoryCommits   int                      `json:"historyCommits"`
-	HistoryAgreement float64                  `json:"historyAgreement"`
-	Communities      []CommunityExport        `json:"communities"`
-	Edges            []CommunityEdgeExport    `json:"edges"`
-	Cycles           [][]string               `json:"cycles"`
-	Findings         []CommunityFindingExport `json:"findings"`
-	Actions          []CommunityActionExport  `json:"actions"`
+	Verdict          string  `json:"verdict"`
+	Granularity      string  `json:"granularity"`
+	Root             string  `json:"root,omitempty"`
+	CommunitiesCount int     `json:"communitiesCount"`
+	LargestSize      int     `json:"largestSize"`
+	UnitsGrouped     int     `json:"unitsGrouped"`
+	UnitsIsolated    int     `json:"unitsIsolated"`
+	InternalShare    float64 `json:"internalShare"`
+	SharedShare      float64 `json:"sharedShare"`
+	CrossShare       float64 `json:"crossShare"`
+	Modularity       float64 `json:"modularity"`
+	Confidence       float64 `json:"confidence"`
+	LargestCycle     int     `json:"largestCycle"`
+	CohesiveCount    int     `json:"cohesiveCount"`
+	HistoryAvailable bool    `json:"historyAvailable"`
+	HistoryCommits   int     `json:"historyCommits"`
+	HistoryAgreement float64 `json:"historyAgreement"`
+	// ScatteredWork is the work of regular contributors spreading over many
+	// communities, none dominant; contributors are counted, never named.
+	ScatteredWork []ScatteredWorkExport    `json:"scatteredWork,omitempty"`
+	Communities   []CommunityExport        `json:"communities"`
+	Edges         []CommunityEdgeExport    `json:"edges"`
+	Cycles        [][]string               `json:"cycles"`
+	Findings      []CommunityFindingExport `json:"findings"`
+	Actions       []CommunityActionExport  `json:"actions"`
 	// Blocks group the communities at a coarser grain, the zoomed-out map;
 	// BlockEdges are the dependencies between them. Absent when there is
 	// nothing to zoom out to.
@@ -91,6 +94,21 @@ type CommunityExport struct {
 	HistoryCommits  int              `json:"historyCommits"`
 	HistoryCohesion float64          `json:"historyCohesion"`
 	ChangesWith     []CoChangeExport `json:"changesWith,omitempty"`
+	// OwnerGroups are the groups of people who changed the community this
+	// year without ever touching the same file, the busiest first.
+	OwnerGroups []OwnerGroupExport `json:"ownerGroups,omitempty"`
+}
+
+type OwnerGroupExport struct {
+	People  int `json:"people"`
+	Commits int `json:"commits"`
+	Files   int `json:"files"`
+}
+
+type ScatteredWorkExport struct {
+	Communities []string `json:"communities"`
+	Commits     int      `json:"commits"`
+	TopShare    float64  `json:"topShare"`
 }
 
 type CoChangeExport struct {
@@ -213,6 +231,9 @@ func ExportCommunities(cm *CommunityMetrics, withMembers bool) *CommunitiesExpor
 		for _, cc := range c.ChangesWith {
 			item.ChangesWith = append(item.ChangesWith, CoChangeExport{ID: cc.ID, Name: cc.Name, Commits: cc.Commits, Share: cc.Share})
 		}
+		for _, g := range c.OwnerGroups {
+			item.OwnerGroups = append(item.OwnerGroups, OwnerGroupExport{People: g.People, Commits: g.Commits, Files: g.Files})
+		}
 		for _, s := range c.Namespaces {
 			item.Namespaces = append(item.Namespaces, NamespaceShareExport{Namespace: s.Namespace, Count: s.Count, Share: s.Share})
 		}
@@ -228,6 +249,9 @@ func ExportCommunities(cm *CommunityMetrics, withMembers bool) *CommunitiesExpor
 			item.Border = c.Border
 		}
 		export.Communities = append(export.Communities, item)
+	}
+	for _, s := range cm.ScatteredWork {
+		export.ScatteredWork = append(export.ScatteredWork, ScatteredWorkExport{Communities: s.Communities, Commits: s.Commits, TopShare: s.TopShare})
 	}
 	for _, e := range cm.Edges {
 		export.Edges = append(export.Edges, CommunityEdgeExport{From: e.From, To: e.To, Weight: e.Weight, InCycle: e.InCycle, Back: e.Back, Shared: e.Shared})

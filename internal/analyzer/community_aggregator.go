@@ -105,6 +105,10 @@ type CommunityMetrics struct {
 	HistoryAvailable bool
 	HistoryCommits   int
 	HistoryAgreement float64
+	// ScatteredWork lists the regular contributors whose work of the year
+	// spreads over many communities, none dominant, the busiest first; nil
+	// unless enough of the others keep to one community.
+	ScatteredWork []ScatteredWork
 }
 
 // Community is a group of units that depend on each other more than on the
@@ -187,6 +191,11 @@ type Community struct {
 	HistoryMultiFileCommits int
 	HistoryCohesion         float64
 	ChangesWith             []CommunityCoChange
+	// OwnerGroups splits the people who changed the community this year
+	// into the groups a file they both changed links, the busiest first,
+	// passers-by left out: two groups never changed the same file. Nil when
+	// the community has too few commits to tell.
+	OwnerGroups []OwnerGroup
 }
 
 // NamespaceShare is the part of a community drawn from one namespace.
@@ -256,7 +265,8 @@ type CommunityEdge struct {
 // CommunityFinding is an observation about the communities, in plain words.
 type CommunityFinding struct {
 	// Kind is one of "cycle", "shared", "shared-leak", "exposed", "split",
-	// "spread", "layered", "bridge", "history-crossed", "history-loose".
+	// "spread", "layered", "bridge", "history-crossed", "history-loose",
+	// "ownership-split", "ownership-scattered".
 	Kind string
 	// Title states the observation; Detail gives the figures behind it and
 	// what it usually means.
@@ -585,10 +595,12 @@ func computeCommunities(g *unitGraph, aggregate *Aggregated) *CommunityMetrics {
 	borderOfCommunities(cm, g, shared)
 	cm.Blocks, cm.BlockEdges = blocksOf(cm)
 	ownersOfCommunities(aggregate, cm, g)
-	historyOf(aggregate, cm, g)
+	commits := historyCommitsOf(aggregate, cm, g)
+	historyOf(commits, cm, g)
+	ownershipOf(commits, cm)
 	// The verdict reads the history: it waits for it.
 	cm.Verdict, cm.VerdictNote = verdictOf(cm)
-	cm.Findings = withHistoryFindings(findingsOf(cm, g, weights), historyFindingsOf(cm))
+	cm.Findings = withHistoryFindings(findingsOf(cm, g, weights), append(historyFindingsOf(cm), ownershipFindingsOf(cm)...))
 	issuesOfCommunities(cm)
 	cm.Actions = actionsOf(cm)
 
@@ -1962,7 +1974,7 @@ func verdictOf(cm *CommunityMetrics) (string, string) {
 // community itself: it is caught in a cycle, has no boundary, is scattered,
 // changes with another or never as a whole. A split folder, a bridge class
 // or a leaking kernel name a community without it being at fault.
-var communityIssueKinds = map[string]bool{"cycle": true, "exposed": true, "spread": true, "history-crossed": true, "history-loose": true}
+var communityIssueKinds = map[string]bool{"cycle": true, "exposed": true, "spread": true, "history-crossed": true, "history-loose": true, "ownership-split": true, "ownership-scattered": true}
 
 // issuesOfCommunities flags each community with the kinds of the findings
 // about it, in the order of the findings, so the table can tell at a glance

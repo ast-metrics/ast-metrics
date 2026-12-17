@@ -27,6 +27,13 @@
     .community-map.is-zoomed .cm-edge { stroke-opacity: 0.12; }
     .community-map.is-zoomed .cm-edge.in-focus { stroke-opacity: 0.85; }
     .community-map.is-zoomed .cm-shared { opacity: 1; }
+    .map-layer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.75rem; }
+    .map-layer-bar[hidden] { display: none; }
+    .map-layer-label { font-size: 0.75rem; color: #64748b; }
+    .map-layer-legend[hidden] { display: none; }
+    .map-layer-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; font-size: 0.75rem; color: #475569; }
+    .map-layer-legend .swatch { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 3px; border: 1px solid #e2e8f0; vertical-align: -2px; margin-right: 0.3rem; }
+    .map-layer-legend .note { color: #64748b; flex-basis: 100%; }
     .community-map-layout { display: flex; gap: 1.25rem; align-items: flex-start; }
     .community-folders { width: 17rem; flex-shrink: 0; border-left: 1px solid #f1f5f9; padding-left: 1.25rem; max-height: 720px; overflow-y: auto; }
     .community-folders-head { display: flex; flex-direction: column; gap: 0.15rem; margin-bottom: 0.75rem; }
@@ -130,7 +137,7 @@
     .community-map .cm-block:focus-visible rect:first-child { stroke: #2563eb; }
     .map-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     .finding-kind--exposed { background: #fff7ed; color: #c2410c; }
-    .finding-kind--history-crossed, .finding-kind--history-loose { background: #f0fdfa; color: #0f766e; }
+    .finding-kind--history-crossed, .finding-kind--history-loose, .finding-kind--ownership-split, .finding-kind--ownership-scattered { background: #f0fdfa; color: #0f766e; }
     .thin-bar { height: 4px; border-radius: 999px; background: #e8ecf1; overflow: hidden; margin: 0.3rem 0 0.2rem; }
     .thin-bar > span { display: block; height: 100%; }
     .thin-bar--good > span { background: #22c55e; }
@@ -378,7 +385,15 @@
             <div class="community-folders-tree" id="community-folders-tree"></div>
         </aside>
     </div>
+    <div class="map-layer-bar" id="map-layer-bar" hidden>
+        <span class="map-layer-label">Lay over the map</span>
+        <div class="seg" role="tablist" aria-label="Layer laid over the map" id="map-layer">
+            <button role="tab" class="seg-item seg-item--active" data-map-layer="" aria-selected="true">Nothing</button>
+        </div>
+        <div id="map-layer-legend" class="map-layer-legend" hidden></div>
+    </div>
     <p id="map-caption" class="map-caption" aria-live="polite"></p>
+    <script id="data-community-layers" type="application/json">{{ currentView|communityMapLayers }}</script>
     {% if cm.Blocks|length > 0 %}<div id="community-blocks-src" hidden>{{ cm|communityBlocks }}</div>{% endif %}
     <div id="zoom-table" class="zoom-table" style="display:none"></div>
     <div class="start-strip" id="actions-card">
@@ -434,8 +449,8 @@
         {% for f in cm.Findings %}
         {% if forloop.Counter == 7 %}<details class="more-findings"><summary>{% with cm.Findings|length as n %}Show {{ n - 6 }} more{% endwith %}</summary>{% endif %}
         <div class="finding" id="finding-{{ forloop.Counter }}">
-            <span class="finding-kind finding-kind--{{ f.Kind }}" tabindex="0" data-tip="{% if f.Kind == "cycle" %}Communities that reach each other through their dependencies: none can be changed, tested or extracted alone.{% elif f.Kind == "shared" %}The classes the whole codebase leans on, set aside from every community.{% elif f.Kind == "shared-leak" %}The shared kernel depends on the code that uses it: those references should be inverted or moved out, or the kernel cannot change alone.{% elif f.Kind == "split" %}A folder whose classes fall in several communities: its name promises a unit the dependencies do not form.{% elif f.Kind == "spread" %}A community filed in several folders: one module scattered across the tree.{% elif f.Kind == "layered" %}The namespaces name layers (controllers, repositories…) while the dependencies group the code by feature: the folders and the modules disagree.{% elif f.Kind == "bridge" %}A class carrying most of the traffic between two communities: the seam between them.{% elif f.Kind == "exposed" %}A community reached from everywhere: no member acts as its entry, so it has no real boundary.{% elif f.Kind == "history-crossed" %}Two communities the same commits keep touching: the way people work disagrees with the boundary.{% elif f.Kind == "history-loose" %}A community whose members change with other code more than with each other: it is not worked on as one thing.{% else %}{{ f.Kind }}{% endif %}">
-                {% if f.Kind == "cycle" %}cycle{% elif f.Kind == "shared" %}shared kernel{% elif f.Kind == "shared-leak" %}kernel leak{% elif f.Kind == "split" %}split folder{% elif f.Kind == "spread" %}spread{% elif f.Kind == "layered" %}layers vs features{% elif f.Kind == "bridge" %}bridge{% elif f.Kind == "exposed" %}no boundary{% elif f.Kind == "history-crossed" %}changes together{% elif f.Kind == "history-loose" %}never as a whole{% else %}{{ f.Kind }}{% endif %}
+            <span class="finding-kind finding-kind--{{ f.Kind }}" tabindex="0" data-tip="{% if f.Kind == "cycle" %}Communities that reach each other through their dependencies: none can be changed, tested or extracted alone.{% elif f.Kind == "shared" %}The classes the whole codebase leans on, set aside from every community.{% elif f.Kind == "shared-leak" %}The shared kernel depends on the code that uses it: those references should be inverted or moved out, or the kernel cannot change alone.{% elif f.Kind == "split" %}A folder whose classes fall in several communities: its name promises a unit the dependencies do not form.{% elif f.Kind == "spread" %}A community filed in several folders: one module scattered across the tree.{% elif f.Kind == "layered" %}The namespaces name layers (controllers, repositories…) while the dependencies group the code by feature: the folders and the modules disagree.{% elif f.Kind == "bridge" %}A class carrying most of the traffic between two communities: the seam between them.{% elif f.Kind == "exposed" %}A community reached from everywhere: no member acts as its entry, so it has no real boundary.{% elif f.Kind == "history-crossed" %}Two communities the same commits keep touching: the way people work disagrees with the boundary.{% elif f.Kind == "history-loose" %}A community whose members change with other code more than with each other: it is not worked on as one thing.{% elif f.Kind == "ownership-split" %}A community the people changing it split between them: groups who never touch the same files, as if it were two modules.{% elif f.Kind == "ownership-scattered" %}Work that spreads over many communities with none dominant, while other people keep to one: the work follows other boundaries than the dependencies.{% else %}{{ f.Kind }}{% endif %}">
+                {% if f.Kind == "cycle" %}cycle{% elif f.Kind == "shared" %}shared kernel{% elif f.Kind == "shared-leak" %}kernel leak{% elif f.Kind == "split" %}split folder{% elif f.Kind == "spread" %}spread{% elif f.Kind == "layered" %}layers vs features{% elif f.Kind == "bridge" %}bridge{% elif f.Kind == "exposed" %}no boundary{% elif f.Kind == "history-crossed" %}changes together{% elif f.Kind == "history-loose" %}never as a whole{% elif f.Kind == "ownership-split" %}two groups{% elif f.Kind == "ownership-scattered" %}work spans it{% else %}{{ f.Kind }}{% endif %}
             </span>
             <div class="min-w-0">
                 <div class="finding-title">{{ f.Title }}</div>
@@ -777,6 +792,7 @@
         edges = Array.prototype.slice.call(svg.querySelectorAll('.cm-edge'));
         boxes = Array.prototype.slice.call(svg.querySelectorAll('.cm-box'));
         applyMode();
+        applyLayer();
         boxes.forEach(function (b) {
             b.addEventListener('mouseenter', function () { focus(b.getAttribute('data-id')); });
             b.addEventListener('mouseleave', blur);
@@ -792,6 +808,79 @@
                 b.addEventListener('click', open);
                 b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
             }
+        });
+    }
+    // ---- Layers: a measure of the history laid over the communities ------
+    // The report computes the tint of every community; the page only swaps
+    // the fill of the boxes, on whichever map is drawn.
+    var mapLayers = JSON.parse(document.getElementById('data-community-layers').textContent || '[]');
+    var mapLayer = '';
+    var layerControl = document.getElementById('map-layer');
+    var layerBar = document.getElementById('map-layer-bar');
+    var layerLegend = document.getElementById('map-layer-legend');
+    function applyLayer() {
+        var layer = null;
+        var local = svg.hasAttribute('data-local-ids');
+        if (!local) mapLayers.forEach(function (l) { if (l.key === mapLayer) layer = l; });
+        boxes.forEach(function (b) {
+            var card = b.querySelector('rect');
+            if (!card) return;
+            if (!card.hasAttribute('data-fill')) card.setAttribute('data-fill', card.getAttribute('fill'));
+            var id = b.getAttribute('data-id');
+            var tint = layer && layer.tints[id];
+            card.setAttribute('fill', tint || card.getAttribute('data-fill'));
+            var title = b.querySelector('title.cm-layer-title');
+            if (!layer || !layer.texts[id]) { if (title) title.remove(); return; }
+            if (!title) {
+                title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+                title.setAttribute('class', 'cm-layer-title');
+                (b.querySelector('g') || b).insertBefore(title, (b.querySelector('g') || b).firstChild);
+            }
+            title.textContent = layer.label + ': ' + layer.texts[id];
+        });
+        if (!layerLegend) return;
+        layerLegend.hidden = !layer && !(local && mapLayer);
+        layerLegend.innerHTML = '';
+        if (local && mapLayer) {
+            layerLegend.textContent = 'This folder is drawn with the communities its code forms on its own: the layers read the communities of the whole project, and are not laid over it.';
+            return;
+        }
+        if (!layer) return;
+        layer.legend.forEach(function (item) {
+            var span = document.createElement('span');
+            var swatch = document.createElement('span');
+            swatch.className = 'swatch';
+            swatch.style.background = item.tint;
+            span.appendChild(swatch);
+            span.appendChild(document.createTextNode(item.label));
+            layerLegend.appendChild(span);
+        });
+        var note = document.createElement('span');
+        note.className = 'note';
+        note.textContent = layer.note;
+        layerLegend.appendChild(note);
+    }
+    if (layerControl && mapLayers.length) {
+        mapLayers.forEach(function (l) {
+            var button = document.createElement('button');
+            button.setAttribute('role', 'tab');
+            button.className = 'seg-item';
+            button.setAttribute('data-map-layer', l.key);
+            button.setAttribute('aria-selected', 'false');
+            button.textContent = l.label;
+            layerControl.appendChild(button);
+        });
+        layerBar.hidden = false;
+        layerControl.querySelectorAll('[data-map-layer]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                mapLayer = button.getAttribute('data-map-layer');
+                applyLayer();
+                layerControl.querySelectorAll('[data-map-layer]').forEach(function (other) {
+                    var active = other === button;
+                    other.classList.toggle('seg-item--active', active);
+                    other.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+            });
         });
     }
     function focus(id) {
@@ -1179,6 +1268,7 @@
         });
         var edges = local.e.map(function (e) { return { from: String(e[0]), to: String(e[1]), weight: e[2], back: !!e[3] }; });
         return {
+            local: true,
             boxes: boxes, edges: edges, kernel: kernel, verdict: local.v, unitCount: local.u,
             kernelNote: kernel ? kernel.size + ' ' + unitWord + ' of this folder form its own shared kernel: ' + (kernel.hint || '') : '',
             caption: 'Linked to no other community of the folder'
@@ -1482,6 +1572,9 @@
         // the zoom on a folder is drawn at the grain of the communities
         if (mapLevel !== 'communities') setLevel('communities');
         showLevelControl(false);
+        // the communities of a folder analysed on its own are not the
+        // project's: no layer of the project applies to them
+        if (spec.local) drawn.svg.setAttribute('data-local-ids', '');
         wrap.innerHTML = '';
         wrap.appendChild(drawn.svg);
         wire(drawn.svg);

@@ -1,8 +1,7 @@
 package analyzer
 
 import (
-	"math"
-	"slices"
+	"fmt"
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer/risk"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
@@ -57,29 +56,12 @@ const RiskHotspot = 0.7
 func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 	files := project.Combined.ConcernedFiles
 
-	commits := make([]float64, 0, len(files))
-	cyclomatics := make([]float64, 0, len(files))
-	classComplexities := make([]float64, 0, len(files))
-	for _, file := range files {
-		// The tests are scored, but against the code they test: they take no
-		// rank from it.
-		if file.GetIsTest() {
-			continue
-		}
-		commits = append(commits, float64(commitsOf(file)))
-		if c, ok := cyclomaticOf(file); ok {
-			cyclomatics = append(cyclomatics, c)
-		}
-		for _, class := range engine.GetClassesInFile(file) {
-			if c, ok := classComplexityOf(class); ok {
-				classComplexities = append(classComplexities, c)
-			}
-		}
-	}
-	churnRank := rankOf(commits)
-	cyclomaticRank := rankOf(cyclomatics)
-	classRank := rankOf(classComplexities)
-
+	churn := NewLayer("commits", LayerFile)
+	cyclomatic := NewLayer("cyclomatic complexity", LayerFile)
+	classComplexity := NewLayer("128 - maintainability index", LayerClass)
+	classOf := map[string]*pb.StmtClass{}
+	fileOfClass := map[string]string{}
+	isTest := map[string]bool{}
 	for _, file := range files {
 		if file.Stmts == nil {
 			file.Stmts = &pb.Stmts{}
@@ -87,24 +69,45 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 		if file.Stmts.Analyze == nil {
 			file.Stmts.Analyze = &pb.Analyze{}
 		}
-		churn := churnRank(float64(commitsOf(file)))
+		isTest[file.Path] = file.GetIsTest()
+		churn.Set(file.Path, float64(commitsOf(file)))
+		if c, ok := cyclomaticOf(file); ok {
+			cyclomatic.Set(file.Path, c)
+		}
+		for i, class := range engine.GetClassesInFile(file) {
+			if c, ok := classComplexityOf(class); ok {
+				key := fmt.Sprintf("%s\x00%d", file.Path, i)
+				classComplexity.Set(key, c)
+				fileOfClass[key] = file.Path
+				classOf[key] = class
+			}
+		}
+	}
+	// The tests are scored, but against the code they test: they take no
+	// rank from it.
+	notTest := func(path string) bool { return !isTest[path] }
+	churn = churn.Rank(notTest)
+	classRank := classComplexity.Rank(func(key string) bool { return notTest(fileOfClass[key]) })
 
-		score, scored := 0.0, false
-		for _, class := range engine.GetClassesInFile(file) {
-			complexity, ok := classComplexityOf(class)
-			if !ok {
-				continue
-			}
-			risk := v.GetRisk(churn, classRank(complexity))
-			class.Stmts.Analyze.Risk = &pb.Risk{Score: risk}
-			score, scored = max(score, risk), true
+	// A file declaring classes is as complex as its worst class; any other
+	// file, as its cyclomatic complexity.
+	complexity := classRank.Aggregate(LayerFile, func(key string) []string { return []string{fileOfClass[key]} }, AggregateMax)
+	for path, rank := range cyclomatic.Rank(notTest).Values {
+		if _, ok := complexity.Get(path); !ok {
+			complexity.Set(path, rank)
 		}
-		if !scored {
-			if complexity, ok := cyclomaticOf(file); ok {
-				score = v.GetRisk(churn, cyclomaticRank(complexity))
-			}
-		}
+	}
+	risk := Both("risk", churn, complexity)
+
+	for _, file := range files {
+		score, _ := risk.Get(file.Path)
 		file.Stmts.Analyze.Risk = &pb.Risk{Score: score}
+	}
+	// Each class gets the score it would give its file alone.
+	for key, class := range classOf {
+		fileChurn, _ := churn.Get(fileOfClass[key])
+		rank, _ := classRank.Get(key)
+		class.Stmts.Analyze.Risk = &pb.Risk{Score: nearCorner(fileChurn, rank)}
 	}
 
 	// Build suggestions for Combined and per language
@@ -189,51 +192,6 @@ func clamp01(v float64) float64 {
 		return 1
 	}
 	return v
-}
-
-// GetRisk returns one minus the distance from (churn, complexity), both ranks
-// in [0, 1], to the corner (1, 1), clamped to [0, 1]: 1 at the corner, 0 for
-// every point at least 1 away from it.
-func (v *RiskAnalyzer) GetRisk(churn, complexity float64) float64 {
-	h, c := 1-clamp01(churn), 1-clamp01(complexity)
-	risk := 1 - math.Sqrt(h*h+c*c)
-	if math.IsNaN(risk) {
-		return 0
-	}
-	return clamp01(risk)
-}
-
-// rankOf returns the rank of a value among the positive values, in (0, 1]:
-// the share of them below it, plus half the share of them equal to it. Tied
-// values take the middle of the ranks they share, so that the one commit most
-// files received this year ranks as ordinary, not as the top of a list where
-// it is the most common value. A unique largest value gets 1, and the rank
-// does not depend on the order of the values.
-//
-// Zero is the absence of what is measured, and gets 0. It is also left out
-// of the population: in a project where most files were not changed this
-// year, a file changed once would otherwise rank above all of them.
-func rankOf(values []float64) func(float64) float64 {
-	sorted := make([]float64, 0, len(values))
-	for _, v := range values {
-		if v > 0 {
-			sorted = append(sorted, v)
-		}
-	}
-	slices.Sort(sorted)
-	return func(x float64) float64 {
-		if x <= 0 || len(sorted) == 0 {
-			return 0
-		}
-		below, _ := slices.BinarySearch(sorted, x)
-		notAbove, _ := slices.BinarySearchFunc(sorted, x, func(e, t float64) int {
-			if e <= t {
-				return -1
-			}
-			return 1
-		})
-		return (float64(below) + float64(notAbove-below+1)/2) / float64(len(sorted))
-	}
 }
 
 func commitsOf(file *pb.File) int {
