@@ -39,3 +39,6 @@ classified_output
 .claude/
 .mcp.json
 CLAUDE.md
+
+# README demo tooling
+docs/gif/node_modules
