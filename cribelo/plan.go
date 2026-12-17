@@ -40,6 +40,14 @@ type Options struct {
 	// from, relative to the root; empty looks for one in the usual places,
 	// "none" reads none.
 	Coverage string
+	// CoChange states the files that usually change with a changed file
+	// and that the change leaves alone; the repository configuration may
+	// set it as well.
+	CoChange bool
+	// Knowledge blames the lines the files to read modify and states those
+	// left unchanged for a year or more by authors who no longer commit;
+	// the repository configuration may set it as well.
+	Knowledge bool
 	// Now is the reference time for history windows; zero means time.Now.
 	Now time.Time
 }
@@ -146,6 +154,12 @@ func Run(repo *Repo, opts Options) (*Plan, error) {
 	if opts.Coverage == "" {
 		opts.Coverage = config.Coverage
 	}
+	if config.CoChange {
+		opts.CoChange = true
+	}
+	if config.Knowledge {
+		opts.Knowledge = true
+	}
 	if opts.Now.IsZero() {
 		opts.Now = time.Now()
 	}
@@ -221,6 +235,13 @@ func Run(repo *Repo, opts Options) (*Plan, error) {
 		if !c.Binary && analyzedExtensions[strings.ToLower(path.Ext(c.Path))] {
 			measurable = true
 			break
+		}
+	}
+	var tracked map[string]bool
+	if opts.CoChange {
+		tracked = make(map[string]bool, len(kept))
+		for _, rel := range kept {
+			tracked[rel] = true
 		}
 	}
 	if !measurable {
@@ -337,6 +358,19 @@ func Run(repo *Repo, opts Options) (*Plan, error) {
 		}
 	}
 	plan.Facts = collectFacts(graphs, head, base, codeChanges, plan.Files, repo, mergeBase, opts.Now.Unix(), coverage)
+	if opts.CoChange {
+		exists := func(rel string) bool { return tracked[rel] }
+		plan.Facts = append(plan.Facts, coChangeFacts(repo, mergeBase, changes, exists, opts.Now.Unix(), DefaultCoChange)...)
+		sortFacts(plan.Facts)
+	}
+	if opts.Knowledge {
+		byPath := make(map[string]Change, len(codeChanges))
+		for _, c := range codeChanges {
+			byPath[c.Path] = c
+		}
+		plan.Facts = append(plan.Facts, knowledgeFacts(repo, mergeBase, plan.Files, byPath, opts.Now.Unix())...)
+		sortFacts(plan.Facts)
+	}
 	orderReads(plan, graphs.head.efferent, head, tests, budgetMinutes(opts))
 
 	readTests := map[string]bool{}
@@ -531,7 +565,7 @@ func gateFacts(kinds []string) ([]string, error) {
 }
 
 // factKinds lists the kinds a gate may be set on, in display order.
-var factKinds = []string{FactCycle, FactSignature, FactHistory, FactDependency, FactLibrary, FactClone, FactAPI, FactCoverage}
+var factKinds = []string{FactCycle, FactSignature, FactHistory, FactDependency, FactLibrary, FactClone, FactAPI, FactCoverage, FactCoChange, FactKnowledge}
 
 // gate applies the gate the options set: nothing when none is set, else
 // "failed" with one reason per breach, or "passed". The reading time is

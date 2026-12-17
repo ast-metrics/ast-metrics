@@ -23,7 +23,7 @@ type Config struct {
 	Top int `yaml:"top,omitempty"`
 	// FailOn lists the kinds of fact that fail the gate when the change
 	// states one: cycle, dependency, library, signature, api, clone,
-	// history, coverage. A list, or one comma-separated string.
+	// history, coverage, cochange, knowledge. A list, or one comma-separated string.
 	FailOn FactList `yaml:"fail_on,omitempty"`
 	// FailOver is the reading time of the whole change above which the
 	// gate fails, e.g. 1h or 45m.
@@ -39,6 +39,16 @@ type Config struct {
 	// (lcov, Cobertura, Clover or a Go profile); "none" reads none. Empty
 	// looks in the usual places.
 	Coverage string `yaml:"coverage,omitempty"`
+	// CoChange names, for a changed file, the file that came along in
+	// nearly every one of its recent commits and that the change leaves
+	// alone. Off by default: measured on real histories, the partner named
+	// was the one missing in fewer than half the cases.
+	CoChange bool `yaml:"co_change,omitempty"`
+	// Knowledge blames the lines the files to read modify, and says when
+	// none of them changed for a year or more and none of their authors
+	// committed in the past year. Off by default: it costs one git blame
+	// per file to read.
+	Knowledge bool `yaml:"knowledge,omitempty"`
 }
 
 // FactList is a list of fact kinds, written in YAML as a list or as one
