@@ -2,6 +2,7 @@ package analyzer
 
 import (
 	"math"
+	"slices"
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer/risk"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
@@ -31,85 +32,79 @@ func (v *RiskAnalyzer) DetectFileRisks(file *pb.File) []risk.RiskItem {
 	return items
 }
 
+// RiskHotspot is the score from which a file is a hotspot. The score is one
+// minus the distance to the corner where both ranks are 1, so 0.7 keeps the
+// files within 0.3 of it: when churn and complexity weigh alike, both ranked
+// 0.79 or more. On two independent ranks that is about 7% of the files changed
+// this year (a quarter of a disc of radius 0.3); on jenkins it is 28 files of
+// 175 changed, on drupal-core 55 of 558.
+const RiskHotspot = 0.7
+
+// Analyze scores every file by how far it sits from the corner where it is
+// both the most changed and the most complex file of the project, the way
+// churn-php does (https://github.com/bmitch/churn-php).
+//
+// The unit is the file, and the score stays in [0, 1]. Churn is the number of
+// commits of the year touching the file. Complexity is, for a file declaring
+// classes, the worst of its classes (128 minus the maintainability index), and
+// for any other file its cyclomatic complexity. A file declaring classes is
+// scored on its classes only, and each class gets its own score.
+//
+// Both axes are normalised by rank rather than by their maximum: one file
+// changed a hundred times more than the others would otherwise push every
+// other file to the origin of its axis. The ranks are taken among the files
+// that are not tests, see rankOf.
 func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
+	files := project.Combined.ConcernedFiles
 
-	var maxComplexity float64 = 0
-	var maxCyclomatic int32 = 0
-	var maxCommits int = 0
-
-	// get bounds
-	for _, file := range project.Combined.ConcernedFiles {
-		classes := engine.GetClassesInFile(file)
-
-		if file.Commits == nil {
+	commits := make([]float64, 0, len(files))
+	cyclomatics := make([]float64, 0, len(files))
+	classComplexities := make([]float64, 0, len(files))
+	for _, file := range files {
+		// The tests are scored, but against the code they test: they take no
+		// rank from it.
+		if file.GetIsTest() {
 			continue
 		}
-
-		commits := file.Commits.Commits
-
-		// OOP file
-		for _, class := range classes {
-			// Guard against nil pointers in class analysis
-			if class.Stmts == nil || class.Stmts.Analyze == nil || class.Stmts.Analyze.Maintainability == nil || class.Stmts.Analyze.Maintainability.MaintainabilityIndex == nil {
-				continue
-			}
-			maintainability := 128 - *class.Stmts.Analyze.Maintainability.MaintainabilityIndex
-			if maintainability > maxComplexity {
-				maxComplexity = maintainability
-			}
+		commits = append(commits, float64(commitsOf(file)))
+		if c, ok := cyclomaticOf(file); ok {
+			cyclomatics = append(cyclomatics, c)
 		}
-
-		// all files (procedural and OOP)
-		if file.Stmts != nil && file.Stmts.Analyze != nil && file.Stmts.Analyze.Complexity != nil && file.Stmts.Analyze.Complexity.Cyclomatic != nil {
-			cyclomatic := *file.Stmts.Analyze.Complexity.Cyclomatic
-			if cyclomatic > maxCyclomatic {
-				maxCyclomatic = cyclomatic
+		for _, class := range engine.GetClassesInFile(file) {
+			if c, ok := classComplexityOf(class); ok {
+				classComplexities = append(classComplexities, c)
 			}
-		}
-
-		if len(commits) > maxCommits {
-			maxCommits = len(commits)
 		}
 	}
+	churnRank := rankOf(commits)
+	cyclomaticRank := rankOf(cyclomatics)
+	classRank := rankOf(classComplexities)
 
-	// From https://github.com/bmitch/churn-php/blob/master/src/Result/Result.php
-	for _, file := range project.Combined.ConcernedFiles {
-
-		// Ensure analysis structures exist
+	for _, file := range files {
 		if file.Stmts == nil {
 			file.Stmts = &pb.Stmts{}
 		}
 		if file.Stmts.Analyze == nil {
 			file.Stmts.Analyze = &pb.Analyze{}
 		}
-		if file.Stmts.Analyze.Risk == nil {
-			file.Stmts.Analyze.Risk = &pb.Risk{Score: float64(0)}
-		}
+		churn := churnRank(float64(commitsOf(file)))
 
-		nbCommits := 0
-		if file.Commits != nil {
-			nbCommits = len(file.Commits.Commits)
-		}
-
-		// OOP objects. We put risk on classes, according to the maintainability index.
+		score, scored := 0.0, false
 		for _, class := range engine.GetClassesInFile(file) {
-
-			if class.Stmts == nil || class.Stmts.Analyze == nil || class.Stmts.Analyze.Maintainability == nil {
+			complexity, ok := classComplexityOf(class)
+			if !ok {
 				continue
 			}
-
-			risk := v.GetRisk(int32(maxCommits), maxComplexity, nbCommits, int(128-*class.Stmts.Analyze.Maintainability.MaintainabilityIndex))
-			file.Stmts.Analyze.Risk.Score += float64(risk)
+			risk := v.GetRisk(churn, classRank(complexity))
+			class.Stmts.Analyze.Risk = &pb.Risk{Score: risk}
+			score, scored = max(score, risk), true
 		}
-
-		// Procedural file. We put risk on the file itself, according to the cyclomatic complexity.
-		if file.Stmts == nil || file.Stmts.Analyze == nil || file.Stmts.Analyze.Complexity == nil {
-			continue
+		if !scored {
+			if complexity, ok := cyclomaticOf(file); ok {
+				score = v.GetRisk(churn, cyclomaticRank(complexity))
+			}
 		}
-
-		cyclo := *file.Stmts.Analyze.Complexity.Cyclomatic
-		risk := v.GetRisk(int32(maxCommits), float64(maxCyclomatic), nbCommits, int(cyclo))
-		file.Stmts.Analyze.Risk.Score += float64(risk)
+		file.Stmts.Analyze.Risk = &pb.Risk{Score: score}
 	}
 
 	// Build suggestions for Combined and per language
@@ -126,13 +121,13 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 				commits = len(f.Commits.Commits)
 			}
 			// Suggest hotspots
-			if risk >= 0.7 && commits >= 3 {
+			if risk >= RiskHotspot && commits >= 3 {
 				msg := "Refactor hotspot: " + f.Path
 				if !seen[msg] {
 					sugs = append(sugs, Suggestion{
-						Summary:  "Refactor hotspot",
-						Location: f.Path,
-						Why:      "High combined risk and frequent changes (>= 3 commits)",
+						Summary:             "Refactor hotspot",
+						Location:            f.Path,
+						Why:                 "High combined risk and frequent changes (>= 3 commits)",
 						DetailedExplanation: "This file exhibits both complexity and change frequency. Focus refactoring on complex or frequently modified parts, add tests, and reduce cyclomatic complexity.",
 					})
 					seen[msg] = true
@@ -148,9 +143,9 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 					msg := "Improve maintainability of " + name
 					if !seen[msg] {
 						sugs = append(sugs, Suggestion{
-							Summary:  "Improve maintainability",
-							Location: name,
-							Why:      "Maintainability Index below 65",
+							Summary:             "Improve maintainability",
+							Location:            name,
+							Why:                 "Maintainability Index below 65",
 							DetailedExplanation: "Refactor long methods, reduce nesting, and enhance cohesion. Consider splitting responsibilities and improving naming and tests.",
 						})
 						seen[msg] = true
@@ -163,9 +158,9 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 					msg := "Split complex functions in " + f.Path
 					if !seen[msg] {
 						sugs = append(sugs, Suggestion{
-							Summary:  "Split complex functions",
-							Location: f.Path,
-							Why:      "Cyclomatic complexity > 50 with frequent changes (>= 3 commits)",
+							Summary:             "Split complex functions",
+							Location:            f.Path,
+							Why:                 "Cyclomatic complexity > 50 with frequent changes (>= 3 commits)",
 							DetailedExplanation: "Identify the most complex functions and extract smaller, well-named functions. Aim to reduce decision points and increase readability.",
 						})
 						seen[msg] = true
@@ -196,34 +191,70 @@ func clamp01(v float64) float64 {
 	return v
 }
 
-func (v *RiskAnalyzer) GetRisk(maxCommits int32, maxComplexity float64, nbCommits int, complexity int) float64 {
-	// Guard against invalid bounds
-	mc := float64(maxCommits)
-	mx := maxComplexity
-
-	// Calculate distances from the top-right corner only on available axes
-	var normalizedHorizontalDistance float64
-	if mc > 0 {
-		h := mc - float64(nbCommits)
-		normalizedHorizontalDistance = h / mc
-	}
-	var normalizedVerticalDistance float64
-	if mx > 0 {
-		v := mx - float64(complexity)
-		normalizedVerticalDistance = v / mx
-	}
-
-	// Clamp to [0,1]
-	normalizedHorizontalDistance = clamp01(normalizedHorizontalDistance)
-	normalizedVerticalDistance = clamp01(normalizedVerticalDistance)
-
-	// Euclidean distance in normalized space
-	distanceFromTopRightCorner := math.Sqrt(normalizedHorizontalDistance*normalizedHorizontalDistance + normalizedVerticalDistance*normalizedVerticalDistance)
-
-	// Invert and clamp to [0,1]
-	risk := 1 - distanceFromTopRightCorner
-	if math.IsNaN(risk) || math.IsInf(risk, 0) {
+// GetRisk returns one minus the distance from (churn, complexity), both ranks
+// in [0, 1], to the corner (1, 1), clamped to [0, 1]: 1 at the corner, 0 for
+// every point at least 1 away from it.
+func (v *RiskAnalyzer) GetRisk(churn, complexity float64) float64 {
+	h, c := 1-clamp01(churn), 1-clamp01(complexity)
+	risk := 1 - math.Sqrt(h*h+c*c)
+	if math.IsNaN(risk) {
 		return 0
 	}
 	return clamp01(risk)
+}
+
+// rankOf returns the rank of a value among the positive values, in (0, 1]:
+// the share of them below it, plus half the share of them equal to it. Tied
+// values take the middle of the ranks they share, so that the one commit most
+// files received this year ranks as ordinary, not as the top of a list where
+// it is the most common value. A unique largest value gets 1, and the rank
+// does not depend on the order of the values.
+//
+// Zero is the absence of what is measured, and gets 0. It is also left out
+// of the population: in a project where most files were not changed this
+// year, a file changed once would otherwise rank above all of them.
+func rankOf(values []float64) func(float64) float64 {
+	sorted := make([]float64, 0, len(values))
+	for _, v := range values {
+		if v > 0 {
+			sorted = append(sorted, v)
+		}
+	}
+	slices.Sort(sorted)
+	return func(x float64) float64 {
+		if x <= 0 || len(sorted) == 0 {
+			return 0
+		}
+		below, _ := slices.BinarySearch(sorted, x)
+		notAbove, _ := slices.BinarySearchFunc(sorted, x, func(e, t float64) int {
+			if e <= t {
+				return -1
+			}
+			return 1
+		})
+		return (float64(below) + float64(notAbove-below+1)/2) / float64(len(sorted))
+	}
+}
+
+func commitsOf(file *pb.File) int {
+	if file == nil || file.Commits == nil {
+		return 0
+	}
+	return len(file.Commits.Commits)
+}
+
+func cyclomaticOf(file *pb.File) (float64, bool) {
+	if file == nil || file.Stmts == nil || file.Stmts.Analyze == nil || file.Stmts.Analyze.Complexity == nil || file.Stmts.Analyze.Complexity.Cyclomatic == nil {
+		return 0, false
+	}
+	return float64(*file.Stmts.Analyze.Complexity.Cyclomatic), true
+}
+
+// classComplexityOf reads the complexity of a class off its maintainability
+// index: 128 minus the index, the scale the risk has always used.
+func classComplexityOf(class *pb.StmtClass) (float64, bool) {
+	if class == nil || class.Stmts == nil || class.Stmts.Analyze == nil || class.Stmts.Analyze.Maintainability == nil || class.Stmts.Analyze.Maintainability.MaintainabilityIndex == nil {
+		return 0, false
+	}
+	return 128 - *class.Stmts.Analyze.Maintainability.MaintainabilityIndex, true
 }

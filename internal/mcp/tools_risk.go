@@ -11,7 +11,7 @@ import (
 
 func findRiskyCodeTool() mcp.Tool {
 	return mcp.NewTool("find_risky_code",
-		mcp.WithDescription("Find files and classes with the highest risk scores. Risk combines complexity, maintainability, coupling, and change frequency."),
+		mcp.WithDescription("Find files and classes with the highest risk scores. Risk, from 0 to 1, is how close a unit is to being both the most changed and the most complex of the project: its commits of the year and its complexity (128 minus the maintainability index of a class, the cyclomatic complexity of a file without classes), each ranked across the project. A file scores as its worst class. 0.7 and above is a hotspot."),
 		mcp.WithNumber("limit", mcp.Description("Maximum number of results (default: 20)")),
 		mcp.WithNumber("min_risk", mcp.Description("Minimum risk score threshold 0-1 (default: 0.1)")),
 		mcp.WithBoolean("force_refresh", mcp.Description("Force re-analysis ignoring cache")),
@@ -46,11 +46,11 @@ func handleFindRiskyCode(svc *AnalysisService) func(ctx context.Context, request
 		}
 
 		type riskyItem struct {
-			Path                 string  `json:"path"`
-			Name                 string  `json:"name,omitempty"`
-			Type                 string  `json:"type"` // "file" or "class"
-			RiskScore            float64 `json:"risk_score"`
-			CyclomaticComplexity *int32  `json:"cyclomatic_complexity,omitempty"`
+			Path                 string   `json:"path"`
+			Name                 string   `json:"name,omitempty"`
+			Type                 string   `json:"type"` // "file" or "class"
+			RiskScore            float64  `json:"risk_score"`
+			CyclomaticComplexity *int32   `json:"cyclomatic_complexity,omitempty"`
 			MaintainabilityIndex *float64 `json:"maintainability_index,omitempty"`
 		}
 

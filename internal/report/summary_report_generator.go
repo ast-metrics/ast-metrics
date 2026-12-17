@@ -225,12 +225,19 @@ func renderRisks(out *strings.Builder, files []*pb.File) {
 		return riskiest[i].Stmts.Analyze.Risk.Score > riskiest[j].Stmts.Analyze.Risk.Score
 	})
 
-	nbAtRisk := len(riskiest)
+	// The score is a rank: most files changed at all score above 0, so only
+	// the ones past the hotspot threshold are counted as at risk.
+	hotspots := 0
+	for _, file := range riskiest {
+		if file.Stmts.Analyze.Risk.Score >= analyzer.RiskHotspot {
+			hotspots++
+		}
+	}
 	if len(riskiest) > nbTopRisks {
 		riskiest = riskiest[:nbTopRisks]
 	}
 
-	section(out, fmt.Sprintf("Hotspots (top %d of %d files at risk)", len(riskiest), nbAtRisk), func(body *strings.Builder) {
+	section(out, fmt.Sprintf("Hotspots (top %d, %d file%s scoring %.2f or more)", len(riskiest), hotspots, pluralS(hotspots), analyzer.RiskHotspot), func(body *strings.Builder) {
 		for _, file := range riskiest {
 			details := []string{}
 			if index, ok := fileMaintainabilityIndex(file); ok {
