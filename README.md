@@ -3,20 +3,36 @@
 </p>
 
 <p align="center" style="text-align:center">
-<b>No server. No account. One binary.</b>
+<b>Code is written faster than it can be reviewed.</b>
 <br />
-Code is written faster than it can be reviewed. AST Metrics measures your codebase
-(complexity, architecture, coupling, bus factor, test quality) and, on every pull request,
-flags only what got worse.
+AST Metrics reads your whole codebase (complexity, architecture, coupling, bus factor, test quality)
 <br />
-Deterministic: same code, same verdict. Works offline: no data leaves your machine.
-<br />
-Fast: 20,000+ lines of code analyzed per second, on a laptop.
-<br />
-<br />
-<code>Go</code> · <code>PHP</code> · <code>Python</code> · <code>Rust</code> · <code>Java</code> · <code>C#</code> · <code>TypeScript</code> · <code>C++</code> · <code>Ruby</code>
+and, on every pull request, points at the few things that got worse.
 </p>
+
+<p align="center" style="text-align:center">
+<img src="docs/languages/go.png" width="36" height="36" alt="Go" title="Go" />
+<img src="docs/languages/php.png" width="36" height="36" alt="PHP" title="PHP" />
+<img src="docs/languages/python.png" width="36" height="36" alt="Python" title="Python" />
+<img src="docs/languages/rust.png" width="36" height="36" alt="Rust" title="Rust" />
+<img src="docs/languages/java.png" width="36" height="36" alt="Java" title="Java" />
+<img src="docs/languages/csharp.png" width="36" height="36" alt="C#" title="C#" />
+<img src="docs/languages/typescript.png" width="36" height="36" alt="TypeScript" title="TypeScript" />
+<img src="docs/languages/cpp.png" width="36" height="36" alt="C++" title="C++" />
+<img src="docs/languages/ruby.png" width="36" height="36" alt="Ruby" title="Ruby" />
+</p>
+
+<p align="center" style="text-align:center">
+<a href="https://demo.ast-metrics.dev/"><img alt="ast-metrics analyze runs in the terminal, prints a summary with the hotspots, then the HTML report opens: a plain-language verdict, the architecture in layers, the dependency graph" src="docs/demo.gif" width="860" /></a>
 <br />
+<i>One command, two seconds, then the report. <a href="https://demo.ast-metrics.dev/">Explore this one live</a>, or <a href="https://analyze.ast-metrics.dev">run it on any public repository</a> without installing anything.</i>
+</p>
+
+<p align="center" style="text-align:center">
+<b>No server. No account. One binary.</b> Same code, same verdict. Nothing leaves your machine.
+<br />
+<b>20,000+ lines of code analyzed per second</b>, on a laptop.
+</p>
 
 <p align="center" style="text-align:center">
 <a href="https://github.com/ast-metrics/ast-metrics/actions/workflows/test.yml"><img src="https://github.com/ast-metrics/ast-metrics/actions/workflows/test.yml/badge.svg" alt="CI"></a>
@@ -27,17 +43,10 @@ Fast: 20,000+ lines of code analyzed per second, on a laptop.
 <a href="https://goreportcard.com/report/github.com/ast-metrics/ast-metrics"><img src="https://goreportcard.com/badge/github.com/ast-metrics/ast-metrics" alt="Go Report Card"></a>
 <a href="https://pkg.go.dev/github.com/ast-metrics/ast-metrics"><img src="https://pkg.go.dev/badge/github.com/ast-metrics/ast-metrics.svg" alt="Go Reference"></a>
 <a href="https://github.com/avelino/awesome-go"><img src="https://awesome.re/mentioned-badge-flat.svg" alt="Mentioned in Awesome Go"></a>
-<a href="https://demo.ast-metrics.dev/"><img src="https://img.shields.io/badge/AST--Metrics-report-181717?logo=github" alt="AST-Metrics report"></a>
 </p>
 
 <p align="center" style="text-align:center">
 <a href="https://ast-metrics.dev/">Documentation</a> | <a href=".github/CONTRIBUTING.md">Contributing</a>
-</p>
-
-<p align="center" style="text-align:center">
-<a href="https://analyze.ast-metrics.dev/ast-metrics/ast-metrics"><img alt="The AST Metrics report: a plain-language verdict, with scores for complexity, maintainability, test isolation and bus factor" src="https://raw.githubusercontent.com/ast-metrics/ast-metrics/main/docs/report-overview-embed.png" /></a>
-<br />
-<i>AST Metrics analyzing itself. <a href="https://demo.ast-metrics.dev/">Explore this report live</a>, or <a href="https://analyze.ast-metrics.dev">try it on any public repository</a>, without installing anything.</i>
 </p>
 
 <br />
@@ -141,6 +150,13 @@ It names the import that closes a cycle and the way back, and the lines the chan
 
 Go, PHP, Python, Rust, Java, C#, TypeScript, C++ and Ruby.
 
+The same model scores every language: an `if` costs the same in Go as in Ruby,
+and a line of code is counted the same way in PHP as in C++. Compare a Python
+service with its Rust rewrite and the numbers mean the same thing.
+
+<details>
+<summary>How C++ is read</summary>
+
 C++ is read from its syntax alone, without a preprocessor or the build. A `.h`
 file is analyzed when its content looks like C++, so plain C headers are left
 alone. Both branches of an `#ifdef` are counted, code wrapped in a macro the
@@ -148,6 +164,8 @@ parser cannot expand is only partly understood, and a lambda's complexity goes
 to the function that holds it. An `#include` is found from the including file,
 then from the project's own directories, never from the compiler's include
 paths.
+
+</details>
 
 ## Contributing
 
