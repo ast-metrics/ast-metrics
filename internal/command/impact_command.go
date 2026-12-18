@@ -49,7 +49,7 @@ func (c ImpactCommand) text(r *architecture.Impact) string {
 	}
 	b.writePaths(c.Explain, "Tests to run", r.Tests)
 	if !c.TestsOnly {
-		b.writeGoExports(r)
+		b.writeExports(r)
 		b.writePaths(c.Explain, "Files that depend directly on the change", r.Direct)
 		b.writePaths(c.Explain, "Files that depend indirectly on the change", r.Indirect)
 	}
