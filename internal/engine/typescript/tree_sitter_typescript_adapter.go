@@ -10,9 +10,10 @@ import (
 )
 
 type TreeSitterAdapter struct {
-	src  []byte
-	root *sitter.Node
-	own  Treesitter.OwnedTree
+	plain bool
+	src   []byte
+	root  *sitter.Node
+	own   Treesitter.OwnedTree
 }
 
 func NewTreeSitterAdapter(src []byte) *TreeSitterAdapter { return &TreeSitterAdapter{src: src} }
@@ -21,7 +22,7 @@ func (a *TreeSitterAdapter) SetSource(src []byte) {
 	a.src, a.root = src, nil
 }
 func (a *TreeSitterAdapter) SetRootNode(root *sitter.Node) { a.root = root }
-func (a *TreeSitterAdapter) Language() *sitter.Language    { return grammar() }
+func (a *TreeSitterAdapter) Language() *sitter.Language    { return a.syntax().language() }
 
 // ensureRoot returns the tree shared by the runner, parsing the source when
 // the adapter is used on its own (tests).
@@ -40,23 +41,13 @@ func (a *TreeSitterAdapter) ensureRoot(src []byte) (*sitter.Node, []byte) {
 	return a.root, source
 }
 
-// These four questions are asked on every node of every walk, so they are
-// answered by symbol id rather than by node type name. See
-// internal/engine/treesitter/symbols.go.
-var (
-	tsModules    = &Treesitter.TypeSet{Language: grammar, Types: []string{"program"}}
-	tsClasses    = &Treesitter.TypeSet{Language: grammar, Types: []string{"class_declaration", "abstract_class_declaration", "enum_declaration"}}
-	tsInterfaces = &Treesitter.TypeSet{Language: grammar, Types: []string{"interface_declaration"}}
-	tsFunctions  = &Treesitter.TypeSet{Language: grammar, Types: []string{"function_declaration", "method_definition", "generator_function_declaration", "arrow_function"}}
-)
+func (a *TreeSitterAdapter) IsModule(n *sitter.Node) bool { return a.syntax().modules.Has(n) }
 
-func (a *TreeSitterAdapter) IsModule(n *sitter.Node) bool { return tsModules.Has(n) }
+func (a *TreeSitterAdapter) IsClass(n *sitter.Node) bool { return a.syntax().classes.Has(n) }
 
-func (a *TreeSitterAdapter) IsClass(n *sitter.Node) bool { return tsClasses.Has(n) }
+func (a *TreeSitterAdapter) IsInterface(n *sitter.Node) bool { return a.syntax().interfaces.Has(n) }
 
-func (a *TreeSitterAdapter) IsInterface(n *sitter.Node) bool { return tsInterfaces.Has(n) }
-
-func (a *TreeSitterAdapter) IsFunction(n *sitter.Node) bool { return tsFunctions.Has(n) }
+func (a *TreeSitterAdapter) IsFunction(n *sitter.Node) bool { return a.syntax().functions.Has(n) }
 
 func (a *TreeSitterAdapter) NodeName(n *sitter.Node) string {
 	if a.src == nil || n == nil {
@@ -202,22 +193,24 @@ func (a *TreeSitterAdapter) EachChildBody(body *sitter.Node, yield func(*sitter.
 // else_clause holding an if_statement: the else costs nothing and the nested
 // if is counted on its own. `??` is deliberately not a logical operator here,
 // for the same reason as in PHP.
-var tsDecisions = &Treesitter.DecisionSpec{
-	Language: grammar,
-	If:       []string{"if_statement"},
-	Else:     []string{"else_clause"},
-	Loop:     []string{"for_statement", "for_in_statement", "while_statement", "do_statement"},
-	Switch:   []string{"switch_statement"},
-	Case:     []string{"switch_case"},
-	Default:  []string{"switch_default"},
-	Catch:    []string{"catch_clause"},
-	Ternary:  []string{"ternary_expression"},
-	Logical:  []string{"binary_expression"},
-	Ops:      []string{"&&", "||"},
+func tsDecisions(language func() *sitter.Language) *Treesitter.DecisionSpec {
+	return &Treesitter.DecisionSpec{
+		Language: language,
+		If:       []string{"if_statement"},
+		Else:     []string{"else_clause"},
+		Loop:     []string{"for_statement", "for_in_statement", "while_statement", "do_statement"},
+		Switch:   []string{"switch_statement"},
+		Case:     []string{"switch_case"},
+		Default:  []string{"switch_default"},
+		Catch:    []string{"catch_clause"},
+		Ternary:  []string{"ternary_expression"},
+		Logical:  []string{"binary_expression"},
+		Ops:      []string{"&&", "||"},
+	}
 }
 
 func (a *TreeSitterAdapter) Decision(n *sitter.Node) Treesitter.DecisionKind {
-	return tsDecisions.Classify(n, a.src)
+	return a.syntax().decisions.Classify(n, a.src)
 }
 
 // IsDefaultOperator tells the operators TypeScript gives a default value
@@ -229,7 +222,7 @@ func (a *TreeSitterAdapter) IsDefaultOperator(operator string) bool {
 }
 
 func (a *TreeSitterAdapter) LogicalOperator(n *sitter.Node) string {
-	return tsDecisions.LogicalOperator(n, a.src)
+	return a.syntax().decisions.LogicalOperator(n, a.src)
 }
 
 func (a *TreeSitterAdapter) Imports(n *sitter.Node) []Treesitter.ImportItem {
@@ -370,21 +363,23 @@ func (a *TreeSitterAdapter) importsFromExportStatement(n *sitter.Node) []Treesit
 // `export_statement` carry the "_statement" suffix but declare nothing that
 // runs. An `else if` is spelled as an `else_clause` holding an `if_statement`,
 // so the nested if is what counts.
-var tsStatements = &Treesitter.StatementSpec{
-	Language: grammar,
-	Statement: []string{
-		"expression_statement",
-		"lexical_declaration", "variable_declaration",
-		"if_statement",
-		"for_statement", "for_in_statement", "while_statement", "do_statement",
-		"switch_statement", "try_statement",
-		"return_statement", "break_statement", "continue_statement",
-		"throw_statement", "labeled_statement", "with_statement", "debugger_statement",
-	},
+func tsStatements(language func() *sitter.Language) *Treesitter.StatementSpec {
+	return &Treesitter.StatementSpec{
+		Language: language,
+		Statement: []string{
+			"expression_statement",
+			"lexical_declaration", "variable_declaration",
+			"if_statement",
+			"for_statement", "for_in_statement", "while_statement", "do_statement",
+			"switch_statement", "try_statement",
+			"return_statement", "break_statement", "continue_statement",
+			"throw_statement", "labeled_statement", "with_statement", "debugger_statement",
+		},
+	}
 }
 
 func (a *TreeSitterAdapter) Statement(n *sitter.Node) Treesitter.StatementKind {
-	return tsStatements.Classify(n)
+	return a.syntax().statements.Classify(n)
 }
 
 // CommentSyntax declares TypeScript comment tokens: "//" and "/* */" only.
