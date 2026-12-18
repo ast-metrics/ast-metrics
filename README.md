@@ -106,6 +106,8 @@ It compares your branch with its base and reports only new or worsened findings:
 
 ## Trace the impact of a change
 
+See the [language examples and limits](docs/impact-languages.md) for how tests are selected.
+
 ```sh
 ast-metrics impact src/store.go
 ast-metrics impact
