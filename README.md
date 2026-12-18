@@ -123,6 +123,10 @@ Use `--explain` to see one shortest dependency path per result, such as
 deletions. Changed files are excluded from the dependent lists. Suggested tests
 come from static dependencies. Dynamic calls can be missed and no tests are run.
 
+Use `--tests-only` for a focused list of suggested tests. From a Go module root,
+`impact` also suggests a `go test` command for up to six affected packages
+within that module. The command includes packages beyond the display limit.
+
 Use `--max-depth 1` for direct dependencies only. Text shows up to ten entries
 per section by default. Use `--limit 0` for all entries or `--format json` for
 all paths within the requested depth and a list of skipped files.

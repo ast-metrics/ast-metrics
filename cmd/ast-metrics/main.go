@@ -1082,7 +1082,7 @@ Pass file paths to explore a change before you make it. Tests are never run.
 
 Examples
   ast-metrics impact
-  ast-metrics impact --base main
+  ast-metrics impact --base main --tests-only
   ast-metrics impact --explain src/store.go
   ast-metrics impact --max-depth 1 --format json src/store.go`,
 				ArgsUsage: "[file...]",
@@ -1090,14 +1090,15 @@ Examples
 					&ucli.StringFlag{Name: "root", Value: ".", Usage: "Resolve file paths from this directory"},
 					&ucli.StringFlag{Name: "base", Usage: "Include changes since the branch split from this Git revision (default HEAD)"},
 					&ucli.StringFlag{Name: "format", Value: "text", Usage: "Output format: text or json"},
+					&ucli.BoolFlag{Name: "tests-only", Usage: "Show suggested tests without listing other dependents (text only)"},
 					&ucli.BoolFlag{Name: "explain", Usage: "Show how each file depends on the change (always included in JSON)"},
 					&ucli.IntFlag{Name: "max-depth", Usage: "Follow dependencies up to this many steps (1 for direct only, 0 for all)"},
 					&ucli.IntFlag{Name: "limit", Value: 10, Usage: "Show this many items per section in text output (0 for all)"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 					cmd := command.ImpactCommand{
-						Explain: c.Bool("explain"),
-						Root:    c.String("root"), Files: c.Args().Slice(), Base: c.String("base"),
+						Explain: c.Bool("explain"), TestsOnly: c.Bool("tests-only"),
+						Root: c.String("root"), Files: c.Args().Slice(), Base: c.String("base"),
 						Format: c.String("format"), MaxDepth: c.Int("max-depth"), Limit: c.Int("limit"),
 					}
 					return cmd.Execute(os.Stdout)
