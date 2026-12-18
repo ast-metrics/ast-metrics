@@ -3,14 +3,14 @@
 <title>{{.Headline}} · Architecture changes · AST Metrics</title>
 <style>
 *{box-sizing:border-box}
-:root{--ink:#191a36;--muted:#646881;--line:#e1e3ee;--accent:#6047db;--soft:#efedff}
-body{margin:0;background:#f7f8fc;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
+:root{--ink:#0f172a;--muted:#475569;--line:#e2e8f0;--accent:#2563eb;--soft:#eff6ff}
+body{margin:0;background:radial-gradient(1200px 500px at 12% -8%,#eef4ff,transparent 60%),radial-gradient(900px 420px at 92% 4%,#f4f1ff,transparent 55%),#f6f8fb;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
 main,nav{width:min(1360px,93%);margin:auto}
 header{background:white;border-bottom:1px solid var(--line)}
 nav,.brand,.controls,.row,.actions,.meta,.legend,.tag,.switch,.evidence,.rail a,button{display:flex;align-items:center;gap:10px}
 nav,.row{justify-content:space-between}
 nav{height:74px}
-.brand{font-size:19px;letter-spacing:-.7px;font-weight:760}
+.brand img{max-width:31vw;height:auto}.brand{font-size:19px;letter-spacing:-.7px;font-weight:760}
 .brand span{border-left:1px solid var(--line);padding-left:18px;margin-left:10px;color:var(--muted);font-size:14px;letter-spacing:0;font-weight:500}
 svg{display:block;flex-shrink:0}
 main{padding:34px 0 56px}
@@ -19,15 +19,15 @@ h1{font-size:clamp(28px,3vw,39px);line-height:1.2;letter-spacing:-.05em}
 h2{font-size:clamp(18px,2vw,24px);letter-spacing:-.04em;line-height:1.25}
 .meta,.legend{flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .meta{margin:10px 0 26px}
-code,.mono{font:500 .93em/1.5 ui-monospace,'SFMono-Regular',Consolas,monospace}
-.meta code{color:#454363;background:#eaeaf4;border-radius:6px;padding:3px 8px}
+code,.mono{font:500 .93em/1.5 "JetBrains Mono",ui-monospace,'SFMono-Regular',Consolas,monospace}
+.meta code{color:#334155;background:#e2e8f0;border-radius:6px;padding:3px 8px}
 .meta span{margin-left:auto}
 button,input,select{font:inherit;font-size:14px;color:inherit;background:white;border-radius:10px;border:1px solid var(--line);padding:10px 14px;min-width:0;max-width:100%}
 button,select,summary{cursor:pointer}
 button{font-weight:620;justify-content:center}
 button:hover,select:hover{border-color:var(--accent)}
-#copy{color:white;background:var(--accent);border:0;box-shadow:0 2px 4px #3923ac25}
-#copy:hover{background:#4831bf}
+#copy{color:white;background:linear-gradient(115deg,#0369a1,#4338ca);border:0;box-shadow:0 2px 4px #3923ac25}
+#copy:hover{background:#1e40af}
 .workspace{display:grid;grid-template-columns:clamp(242px,22vw,310px) minmax(0,1fr);gap:24px;align-items:start}
 .rail{display:none;min-width:0}
 .ready .rail{display:block}
@@ -36,30 +36,30 @@ input,select{width:100%}
 input{padding-left:37px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23757792' stroke-width='2' fill='none'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E") 12px center/17px no-repeat}
 output,.eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:720;color:var(--muted)}
 .rail a{padding:15px;background:white;border:1px solid var(--line);border-radius:13px;color:inherit;text-decoration:none;margin-top:10px;gap:13px}
-.rail a:hover{border-color:#b6adf6}
-.rail a[aria-current]{background:#f0eeff;border-color:#8571ef;box-shadow:0 0 0 1px #8571ef}
+.rail a:hover{border-color:#93c5fd}
+.rail a[aria-current]{background:#eff6ff;border-color:#3b82f6;box-shadow:0 0 0 1px #3b82f6}
 .rail a>span{min-width:0}
-.rail a small{display:block;color:#575c77;margin-top:4px;font-size:12px}
+.rail a small{display:block;color:#475569;margin-top:4px;font-size:12px}
 .rail a b{font-size:14px}
 .rail a:after{content:"›";margin-left:auto;color:#999bb5;font-size:20px}
 .rail a[aria-current]:after{color:var(--accent)}
 [data-group=risk]{--tone:#c83251;--fill:#ffe9ed}
 [data-group=resolved]{--tone:#007b5d;--fill:#dcf7ed}
-[data-group=added]{--tone:#5640cb;--fill:#ebe7ff}
+[data-group=added]{--tone:#1d4ed8;--fill:#dbeafe}
 [data-group=removed]{--tone:#995005;--fill:#fff0d6}
 .tag,.symbol{background:var(--fill);color:var(--tone)}
 .symbol{border-radius:10px;padding:8px;width:36px;height:36px}
 .tag{width:fit-content;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;gap:6px;margin-bottom:10px}
 article,details,.empty{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 5px 18px #2c315006;overflow:hidden}
 article{margin-bottom:20px;scroll-margin:20px}
-article:target{border-color:#b9aff9}
+article:target{border-color:#93c5fd}
 .intro,.info{padding:23px 26px}
 .intro a{font-size:13px;color:var(--accent);text-decoration:none;font-weight:620;flex-shrink:0}
-.save{font-size:13px;padding:7px 12px;color:#494766;white-space:nowrap}
+.save{font-size:13px;padding:7px 12px;color:#334155;white-space:nowrap}
 .intro a:hover{text-decoration:underline}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid var(--line)}
 figure{background:radial-gradient(#dcdfee .85px,transparent 1px) 0 0/16px 16px,#fafbfe;min-width:0}
-figure+figure{border-left:1px solid var(--line);background-color:#f6f5ff}
+figure+figure{border-left:1px solid var(--line);background-color:#f0f9ff}
 figcaption{padding:19px 21px 0;font-size:12px;color:var(--muted)}
 figcaption strong{font-size:14px;color:var(--ink)}
 figure+figure figcaption span{color:var(--tone);font-weight:650}
@@ -69,11 +69,11 @@ figure+figure figcaption span{color:var(--tone);font-weight:650}
 }
 .diagram{width:100%;margin:auto;max-width:560px;overflow:visible}
 </style><style id="diagram-style">
-.node{fill:white;stroke:#d5d8e8;stroke-width:1.4;filter:drop-shadow(0 3px 4px #26244812)}
+.node{fill:white;stroke:#cbd5e1;stroke-width:1.4;filter:drop-shadow(0 3px 4px #26244812)}
 .diagram text{font:600 15px ui-monospace,monospace;fill:var(--ink)}
 .diagram .file{font-size:13px}
 .diagram .empty-label{font:500 15px system-ui;fill:var(--muted)}
-.line{fill:none;stroke-width:2.6;stroke:#8489a6;marker-end:url(#steady)}
+.line{fill:none;stroke-width:2.6;stroke:#64748b;marker-end:url(#steady)}
 .line.risk{stroke:#e13f60;marker-end:url(#risk)}
 .line.added{stroke:var(--accent);marker-end:url(#added)}
 .line.removed{stroke:#008765;marker-end:url(#removed);stroke-dasharray:35 30}
@@ -82,16 +82,16 @@ figure+figure figcaption span{color:var(--tone);font-weight:650}
 </style><style>
 .legend{padding:13px 24px;border-bottom:1px solid var(--line);gap:18px;font-size:12px}
 .legend span{display:inline-flex;align-items:center;gap:7px}
-.legend i{width:19px;border-top:2px solid #8489a6}
+.legend i{width:19px;border-top:2px solid #64748b}
 .legend span:last-child i{border-color:var(--tone)}
 [data-group=resolved] .legend span:last-child i{border-top-style:dashed}
 .evidence{margin-top:9px;gap:12px;flex-wrap:wrap}
-.evidence code{background:#f4f4fa;border-radius:7px;padding:6px 10px}
-.hint{margin-top:18px;border-radius:11px;padding:15px 18px;background:#f5f3ff;color:#413979;font-size:14px}
+.evidence code{background:#f1f5f9;border-radius:7px;padding:6px 10px}
+.hint{margin-top:18px;border-radius:11px;padding:15px 18px;background:#f0f9ff;color:#075985;font-size:14px}
 .hint strong{display:block;font-size:12px;margin-bottom:3px}
 .info p:not(.hint){margin-top:10px}
 details,.empty{padding:18px 24px;margin-bottom:18px}
-details{border-radius:12px;color:#444762;font-size:14px}
+details{border-radius:12px;color:#334155;font-size:14px}
 textarea{width:100%;min-height:210px;margin-top:12px}
 footer{color:var(--muted);font-size:12px}
 [hidden]{display:none!important}
@@ -114,11 +114,11 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
-<marker id="steady" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#8489a6"/></marker>
+<marker id="steady" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#64748b"/></marker>
 <marker id="risk" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#e13f60"/></marker>
-<marker id="added" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#6047db"/></marker>
+<marker id="added" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#2563eb"/></marker>
 <marker id="removed" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#008765"/></marker>
-<g id="cube" fill="none" stroke="#6852d6" stroke-linejoin="round" stroke-width="1.7"><path d="m0 -10 9 5v10l-9 5-9-5v-10zM-9-5l9 5 9-5M0 0v10"/></g>
+<g id="cube" fill="none" stroke="#2563eb" stroke-linejoin="round" stroke-width="1.7"><path d="m0 -10 9 5v10l-9 5-9-5v-10zM-9-5l9 5 9-5M0 0v10"/></g>
 <symbol id="cycle" viewBox="0 0 24 24"><path d="M20 9a8 8 0 0 0-14-2l-2 2m0-5v5h5M4 15a8 8 0 0 0 14 2l2-2m0 5v-5h-5"/></symbol>
 <symbol id="untangled" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
 <symbol id="component" viewBox="0 0 24 24"><use href="#cube" x="12" y="12"/></symbol>
@@ -126,7 +126,7 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <symbol id="dropped" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
 <symbol id="disappeared" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
 </defs></svg>
-<header><nav><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#6047db"/><path stroke="white" fill="none" stroke-width="2.6" d="M7 23 16 8l9 15M11 17h10"/><circle cx="16" cy="8" r="3" fill="white"/><circle cx="7" cy="23" r="3" fill="white"/><circle cx="25" cy="23" r="3" fill="white"/></svg>AST Metrics<span>Architecture review</span></div>
+<header><nav><div class="brand"><img src="{{logo}}" alt="AST Metrics" width="116" height="58"><span>Architecture review</span></div>
 <button hidden id="copy">Copy PR summary</button></nav></header>
 <main>
 <h1>Architecture changes</h1>
@@ -159,8 +159,8 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 {{range .Links}}<path pathLength="1800" class="line {{.State}}" d="{{.Path}}"/>{{end}}
 {{if .Badge}}<g transform="translate(225 {{.BadgeY}})"><rect x="-43" y="-13" width="86" height="26" rx="13" fill="var(--fill)" stroke="var(--tone)"/><text class="caption" text-anchor="middle" y="4">{{.Badge}}</text></g>{{end}}
 {{range .Nodes}}<g transform="translate({{.X}} {{.Y}})"><title>{{.Name}}</title><rect class="node" x="-81" y="-25" width="162" height="50" rx="12"/><use href="#cube" x="-60"/><text x="12" y="5" text-anchor="middle">{{.Short}}</text></g>{{end}}
-{{if .Empty}}<rect x="113" y="100" width="224" height="78" rx="14" fill="#f3f4fa" stroke="#b3b7cd" stroke-width="1.5" stroke-dasharray="6 4"/><text x="225" y="144" class="empty-label" text-anchor="middle">{{.Empty}}</text>{{end}}
-{{range $j,$file:=.Files}}<g transform="translate(0 {{fileY $j}})"><title>{{$file}}</title><path d="M75 -10h11l5 5V9H75zM85 -10v6h6" fill="none" stroke="#7b73b9" stroke-width="1.5"/><text x="103" y="4" class="file">{{fileLabel $file}}</text></g>{{end}}
+{{if .Empty}}<rect x="113" y="100" width="224" height="78" rx="14" fill="#f1f5f9" stroke="#b3b7cd" stroke-width="1.5" stroke-dasharray="6 4"/><text x="225" y="144" class="empty-label" text-anchor="middle">{{.Empty}}</text>{{end}}
+{{range $j,$file:=.Files}}<g transform="translate(0 {{fileY $j}})"><title>{{$file}}</title><path d="M75 -10h11l5 5V9H75zM85 -10v6h6" fill="none" stroke="#0284c7" stroke-width="1.5"/><text x="103" y="4" class="file">{{fileLabel $file}}</text></g>{{end}}
 </svg>
 </figure>
 {{end}}
