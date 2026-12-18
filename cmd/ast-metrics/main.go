@@ -1075,19 +1075,29 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 				},
 			},
 			{
-				Name:      "impact",
-				Usage:     "Trace dependents and tests of source files, or of the current Git change",
+				Name:  "impact",
+				Usage: "Find files and tests that may be affected by a change",
+				Description: `With no arguments, check staged, unstaged and untracked files against HEAD.
+Pass file paths to explore a change before you make it. Tests are never run.
+
+Examples
+  ast-metrics impact
+  ast-metrics impact --base main
+  ast-metrics impact --explain src/store.go
+  ast-metrics impact --max-depth 1 --format json src/store.go`,
 				ArgsUsage: "[file...]",
 				Flags: []ucli.Flag{
-					&ucli.StringFlag{Name: "root", Value: ".", Usage: "Project directory for input paths and repository discovery"},
-					&ucli.StringFlag{Name: "base", Usage: "Compare with the merge base of this revision and HEAD (default HEAD)"},
+					&ucli.StringFlag{Name: "root", Value: ".", Usage: "Resolve file paths from this directory"},
+					&ucli.StringFlag{Name: "base", Usage: "Include changes since the branch split from this Git revision (default HEAD)"},
 					&ucli.StringFlag{Name: "format", Value: "text", Usage: "Output format: text or json"},
-					&ucli.IntFlag{Name: "max-depth", Usage: "Maximum number of dependency steps (0: unlimited)"},
-					&ucli.IntFlag{Name: "limit", Value: 10, Usage: "Maximum entries per section in text output (0: all)"},
+					&ucli.BoolFlag{Name: "explain", Usage: "Show how each file depends on the change (always included in JSON)"},
+					&ucli.IntFlag{Name: "max-depth", Usage: "Follow dependencies up to this many steps (1 for direct only, 0 for all)"},
+					&ucli.IntFlag{Name: "limit", Value: 10, Usage: "Show this many items per section in text output (0 for all)"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 					cmd := command.ImpactCommand{
-						Root: c.String("root"), Files: c.Args().Slice(), Base: c.String("base"),
+						Explain: c.Bool("explain"),
+						Root:    c.String("root"), Files: c.Args().Slice(), Base: c.String("base"),
 						Format: c.String("format"), MaxDepth: c.Int("max-depth"), Limit: c.Int("limit"),
 					}
 					return cmd.Execute(os.Stdout)

@@ -33,7 +33,7 @@ type ImpactPath struct {
 // the Git diff, including staged, unstaged and untracked source files.
 func FileImpact(dir string, names []string, base string, depth int) (*Impact, error) {
 	if depth < 0 {
-		return nil, fmt.Errorf("max-depth must be non-negative")
+		return nil, fmt.Errorf("use --max-depth 1 for direct dependencies or 0 for all levels")
 	}
 	r, err := repo.Open(dir)
 	if err != nil {
@@ -50,7 +50,7 @@ func FileImpact(dir string, names []string, base string, depth int) (*Impact, er
 	result := traceImpact(head, previous, targets, depth)
 	result.Base = sha
 	if len(names) > 0 && len(result.Skipped) > 0 {
-		return nil, fmt.Errorf("file not found in the analyzed source graph: %s", strings.Join(result.Skipped, ", "))
+		return nil, fmt.Errorf("cannot analyze %q. Check the path relative to %q and make sure the file is supported and not ignored by Git", result.Skipped[0], dir)
 	}
 	return result, nil
 }
@@ -60,7 +60,7 @@ func impactTargets(r *repo.Repo, dir string, names []string, base string) ([]str
 		return changedPaths(r, base)
 	}
 	if base != "" {
-		return nil, "", fmt.Errorf("use --base without file arguments to analyze a Git change")
+		return nil, "", fmt.Errorf("choose either file paths or --base. Remove the paths to check the whole branch")
 	}
 	var targets []string
 	for _, name := range names {
@@ -96,7 +96,7 @@ func impactPath(r *repo.Repo, dir, name string) (string, error) {
 
 func changedPaths(r *repo.Repo, base string) ([]string, string, error) {
 	if !r.Git {
-		return nil, "", fmt.Errorf("provide source files or run impact inside a Git repository")
+		return nil, "", fmt.Errorf("no Git repository here. Pass a source file, for example ast-metrics impact src/store.go")
 	}
 	if base == "" {
 		base = "HEAD"

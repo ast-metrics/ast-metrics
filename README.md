@@ -117,9 +117,9 @@ source graph. Without arguments, `impact` checks the whole Git working tree
 against HEAD, including staged changes and untracked files that Git does not
 ignore. Use `--base` to include changes since the common ancestor with a branch.
 
-Each result shows one shortest dependency path, such as
+Use `--explain` to see one shortest dependency path per result, such as
 `api/show_test.go → api/show.go → store/get.go`. Paths marked
-`(base revision)` explain dependencies that existed before a change, including
+`(dependency found before the change)` explain dependencies that existed before a change, including
 deletions. Changed files are excluded from the dependent lists. Suggested tests
 come from static dependencies. Dynamic calls can be missed and no tests are run.
 

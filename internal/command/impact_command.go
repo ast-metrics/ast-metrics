@@ -12,6 +12,7 @@ import (
 )
 
 type ImpactCommand struct {
+	Explain         bool
 	Root            string
 	Files           []string
 	Base            string
@@ -21,10 +22,10 @@ type ImpactCommand struct {
 
 func (c ImpactCommand) Execute(out io.Writer) error {
 	if c.Format != "text" && c.Format != "json" {
-		return fmt.Errorf("unknown format %q: text or json", c.Format)
+		return fmt.Errorf("unknown format %q. Use --format text or --format json", c.Format)
 	}
 	if c.Limit < 0 {
-		return fmt.Errorf("limit must be non-negative")
+		return fmt.Errorf("use a positive --limit or 0 to show everything")
 	}
 	result, err := architecture.FileImpact(c.Root, c.Files, c.Base, c.MaxDepth)
 	if err != nil {
@@ -39,54 +40,109 @@ func (c ImpactCommand) Execute(out io.Writer) error {
 	return err
 }
 
-func (c ImpactCommand) text(result *architecture.Impact) string {
-	var text strings.Builder
-	c.writeSummary(&text, result)
-	c.writePaths(&text, "Direct dependents", result.Direct)
-	c.writePaths(&text, "Indirect dependents", result.Indirect)
-	c.writePaths(&text, "Tests to consider", result.Tests)
-	if len(result.Skipped) > 0 {
-		fmt.Fprintf(&text, "\nOutside the source graph: %s\n", c.list(result.Skipped))
+func (c ImpactCommand) text(r *architecture.Impact) string {
+	var b strings.Builder
+	c.writeSummary(&b, r)
+	c.writePaths(&b, "Tests to run", r.Tests)
+	c.writePaths(&b, "Files that depend directly on the change", r.Direct)
+	c.writePaths(&b, "Files that depend indirectly on the change", r.Indirect)
+	if len(r.Skipped) > 0 {
+		fmt.Fprintf(&b, "\nSkipped %d %s (unsupported or excluded)\n", len(r.Skipped), plural(len(r.Skipped), "file"))
+		c.writeFiles(&b, r.Skipped)
 	}
-	return text.String()
+	if c.Limit > 0 && max(len(r.Targets), len(r.Tests), len(r.Direct), len(r.Indirect), len(r.Skipped)) > c.Limit {
+		b.WriteString("\nUse --limit 0 to show all files.\n")
+	}
+	return b.String()
 }
 
-func (c ImpactCommand) list(files []string) string {
-	if c.Limit > 0 && len(files) > c.Limit {
-		return fmt.Sprintf("%s … %d more (--limit 0 lists all)", joinImpactNames(files[:c.Limit], ", "), len(files)-c.Limit)
+func (c ImpactCommand) writeSummary(b *strings.Builder, r *architecture.Impact) {
+	base := c.Base
+	if base == "" {
+		base = "HEAD"
 	}
-	return joinImpactNames(files, ", ")
-}
-
-func (c ImpactCommand) writeSummary(text *strings.Builder, result *architecture.Impact) {
-	if len(result.Targets) == 0 {
-		text.WriteString("No changed source files found.\n")
-	} else {
-		fmt.Fprintf(text, "Potential impact · %s\n", c.list(result.Targets))
-		fmt.Fprintf(text, "Direct %d · Indirect %d · Tests to consider %d\n", len(result.Direct), len(result.Indirect), len(result.Tests))
-		text.WriteString("Each arrow points to a static dependency. Tests have not been run.\n")
-		if c.MaxDepth > 0 {
-			fmt.Fprintf(text, "Maximum dependency depth %d.\n", c.MaxDepth)
+	switch len(r.Targets) {
+	case 0:
+		if len(r.Skipped) > 0 {
+			b.WriteString("None of the changed files could be analyzed.\n")
+			return
 		}
+		fmt.Fprintf(b, "No changes found since %s.\n", base)
+		if base == "HEAD" {
+			b.WriteString("To include committed changes, try ast-metrics impact --base main.\n")
+		}
+		return
+	case 1:
+		fmt.Fprintf(b, "Potential impact of %s\n", joinImpactNames(r.Targets, ""))
+	default:
+		fmt.Fprintf(b, "Checking %d source files\n", len(r.Targets))
+		c.writeFiles(b, r.Targets)
+	}
+	if r.Base != "" {
+		fmt.Fprintf(b, "Compared with %s (%s)\n", base, r.Base[:min(8, len(r.Base))])
+	}
+	if c.MaxDepth > 0 {
+		fmt.Fprintf(b, "Search limited to %d dependency %s.\n", c.MaxDepth, plural(c.MaxDepth, "step"))
+	}
+	c.writeOutcome(b, r)
+}
+
+func (c ImpactCommand) writeOutcome(b *strings.Builder, r *architecture.Impact) {
+	if len(r.Direct)+len(r.Indirect)+len(r.Tests) == 0 {
+		b.WriteString("No other files or tests appear to depend on this code.\n")
+		return
+	}
+	if len(r.Tests) > 0 {
+		b.WriteString("Suggested tests are based on dependencies. No tests were run.\n")
+	} else {
+		b.WriteString("No related tests found in the dependency graph.\n")
+	}
+	if c.Explain {
+		b.WriteString("Each arrow means “depends on”.\n")
+	} else {
+		b.WriteString("Use --explain to see why each file is listed.\n")
 	}
 }
 
-func (c ImpactCommand) writePaths(text *strings.Builder, title string, entries []architecture.ImpactPath) {
+func (c ImpactCommand) visible(n int) int {
+	if c.Limit > 0 {
+		return min(c.Limit, n)
+	}
+	return n
+}
+
+func (c ImpactCommand) writeFiles(b *strings.Builder, files []string) {
+	n := c.visible(len(files))
+	for _, name := range files[:n] {
+		fmt.Fprintf(b, "  %s\n", joinImpactNames([]string{name}, ""))
+	}
+	writeRemaining(b, len(files)-n)
+}
+
+func writeRemaining(b *strings.Builder, n int) {
+	if n > 0 {
+		fmt.Fprintf(b, "  … %d more\n", n)
+	}
+}
+
+func (c ImpactCommand) writePaths(b *strings.Builder, title string, entries []architecture.ImpactPath) {
 	if len(entries) == 0 {
 		return
 	}
-	fmt.Fprintf(text, "\n%s\n", title)
-	for i, item := range entries {
-		if c.Limit > 0 && i >= c.Limit {
-			fmt.Fprintf(text, "  … %d more (--limit 0 lists all)\n", len(entries)-i)
-			break
+	fmt.Fprintf(b, "\n%s (%d)\n", title, len(entries))
+	n := c.visible(len(entries))
+	for _, item := range entries[:n] {
+		path := []string{item.File}
+		if c.Explain {
+			path = item.Path
 		}
-		text.WriteString("  " + joinImpactNames(item.Path, " → "))
+		b.WriteString("  " + joinImpactNames(path, " → "))
 		if item.Snapshot == "base" {
-			text.WriteString(" (base revision)")
+			b.WriteString(" (dependency found before the change)")
 		}
-		text.WriteByte('\n')
+		b.WriteByte('\n')
 	}
+	writeRemaining(b, len(entries)-n)
 }
 
 // Git filenames can contain line breaks and terminal control characters.

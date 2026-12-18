@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture"
@@ -43,6 +44,12 @@ func TestImpactExplicitFiles(t *testing.T) {
 	require.Len(t, got.Tests, 1)
 	require.Equal(t, []string{"api/show_test.go", "api/show.go", "store/get.go"}, got.Tests[0].Path)
 	var buf bytes.Buffer
+	require.NoError(t, cmd.Execute(&buf))
+	require.Contains(t, buf.String(), "Tests to run (1)")
+	require.NotContains(t, buf.String(), " → ")
+	require.Contains(t, buf.String(), "--explain")
+	cmd.Explain = true
+	buf.Reset()
 	require.NoError(t, cmd.Execute(&buf))
 	require.Contains(t, buf.String(), "api/show_test.go → api/show.go → store/get.go")
 	cmd.Base = "HEAD"
@@ -86,4 +93,22 @@ func TestImpactGitChanges(t *testing.T) {
 	original := readImpact(t, cmd)
 	require.Equal(t, clean.Base, original.Base)
 	require.Equal(t, []string{"new.go", "store/get.go"}, original.Targets)
+}
+
+func TestImpactGuidance(t *testing.T) {
+	cmd := ImpactCommand{Limit: 1}
+	var r architecture.Impact
+	require.Contains(t, cmd.text(&r), "--base main")
+	r.Skipped = []string{"README.md", "notes.txt"}
+	text := cmd.text(&r)
+	require.Contains(t, text, "None of the changed files")
+	require.NotContains(t, text, "No changes")
+	r.Targets = []string{"store.go"}
+	require.Contains(t, cmd.text(&r), "No other files")
+	r.Direct = []architecture.ImpactPath{{File: "a.go", Snapshot: "base"}, {File: "b.go"}}
+	text = cmd.text(&r)
+	require.Contains(t, text, "dependency found before the change")
+	require.Contains(t, text, "No related tests")
+	require.Equal(t, 1, strings.Count(text, "--limit 0"))
+	require.NotContains(t, text, "b.go")
 }
