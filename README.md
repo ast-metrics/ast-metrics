@@ -119,6 +119,18 @@ The cache lives in `ast-metrics-review` under the Git common directory (usually 
 <i>The dependency graph: hubs, natural communities and circular dependencies at a glance.</i>
 </p>
 
+## Choose where to refactor first
+
+```bash
+ast-metrics plan
+ast-metrics plan --limit 5 -o plan.md
+ast-metrics plan --format json
+```
+
+The default shortlist includes up to three suggestions. Start with the highlighted branch or the import inside a cycle. Run `ast-metrics impact <file>` to find tests before editing.
+
+Candidates have a function with cognitive complexity ≥ 5 or cyclomatic complexity ≥ 6, or an import inside a component cycle. Each cyclic group gets one suggestion. Scores favor complex code that changes frequently, has many importers, lacks visible direct test imports or relies heavily on one author. The report explains the weights. Import links can be package-wide in Go and cannot establish coverage. History uses non-merge commits from the last year when available. Effort is a relative estimate, independent of the priority score.
+
 ## Trace the impact of a change
 
 See the [language examples and limits](docs/impact-languages.md) for how tests are selected.

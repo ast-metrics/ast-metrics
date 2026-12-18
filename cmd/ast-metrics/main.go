@@ -1121,6 +1121,33 @@ Examples
 				},
 			},
 			{
+				Name:  "plan",
+				Usage: "Choose where to refactor first and see why",
+				Description: `Rank functions and imports involved in cycles. Effort estimates are relative.
+Run from the project root.
+
+Examples
+  ast-metrics plan
+  ast-metrics plan --limit 5 -o plan.md
+  ast-metrics plan --format json`,
+				ArgsUsage: "[directory]",
+				Flags: []ucli.Flag{
+					&ucli.IntFlag{Name: "limit", Value: 3, Usage: "Maximum number of suggestions"},
+					&ucli.StringFlag{Name: "format", Usage: "Output format: text, markdown or json"},
+					&ucli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Save to a .txt, .md or .json file"},
+				},
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					if c.Args().Len() > 1 {
+						return fmt.Errorf("choose one project directory")
+					}
+					root := c.Args().First()
+					if root == "" {
+						root = "."
+					}
+					return (command.PlanCommand{Root: root, Limit: c.Int("limit"), Format: c.String("format"), Output: c.String("output")}).Execute(os.Stdout)
+				},
+			},
+			{
 				Name:  "impact",
 				Usage: "Find files and tests that may be affected by a change",
 				Description: `With no arguments, check staged, unstaged and untracked files against HEAD.
