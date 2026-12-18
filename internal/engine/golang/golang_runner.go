@@ -71,20 +71,20 @@ func (r GolangRunner) Name() string {
 	return "Golang"
 }
 
-// nameThePackageAfterItsImportPath spells the namespace of a parsed file the
-// way an import statement spells it: "example.com/demo/internal/analyzer"
-// where the file says "analyzer". A file outside of any module keeps the bare
-// name, which is all it has.
-func (r *GolangRunner) nameThePackageAfterItsImportPath(file *pb.File, path string) {
-	engine.RenameNamespace(file, r.modules.ImportPathOf(filepath.Dir(path)))
-}
-
 func (r *GolangRunner) Parse(path string) (*pb.File, error) {
 	src, err := os.ReadFile(path)
 	if err != nil {
 		return &pb.File{Path: path, ProgrammingLanguage: "Golang"}, err
 	}
 
+	// Test references embed the import path of their own package.
+	importPath := r.modules.ImportPathOf(filepath.Dir(path))
+	return Treesitter.CachedFile(r.Configuration, r.Name(), path, importPath, src, func() (*pb.File, error) {
+		return r.parseBytes(path, src, importPath)
+	})
+}
+
+func (r *GolangRunner) parseBytes(path string, src []byte, importPath string) (*pb.File, error) {
 	adapter := NewTreeSitterAdapter(src)
 	parsed, err := Treesitter.Parse(adapter, src)
 	if err != nil {
@@ -100,7 +100,7 @@ func (r *GolangRunner) Parse(path string) (*pb.File, error) {
 	if root.HasError() {
 		file.Errors = append(file.Errors, "Parse error")
 	}
-	r.nameThePackageAfterItsImportPath(file, path)
+	engine.RenameNamespace(file, importPath)
 
 	// Detect if file is a test file
 	file.IsTest = r.isTestFile(path, file)

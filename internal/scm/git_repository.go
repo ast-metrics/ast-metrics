@@ -257,3 +257,9 @@ func (git *GitRepository) GetCurrentBranch() (string, error) {
 func (git *GitRepository) RestoreFirstBranch() error {
 	return git.Checkout(git.InitialBranch)
 }
+
+// CommonDir is the Git metadata directory shared by all worktrees.
+func (git *GitRepository) CommonDir() (string, error) {
+	out, err := git.output("rev-parse", "--path-format=absolute", "--git-common-dir")
+	return strings.TrimSpace(out), err
+}

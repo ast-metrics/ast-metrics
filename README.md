@@ -85,6 +85,12 @@ It compares your branch with its base and reports only new or worsened findings:
 
 ➡️ [Reviewing your changes](https://ast-metrics.dev/getting-started/review-changes/)
 
+### Local review cache
+
+`review` reuses parsed files across the working tree, its base and subsequent runs. It checks file contents each time and recomputes metrics, dependencies and rules. Cache entries are specific to the parser build. Missing or damaged entries are rebuilt automatically.
+
+The cache lives in `ast-metrics-review` under the Git common directory (usually `.git`). It can contain identifiers and snippets from private or uncommitted code. Keep it local and delete that directory to reclaim space. Set `AST_METRICS_REVIEW_CACHE=off` to skip reading and writing this cache. The architecture graph has its own cache, controlled by `AST_METRICS_ARCHITECTURE_CACHE=off`.
+
 ## What you get
 
 | | |

@@ -69,6 +69,12 @@ func (r PhpRunner) Parse(path string) (*pb.File, error) {
 		return &pb.File{Path: path, ProgrammingLanguage: "PHP"}, err
 	}
 
+	return Treesitter.CachedFile(r.Configuration, r.Name(), path, "", src, func() (*pb.File, error) {
+		return r.parseBytes(path, src)
+	})
+}
+
+func (r PhpRunner) parseBytes(path string, src []byte) (*pb.File, error) {
 	adapter := NewTreeSitterAdapter(src)
 	parsed, err := Treesitter.Parse(adapter, src)
 	if err != nil {
