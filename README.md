@@ -104,6 +104,24 @@ It compares your branch with its base and reports only new or worsened findings:
 <i>The dependency graph: hubs, natural communities and circular dependencies at a glance.</i>
 </p>
 
+## Share an architecture map
+
+```sh
+ast-metrics arch --output architecture.svg
+ast-metrics arch --output architecture.mmd
+ast-metrics arch --output architecture.html
+```
+
+Use the SVG in a README with `![Dependency map](architecture.svg)`. Paste
+the contents of the `.mmd` file into a Mermaid code block, or open the HTML
+file offline to explore the project. Arrows point from a component to the
+one it uses. The static maps group components and skip Git history.
+
+The file extension selects the format. Use `--format svg` or
+`--format mermaid` to write the diagram to standard output. The current
+map uses the working tree. For a comparison, use
+`ast-metrics arch --since main --output changes.json`.
+
 ## Lint your architecture
 
 ```bash

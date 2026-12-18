@@ -358,7 +358,7 @@ func (d *Diagram) SVG(standalone bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" class="archi" viewBox="0 0 %.0f %.0f" width="%.0f" height="%.0f" role="img">`, d.W, d.H, d.W, d.H)
 	if standalone {
-		fmt.Fprintf(&b, "<style>%s</style><rect width=\"100%%\" height=\"100%%\" fill=\"var(--paper)\"/>", Style)
+		fmt.Fprintf(&b, "<title>Architecture dependency map</title><style>%s</style><rect width=\"100%%\" height=\"100%%\" fill=\"var(--paper)\"/>", Style)
 	}
 	b.WriteString(`<defs>`)
 	for _, kind := range []string{"", "back", "new", "cycle"} {

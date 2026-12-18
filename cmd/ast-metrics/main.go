@@ -1051,22 +1051,35 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 				},
 			},
 			{
-				Name:      "architecture",
-				Aliases:   []string{"arch"},
-				Usage:     "Say the architecture read from the imports, or what the code as it stands changed in it since a revision. Fast enough to run after every change of a coding agent",
+				Name:    "architecture",
+				Aliases: []string{"arch"},
+				Usage:   "Explore dependencies, export a map or compare revisions",
+				Description: `Show the current architecture or compare it with a Git revision.
+Use --output to save a file. Its extension selects the format.
+
+Examples
+  ast-metrics arch --output architecture.svg
+  ast-metrics arch --output map.mmd
+  ast-metrics arch --output explore.html
+  ast-metrics arch --since main --strict`,
 				ArgsUsage: "[path]",
 				Flags: []ucli.Flag{
-					&ucli.StringFlag{Name: "since", Usage: "Compare the working tree, uncommitted work included, with this revision (HEAD, main, a commit) and say what changed", Category: "Architecture"},
-					&ucli.BoolFlag{Name: "strict", Usage: "With --since: exit with an error when the change closes a cycle or adds a dependency against the layers", Category: "Architecture"},
-					&ucli.StringFlag{Name: "format", Usage: "Output format: text or json", Value: "text", Category: "Architecture"},
+					&ucli.StringFlag{Name: "since", Usage: "Compare the working tree with this Git revision (text or JSON)", Category: "Architecture"},
+					&ucli.BoolFlag{Name: "strict", Usage: "Fail if --since finds a new cycle or a dependency against the layers", Category: "Architecture"},
+					&ucli.StringFlag{Name: "format", Usage: "Choose text, json, svg, mermaid or html", Category: "Architecture"},
+					&ucli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Save to a .svg, .mmd, .html, .json or .txt file", Category: "Architecture"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
+					if c.Args().Len() > 1 {
+						return fmt.Errorf("choose one project path, for example ast-metrics arch .")
+					}
 					path := "."
 					if c.Args().Len() > 0 {
 						path = c.Args().First()
 					}
 					cmd := command.NewArchitectureCommand(path, os.Stdout)
 					cmd.Since, cmd.Strict, cmd.Format = c.String("since"), c.Bool("strict"), c.String("format")
+					cmd.Output = c.String("output")
 					err := cmd.Execute()
 					if err == command.ErrArchitectureBroke {
 						return ucli.Exit("", 1)
