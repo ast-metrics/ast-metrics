@@ -202,6 +202,23 @@ The file extension selects the format. Use `--format svg` or
 map uses the working tree. For a comparison, use
 `ast-metrics arch --since main --output changes.json`.
 
+### Try an interactive review in a sandbox
+
+From this checkout, create a small TypeScript and Python shop with ten Git
+edits and one pending change. The demo uses a new local directory. It does
+not need a GitHub account or network access once the CLI is built.
+
+```bash
+go build -o ./ast-metrics ./cmd/ast-metrics
+python3 scripts/demo-review.py ./ast-metrics ../ast-metrics-demo
+```
+
+Open the printed URL. Select **New cycle** and follow **Review hints** beside
+`payments/pay.ts`. Check why the untouched payment test is suggested in eight
+of ten edits. In **Complexity**, expand `shippingFee` to see which nested
+condition adds three points. Use the generated `shop` directory to inspect
+the commits or edit the files and run the comparison again.
+
 ### Show the architecture change in a pull request
 
 ```bash
