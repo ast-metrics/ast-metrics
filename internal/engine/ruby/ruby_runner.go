@@ -75,9 +75,7 @@ func (r RubyRunner) Parse(path string) (*pb.File, error) {
 	file.IsTest = isTestPath(path)
 	clearEmptyFileNamespace(file)
 	promoteModules(file, adapter, root)
-	if root != nil && root.HasError() {
-		file.Errors = append(file.Errors, "Parse error")
-	}
+
 	return file, nil
 }
 

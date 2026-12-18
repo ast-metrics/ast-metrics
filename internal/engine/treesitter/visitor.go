@@ -386,6 +386,11 @@ func (v *Visitor) namespaceSeparator() string {
 // branch outside functions, so decision counts need the entire file.
 func (v *Visitor) prepareFile(node *sitter.Node) {
 	v.collected = true
+	// A recovered tree can still contain useful declarations. Keep it,
+	// but let review skip metric comparisons for this incomplete file.
+	if node.HasError() {
+		v.file.Errors = append(v.file.Errors, "Parse error")
+	}
 	// Some languages put unit tests in production files. Inspect the
 	// root while the tree is live so the result can be cached by content.
 	if classifier, ok := v.ad.(interface{ IsTestSource(*sitter.Node) bool }); ok {

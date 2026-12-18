@@ -97,9 +97,7 @@ func (r *GolangRunner) Parse(path string) (*pb.File, error) {
 	v.Visit(root)
 	file := v.Result()
 	file.ProgrammingLanguage = "Golang"
-	if root.HasError() {
-		file.Errors = append(file.Errors, "Parse error")
-	}
+
 	r.nameThePackageAfterItsImportPath(file, path)
 
 	// Detect if file is a test file
