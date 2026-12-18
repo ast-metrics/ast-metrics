@@ -35,50 +35,58 @@ func (c ImpactCommand) Execute(out io.Writer) error {
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(result)
 	}
+	_, err = io.WriteString(out, c.text(result))
+	return err
+}
+
+func (c ImpactCommand) text(result *architecture.Impact) string {
 	var text strings.Builder
-	list := func(files []string) string {
-		if c.Limit > 0 && len(files) > c.Limit {
-			return fmt.Sprintf("%s … %d more (--limit 0 lists all)", joinImpactNames(files[:c.Limit], ", "), len(files)-c.Limit)
-		}
-		return joinImpactNames(files, ", ")
+	c.writeSummary(&text, result)
+	c.writePaths(&text, "Direct dependents", result.Direct)
+	c.writePaths(&text, "Indirect dependents", result.Indirect)
+	c.writePaths(&text, "Tests to consider", result.Tests)
+	if len(result.Skipped) > 0 {
+		fmt.Fprintf(&text, "\nOutside the source graph: %s\n", c.list(result.Skipped))
 	}
+	return text.String()
+}
+
+func (c ImpactCommand) list(files []string) string {
+	if c.Limit > 0 && len(files) > c.Limit {
+		return fmt.Sprintf("%s … %d more (--limit 0 lists all)", joinImpactNames(files[:c.Limit], ", "), len(files)-c.Limit)
+	}
+	return joinImpactNames(files, ", ")
+}
+
+func (c ImpactCommand) writeSummary(text *strings.Builder, result *architecture.Impact) {
 	if len(result.Targets) == 0 {
 		text.WriteString("No changed source files found.\n")
 	} else {
-		fmt.Fprintf(&text, "Potential impact · %s\n", list(result.Targets))
-		fmt.Fprintf(&text, "Direct %d · Indirect %d · Tests to consider %d\n", len(result.Direct), len(result.Indirect), len(result.Tests))
+		fmt.Fprintf(text, "Potential impact · %s\n", c.list(result.Targets))
+		fmt.Fprintf(text, "Direct %d · Indirect %d · Tests to consider %d\n", len(result.Direct), len(result.Indirect), len(result.Tests))
 		text.WriteString("Each arrow points to a static dependency. Tests have not been run.\n")
 		if c.MaxDepth > 0 {
-			fmt.Fprintf(&text, "Maximum dependency depth %d.\n", c.MaxDepth)
+			fmt.Fprintf(text, "Maximum dependency depth %d.\n", c.MaxDepth)
 		}
 	}
-	for _, group := range []struct {
-		title   string
-		entries []architecture.ImpactPath
-	}{
-		{"Direct dependents", result.Direct}, {"Indirect dependents", result.Indirect}, {"Tests to consider", result.Tests},
-	} {
-		if len(group.entries) == 0 {
-			continue
-		}
-		fmt.Fprintf(&text, "\n%s\n", group.title)
-		for i, item := range group.entries {
-			if c.Limit > 0 && i >= c.Limit {
-				fmt.Fprintf(&text, "  … %d more (--limit 0 lists all)\n", len(group.entries)-i)
-				break
-			}
-			text.WriteString("  " + joinImpactNames(item.Path, " → "))
-			if item.Snapshot == "base" {
-				text.WriteString(" (base revision)")
-			}
-			text.WriteByte('\n')
-		}
+}
+
+func (c ImpactCommand) writePaths(text *strings.Builder, title string, entries []architecture.ImpactPath) {
+	if len(entries) == 0 {
+		return
 	}
-	if len(result.Skipped) > 0 {
-		fmt.Fprintf(&text, "\nOutside the source graph: %s\n", list(result.Skipped))
+	fmt.Fprintf(text, "\n%s\n", title)
+	for i, item := range entries {
+		if c.Limit > 0 && i >= c.Limit {
+			fmt.Fprintf(text, "  … %d more (--limit 0 lists all)\n", len(entries)-i)
+			break
+		}
+		text.WriteString("  " + joinImpactNames(item.Path, " → "))
+		if item.Snapshot == "base" {
+			text.WriteString(" (base revision)")
+		}
+		text.WriteByte('\n')
 	}
-	_, err = io.WriteString(out, text.String())
-	return err
 }
 
 // Git filenames can contain line breaks and terminal control characters.

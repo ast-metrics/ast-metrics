@@ -39,82 +39,100 @@ func FileImpact(dir string, names []string, base string, depth int) (*Impact, er
 	if err != nil {
 		return nil, err
 	}
-	var targets []string
-	var sha string
-	explicit := len(names) > 0
-	if explicit {
-		if base != "" {
-			return nil, fmt.Errorf("use --base without file arguments to analyze a Git change")
-		}
-		for _, name := range names {
-			if !filepath.IsAbs(name) {
-				name = filepath.Join(dir, name)
-			}
-			abs, err := filepath.Abs(name)
-			if err != nil {
-				return nil, err
-			}
-			// Git reports a physical root even when --root uses a symlink.
-			if r.Git {
-				if parent, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
-					abs = filepath.Join(parent, filepath.Base(abs))
-				}
-			}
-			rel, err := filepath.Rel(r.Root, abs)
-			if err != nil || !filepath.IsLocal(rel) {
-				return nil, fmt.Errorf("file outside project: %s", name)
-			}
-			targets = append(targets, filepath.ToSlash(rel))
-		}
-	} else {
-		if !r.Git {
-			return nil, fmt.Errorf("provide source files or run impact inside a Git repository")
-		}
-		if base == "" {
-			base = "HEAD"
-		}
-		sha, err = r.Resolve(base)
-		if err != nil {
-			return nil, err
-		}
-		sha, err = r.MergeBase(sha, "HEAD")
-		if err != nil {
-			return nil, err
-		}
-		changed, err := r.Git_("diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", sha, "--")
-		if err != nil {
-			return nil, err
-		}
-		added, err := r.Git_("ls-files", "--others", "--exclude-standard", "-z")
-		if err != nil {
-			return nil, err
-		}
-		for _, name := range strings.Split(changed+added, "\x00") {
-			if name != "" {
-				targets = append(targets, name)
-			}
-		}
+	targets, sha, err := impactTargets(r, dir, names, base)
+	if err != nil {
+		return nil, err
 	}
-	head := &codegraph.Graph{}
-	var previous *codegraph.Graph
-	if len(targets) > 0 {
-		head, err = r.Tree()
-		if err != nil {
-			return nil, err
-		}
-		if sha != "" {
-			previous, err = r.At(sha, "impact")
-			if err != nil {
-				return nil, err
-			}
-		}
+	head, previous, err := impactGraphs(r, targets, sha)
+	if err != nil {
+		return nil, err
 	}
 	result := traceImpact(head, previous, targets, depth)
 	result.Base = sha
-	if explicit && len(result.Skipped) > 0 {
+	if len(names) > 0 && len(result.Skipped) > 0 {
 		return nil, fmt.Errorf("file not found in the analyzed source graph: %s", strings.Join(result.Skipped, ", "))
 	}
 	return result, nil
+}
+
+func impactTargets(r *repo.Repo, dir string, names []string, base string) ([]string, string, error) {
+	if len(names) == 0 {
+		return changedPaths(r, base)
+	}
+	if base != "" {
+		return nil, "", fmt.Errorf("use --base without file arguments to analyze a Git change")
+	}
+	var targets []string
+	for _, name := range names {
+		path, err := impactPath(r, dir, name)
+		if err != nil {
+			return nil, "", err
+		}
+		targets = append(targets, path)
+	}
+	return targets, "", nil
+}
+
+func impactPath(r *repo.Repo, dir, name string) (string, error) {
+	if !filepath.IsAbs(name) {
+		name = filepath.Join(dir, name)
+	}
+	abs, err := filepath.Abs(name)
+	if err != nil {
+		return "", err
+	}
+	// Git reports a physical root even when --root uses a symlink.
+	if r.Git {
+		if parent, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
+			abs = filepath.Join(parent, filepath.Base(abs))
+		}
+	}
+	rel, err := filepath.Rel(r.Root, abs)
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", fmt.Errorf("file outside project: %s", name)
+	}
+	return filepath.ToSlash(rel), nil
+}
+
+func changedPaths(r *repo.Repo, base string) ([]string, string, error) {
+	if !r.Git {
+		return nil, "", fmt.Errorf("provide source files or run impact inside a Git repository")
+	}
+	if base == "" {
+		base = "HEAD"
+	}
+	sha, err := r.Resolve(base)
+	if err != nil {
+		return nil, "", err
+	}
+	sha, err = r.MergeBase(sha, "HEAD")
+	if err != nil {
+		return nil, "", err
+	}
+	changed, err := r.Git_("diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", sha, "--")
+	if err != nil {
+		return nil, "", err
+	}
+	added, err := r.Git_("ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, "", err
+	}
+	if changed == "" && added == "" {
+		return nil, sha, nil
+	}
+	return strings.Split(strings.TrimSuffix(changed+added, "\x00"), "\x00"), sha, nil
+}
+
+func impactGraphs(r *repo.Repo, targets []string, sha string) (*codegraph.Graph, *codegraph.Graph, error) {
+	if len(targets) == 0 {
+		return &codegraph.Graph{}, nil, nil
+	}
+	head, err := r.Tree()
+	if err != nil || sha == "" {
+		return head, nil, err
+	}
+	previous, err := r.At(sha, "impact")
+	return head, previous, err
 }
 
 func traceImpact(head, previous *codegraph.Graph, targets []string, depth int) *Impact {
@@ -130,6 +148,17 @@ func traceImpact(head, previous *codegraph.Graph, targets []string, depth int) *
 			known[file.Path] = true
 		}
 	}
+	out.selectTargets(targets, known)
+	paths := map[string]ImpactPath{}
+	collectPaths(paths, current, impactParents(head, out.Targets, depth), "working")
+	if previous != nil {
+		collectPaths(paths, current, impactParents(previous, out.Targets, depth), "base")
+	}
+	out.groupPaths(paths, current)
+	return out
+}
+
+func (out *Impact) selectTargets(targets []string, known map[string]bool) {
 	seen := map[string]bool{}
 	for _, target := range targets {
 		if seen[target] {
@@ -144,29 +173,25 @@ func traceImpact(head, previous *codegraph.Graph, targets []string, depth int) *
 	}
 	sort.Strings(out.Targets)
 	sort.Strings(out.Skipped)
-	paths := map[string]ImpactPath{}
-	for _, snapshot := range []struct {
-		name  string
-		graph *codegraph.Graph
-	}{{"working", head}, {"base", previous}} {
-		if snapshot.graph == nil {
+}
+
+func collectPaths(paths map[string]ImpactPath, current map[string]bool, parents map[string]string, snapshot string) {
+	for file, next := range parents {
+		if _, present := current[file]; !present || next == "" {
 			continue
 		}
-		parents := impactParents(snapshot.graph, out.Targets, depth)
-		for file, next := range parents {
-			if _, present := current[file]; !present || next == "" {
-				continue
-			}
-			chain := []string{file}
-			for next != "" {
-				chain = append(chain, next)
-				next = parents[next]
-			}
-			if old, ok := paths[file]; !ok || len(chain) < len(old.Path) {
-				paths[file] = ImpactPath{File: file, Path: chain, Snapshot: snapshot.name}
-			}
+		chain := []string{file}
+		for next != "" {
+			chain = append(chain, next)
+			next = parents[next]
+		}
+		if old, ok := paths[file]; !ok || len(chain) < len(old.Path) {
+			paths[file] = ImpactPath{File: file, Path: chain, Snapshot: snapshot}
 		}
 	}
+}
+
+func (out *Impact) groupPaths(paths map[string]ImpactPath, current map[string]bool) {
 	for _, p := range paths {
 		switch {
 		case current[p.File]:
@@ -185,18 +210,22 @@ func traceImpact(head, previous *codegraph.Graph, targets []string, depth int) *
 			return group[i].File < group[j].File
 		})
 	}
-	return out
 }
 
-// A multi-source breadth-first search gives one shortest explanation even
-// in cycles. Sort each frontier for a stable tie break in diamonds.
-func impactParents(graph *codegraph.Graph, targets []string, depth int) map[string]string {
+func reverseImports(graph *codegraph.Graph) map[string][]string {
 	users := map[string][]string{}
 	for from, imports := range graph.Imports {
 		for _, to := range imports {
 			users[to] = append(users[to], from)
 		}
 	}
+	return users
+}
+
+// A multi-source breadth-first search gives one shortest explanation even
+// in cycles. Sort each frontier for a stable tie break in diamonds.
+func impactParents(graph *codegraph.Graph, targets []string, depth int) map[string]string {
+	users := reverseImports(graph)
 	parent := map[string]string{}
 	for _, target := range targets {
 		parent[target] = ""
