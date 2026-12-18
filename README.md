@@ -188,6 +188,26 @@ It names the import that closes a cycle and the way back, and the lines the chan
 
 ➡️ [MCP server setup and tools](https://ast-metrics.dev/ai/mcp-server/)
 
+## Check your setup and open a report
+
+Run these commands from the project directory.
+
+```sh
+ast-metrics doctor
+ast-metrics doctor --imports
+ast-metrics analyze --report-html ast-metrics-html-report
+ast-metrics open ast-metrics-html-report
+```
+
+`doctor` shows the Git revision and review base, configuration, source paths,
+exclusions and HTML report location. It checks common coverage filenames
+without reading coverage percentages. Use `--imports` to scan the repository
+for imports without a local match. Third-party dependencies can appear here.
+
+`open` uses the HTML directory in your settings or `ast-metrics-html-report`
+by default. Pass another report directory or its `index.html` to open it.
+Use `open --print` to get the full path without launching a browser.
+
 ## Supported languages
 
 Go, PHP, Python, Rust, Java, C#, TypeScript, C++ and Ruby.

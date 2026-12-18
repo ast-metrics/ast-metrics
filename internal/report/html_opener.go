@@ -2,6 +2,7 @@ package report
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,13 +24,13 @@ func OpenHtmlReport(reportPath string) error {
 	}
 
 	// Convert to file:// URL
-	fileURL := "file://" + strings.ReplaceAll(absPath, "\\", "/")
+	fileURL := localReportURL(absPath)
 
 	// Determine the command to open the browser based on the OS
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		cmd = exec.Command("cmd", "/c", "start", fileURL)
+		cmd = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", fileURL)
 	case "darwin":
 		cmd = exec.Command("open", fileURL)
 	case "linux":
@@ -64,11 +65,11 @@ func GetOpenInstructions(reportPath string) string {
 		absPath = reportPath
 	}
 
-	fileURL := "file://" + strings.ReplaceAll(absPath, "\\", "/")
+	fileURL := localReportURL(absPath)
 
 	switch runtime.GOOS {
 	case "windows":
-		return fmt.Sprintf("💡 To open the report: start %s", fileURL)
+		return fmt.Sprintf("💡 To open the report: ast-metrics open %q", absPath)
 	case "darwin":
 		return fmt.Sprintf("💡 To open the report: open %s", fileURL)
 	case "linux":
@@ -76,4 +77,13 @@ func GetOpenInstructions(reportPath string) string {
 	default:
 		return fmt.Sprintf("💡 To open the report: %s", absPath)
 	}
+}
+
+// Paths containing spaces, # or ? must reach the browser as a single file URL.
+func localReportURL(absPath string) string {
+	path := filepath.ToSlash(absPath)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return (&url.URL{Scheme: "file", Path: path}).String()
 }

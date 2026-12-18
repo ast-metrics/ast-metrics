@@ -260,6 +260,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 			}
 		},
 		Commands: []*ucli.Command{
+			doctorCommand(), openCommand(),
 			{
 				Name:    "analyze",
 				Aliases: []string{"a"},
