@@ -175,6 +175,11 @@ Use `--tests-only` for a focused list of suggested tests. From a Go module root,
 `impact` also suggests a `go test` command for up to six affected packages
 within that module. The command includes packages beyond the display limit.
 
+Tests with shorter dependency paths come first. Among direct matches with
+the same number of uncertain imports, `impact` puts a nearby test with the
+same name first, such as `cart_test.go` for `cart.go` or `cart.spec.ts` for
+`cart.ts`. This only ranks tests already found through dependencies.
+
 Use `--max-depth 1` for direct dependencies only. Text shows up to ten entries
 per section by default. Use `--limit 0` for all entries or `--format json` for
 all paths within the requested depth and a list of skipped files.
