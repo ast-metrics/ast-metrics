@@ -59,6 +59,8 @@ article:target{border-color:#93c5fd}
 .related{display:inline-block;margin:3px 8px 0 0;color:#0369a1;font-size:12px;font-weight:600;text-decoration:none}
 .related:hover{text-decoration:underline}
 .origin .related{color:white;margin-top:8px}
+.share-evidence{display:inline-flex;font-size:13px;color:#075985;padding:8px 12px;margin:12px 0 0;background:#f0f9ff}
+.score-reasons a{margin-right:16px}
 .intro a:hover{text-decoration:underline}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid var(--line)}
 figure{background:radial-gradient(#dcdfee .85px,transparent 1px) 0 0/16px 16px,#fafbfe;min-width:0}
@@ -104,7 +106,7 @@ body:not(.ready) .workspace{display:block}
 #list{display:flex;gap:10px;overflow:auto;padding:2px 2px 15px}.rail a{min-width:220px;flex:1;margin:0;padding:10px}.rail a small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 output{display:block;margin-bottom:7px}.meta{margin-bottom:18px}}
 @media(max-width:720px){
-.brand span,.meta span{display:none}nav{height:62px}#copy{font-size:12px;padding:10px}
+.brand span,.meta span{display:none}nav{height:62px}#copy{font-size:12px;padding:10px;max-width:56%}
 main{padding-top:22px}.brand{font-size:16px;gap:6px}.meta{gap:6px;font-size:12px}
 .pair{display:block}figure+figure{border-left:0;border-top:1px solid var(--line)}
 .diagram{max-width:360px}.intro,.info{padding:17px}
@@ -131,7 +133,7 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <symbol id="disappeared" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
 </defs></svg>
 <header><nav><div class="brand"><img src="{{logo}}" alt="AST Metrics" width="116" height="58"><span>Code review</span></div>
-<button hidden id="copy">Copy PR summary</button></nav></header>
+<button hidden id="copy">Copy architecture summary</button></nav></header>
 <main>
 <h1>Change review</h1>
 <div class="meta"><code>{{.Since}}</code> {{.ShortSHA}} → <code>Working tree</code><span>Dependencies against layers &nbsp; <b>{{.Before}} → {{.After}}</b></span></div>
@@ -256,6 +258,7 @@ if(cards.length){
   const current=links.find(link=>link.hasAttribute('aria-current'));
   if(current && location.hash) current.scrollIntoView({block:'nearest',inline:'nearest'});
 }
+{{.ShareJS}}
 {{.LinksJS}}
 linkReviewViews();
 {{.HistoryJS}}

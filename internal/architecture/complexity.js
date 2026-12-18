@@ -51,6 +51,7 @@ function setupScores(){
     }
     const link=make(box,'a','Link to this score');
     link.href='#complexity-'+initial.indexOf(row)+'-'+measure;
+    shareScore(box,item,measure,line);
   }
   for(const row of rows){
     const btn=row.element.querySelector('.explain');
