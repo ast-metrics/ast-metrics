@@ -237,42 +237,8 @@ func (v *AnalyzeCommand) Execute() error {
 	if v.moonSpinner != nil {
 		v.moonSpinner.Stop()
 	}
-	// Details errors
-	if len(projectAggregated.ErroredFiles) > 0 {
-		cli.PrintWarning(fmt.Sprintf("%d files could not be analyzed. Use the --verbose option to get details", len(projectAggregated.ErroredFiles)))
-		if log.GetLevel() == log.DebugLevel {
-			for _, file := range projectAggregated.ErroredFiles {
-				cli.PrintError("File " + file.Path)
-				for _, err := range file.Errors {
-					cli.PrintError("    " + err)
-				}
-			}
-		}
-	}
-
-	// The summary is the report you get when you ask for no other one, so that
-	// an analysis always produces something readable. The dashboard replaces it
-	// when it is on.
-	if !v.isInteractive && v.Configuration.Reports.HasSummary() {
-		if v.Brief {
-			fmt.Print(report.Brief(allResults, projectAggregated, time.Since(started)))
-		} else {
-			summary := report.NewSummaryReportGenerator(os.Stdout)
-			if _, err := summary.Generate(allResults, projectAggregated); err != nil {
-				cli.PrintError("Cannot print the summary: " + err.Error())
-			}
-		}
-		if architectureSummary != "" {
-			fmt.Println("\n" + architectureSummary)
-		}
-		if v.Brief && projectAggregated.Combined.NbFiles > 0 {
-			if v.Configuration.Reports.Html == "" {
-				fmt.Println("\nUse --detailed for all metrics or --report-html=DIR to explore the report.")
-			} else {
-				fmt.Println("\nUse --detailed for all metrics.")
-			}
-		}
-	}
+	reportAnalysisErrors(projectAggregated.ErroredFiles)
+	v.printSummary(allResults, projectAggregated, architectureSummary, started)
 
 	// Ask the user what to do next. Only the full-screen session does: plain
 	// output always gives the shell back instead of waiting on a keypress.
@@ -425,4 +391,48 @@ func unitLabel(labels map[string]string, unit string) string {
 		return label
 	}
 	return unit
+}
+
+func reportAnalysisErrors(files []*pb.File) {
+
+	if len(files) > 0 {
+		cli.PrintWarning(fmt.Sprintf("%d files could not be analyzed. Use the --verbose option to get details", len(files)))
+		if log.GetLevel() == log.DebugLevel {
+			for _, file := range files {
+				cli.PrintError("File " + file.Path)
+				for _, err := range file.Errors {
+					cli.PrintError("    " + err)
+				}
+			}
+		}
+	}
+
+}
+
+func (v *AnalyzeCommand) printSummary(allResults []*pb.File, projectAggregated analyzer.ProjectAggregated, architectureSummary string, started time.Time) {
+	// The summary is the report you get when you ask for no other one, so that
+	// an analysis always produces something readable. The dashboard replaces it
+	// when it is on.
+	if v.isInteractive || !v.Configuration.Reports.HasSummary() {
+		return
+	}
+	if v.Brief {
+		fmt.Print(report.Brief(allResults, projectAggregated, time.Since(started)))
+	} else {
+		summary := report.NewSummaryReportGenerator(os.Stdout)
+		if _, err := summary.Generate(allResults, projectAggregated); err != nil {
+			cli.PrintError("Cannot print the summary: " + err.Error())
+		}
+	}
+	if architectureSummary != "" {
+		fmt.Println("\n" + architectureSummary)
+	}
+	if v.Brief && projectAggregated.Combined.NbFiles > 0 {
+		if v.Configuration.Reports.Html == "" {
+			fmt.Println("\nUse --detailed for all metrics or --report-html=DIR to explore the report.")
+		} else {
+			fmt.Println("\nUse --detailed for all metrics.")
+		}
+	}
+
 }
