@@ -223,6 +223,15 @@ Check component names and file paths before sharing it.
 Use **Copy PR summary** to copy the same Markdown as the CLI. A link to a
 change works for anyone with access to the same report file.
 
+### What got harder to follow?
+
+Open **Complexity** in the HTML comparison. Switch between cognitive complexity
+(nesting and control flow) and cyclomatic complexity (decision paths). Select
+**Increased** or **Decreased** to review existing functions first. The chart
+compares functions by file, class and name. New and removed functions are
+listed separately. A rename or move may produce one of each. Ambiguous names
+and unreadable or invalid files are reported separately.
+
 ### Which files usually change together?
 
 Open **Review hints** in the HTML comparison. Select a changed file to see

@@ -22,20 +22,26 @@ var historyPage string
 //go:embed cochange.js
 var historyScript string
 
+//go:embed complexity.html
+var scorePage string
+
+//go:embed complexity.js
+var scoreScript string
+
 var changeTemplate = template.Must(template.New("change").Funcs(template.FuncMap{
 	"dirLabel":  func(s string) string { return strings.TrimSuffix(s, path.Base(s)) },
 	"baseLabel": path.Base, "logo": templates.LogoURL, "count": count, "fileLabel": fileLabel, "fileY": func(i int) int { return 120 + 45*i },
-}).Parse(changePage + historyPage))
+}).Parse(changePage + historyPage + scorePage))
 
 // WriteHTML keeps the human-readable comparison available without JavaScript.
 // Filtering and copying the PR summary are progressive enhancements.
 func (c *Change) WriteHTML(w io.Writer) error {
 	data := struct {
 		*Change
-		ShortSHA, Headline  string
-		Download, HistoryJS template.JS
-		Items               []changePanel
-	}{Change: c, Download: template.JS(downloadScript), HistoryJS: template.JS(historyScript), Headline: c.headline(), ShortSHA: c.Sha[:min(8, len(c.Sha))]}
+		ShortSHA, Headline           string
+		Download, HistoryJS, ScoreJS template.JS
+		Items                        []changePanel
+	}{Change: c, Download: template.JS(downloadScript), HistoryJS: template.JS(historyScript), ScoreJS: template.JS(scoreScript), Headline: c.headline(), ShortSHA: c.Sha[:min(8, len(c.Sha))]}
 	for _, fact := range c.Facts {
 		data.Items = append(data.Items, panelFor(fact))
 	}

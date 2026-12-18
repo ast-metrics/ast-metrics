@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
+	"github.com/ast-metrics/ast-metrics/internal/architecture/complexity"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/render"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/repo"
 )
@@ -16,7 +17,8 @@ import (
 // the architecture since a revision. It is what whoever wrote the change,
 // person or coding agent, reads before calling it done.
 type Change struct {
-	Watch *historyReview `json:"-"`
+	Scores *complexity.Report `json:"-"`
+	Watch  *historyReview     `json:"-"`
 	// Since is the revision the code is compared with, and Sha its commit.
 	Since string `json:"since"`
 	Sha   string `json:"sha"`
@@ -130,6 +132,7 @@ func check(path, since string, withHistory bool) (*Change, error) {
 		}
 	}
 	if withHistory {
+		change.Scores = complexity.Compare(r, sha, before, after)
 		change.Watch = reviewHistory(r, sha, before, after)
 	}
 	return change, nil
