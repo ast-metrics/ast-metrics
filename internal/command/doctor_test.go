@@ -58,3 +58,18 @@ func TestDoctorListsExternalImportsOnce(t *testing.T) {
 	g := &codegraph.Graph{Files: []codegraph.File{{Path: "a.go"}, {Path: "b.go"}}, Libraries: map[string][]string{"a.go": {"fmt", "example.com/lib"}, "b.go": {"example.com/lib"}}, Standard: map[string]bool{"fmt": true}}
 	require.Equal(t, []string{`"example.com/lib" in "a.go"`}, externalImports(g))
 }
+
+func TestDoctorCustomReportWithoutGit(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	writeIn(t, dir, "custom.yaml", "reports:\n  html: site\n")
+	writeIn(t, dir, "site/index.html", "<html></html>")
+	var b bytes.Buffer
+	require.NoError(t, Doctor(&b, "custom.yaml", false))
+	require.Contains(t, b.String(), "No repository")
+	require.Contains(t, b.String(), "same --config")
+	require.Contains(t, b.String(), "index.html")
+	path, err := ReportIndex("", "custom.yaml")
+	require.NoError(t, err)
+	require.FileExists(t, path)
+}
