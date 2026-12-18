@@ -1030,7 +1030,10 @@ or any, incomplete analysis also returns a nonzero exit code.`,
 					}
 					cfg, err := loader.Loads(config)
 					if err != nil {
-						cli.PrintError("Cannot load configuration file: " + err.Error())
+						return fmt.Errorf("cannot load configuration: %w", err)
+					}
+					if path := c.String("config"); path != "" && !cfg.IsComingFromConfigFile {
+						return fmt.Errorf("cannot open configuration %q. Check the path passed to --config", path)
 					}
 					// Paths from args, then configuration file, then current directory
 					pathsSlice := []string{}
@@ -1045,7 +1048,6 @@ or any, incomplete analysis also returns a nonzero exit code.`,
 						}
 					}
 					if err := cfg.SetSourcesToAnalyzePath(pathsSlice); err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					// Exclude patterns
