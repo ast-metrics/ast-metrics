@@ -65,6 +65,9 @@ Normal architecture reports keep their own graph without these extra edges.
 [Replay historical edits](../scripts/check-impact-history.md) to check which
 co-edited tests appeared in the suggestions and where they ranked.
 
+[Compare suggestions with Go statement coverage](../scripts/check-impact-coverage.md)
+for an independent check using the installed Go standard library.
+
 ## Go tests and package-wide matches
 
 The impact graph resolves the names used by each Go test against production
