@@ -165,9 +165,14 @@ func main() {
 
 	root := newRootCommand(runners)
 	if err := root.Run(context.Background(), os.Args); err != nil {
-		if args := root.Args(); args != nil && (args.First() == "review" || args.First() == "impact") {
-			fmt.Fprintf(os.Stderr, "ast-metrics %s: %v\n", args.First(), err)
-		} else {
+		var name string
+		if args := root.Args(); args != nil {
+			name = args.First()
+		}
+		switch name {
+		case "review", "impact", "doctor", "open":
+			fmt.Fprintf(os.Stderr, "ast-metrics %s: %v\n", name, err)
+		default:
 			logrus.Error(err)
 		}
 		os.Exit(1)
