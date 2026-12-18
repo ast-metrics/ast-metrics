@@ -336,7 +336,8 @@ func Verdict(v *arch.View, l *arch.Layers) (lead, insight, meta string) {
 // HTML writes the page as one file that needs nothing else.
 func (p *Page) HTML() string {
 	data, _ := json.Marshal(map[string]any{"views": p.views, "home": p.home, "name": p.Name, "timeline": p.timeline, "chapters": p.Chapters, "headline": p.Headline})
-	out := strings.ReplaceAll(pageTemplate, "{{name}}", html.EscapeString(p.Name))
+	out := strings.Replace(pageTemplate, "{{explorer}}", explorerScript, 1)
+	out = strings.ReplaceAll(out, "{{name}}", html.EscapeString(p.Name))
 	out = strings.ReplaceAll(out, "{{note}}", html.EscapeString(p.Note))
 	out = strings.ReplaceAll(out, "{{left}}", html.EscapeString(p.Left))
 	out = strings.ReplaceAll(out, "{{extra}}", p.Extra)
@@ -362,3 +363,6 @@ func percent(share float64) string {
 	}
 	return fmt.Sprintf("%.0f%%", share)
 }
+
+//go:embed explorer.js
+var explorerScript string
