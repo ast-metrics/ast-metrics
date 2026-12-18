@@ -11,6 +11,9 @@ import (
 )
 
 type Visitor struct {
+	// CognitiveSteps is optional. Supplying an empty map collects the location
+	// and cost of each decision without keeping the tree or the source alive.
+	CognitiveSteps map[*pb.StmtFunction][]CognitiveStep
 	// structureOnly is StructureOnly as it was when the visit began.
 	structureOnly  bool
 	requireMetrics bool
@@ -557,7 +560,7 @@ func (v *Visitor) Visit(node *sitter.Node) {
 		nodeEnd := int(node.EndPosition().Row) + 1
 		fn.LinesOfCode = v.linesOfCodeIn(nodeStart, nodeEnd)
 		if !v.structureOnly {
-			cognitive := v.cognitiveComplexity(node)
+			cognitive := v.cognitiveComplexity(node, fn)
 			fn.CognitiveComplexity = &cognitive
 		}
 

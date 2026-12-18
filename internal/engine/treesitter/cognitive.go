@@ -3,6 +3,7 @@ package treesitter
 import (
 	"strings"
 
+	"github.com/ast-metrics/ast-metrics/pb"
 	sitter "github.com/tree-sitter/go-tree-sitter"
 )
 
@@ -24,6 +25,13 @@ func (v *Visitor) isGrouping(n *sitter.Node) bool {
 		return ga.IsGrouping(n)
 	}
 	return n.Kind() == parenthesizedExpression
+}
+
+// CognitiveStep is one contribution to the cognitive score of a function.
+type CognitiveStep struct {
+	Line   int
+	Kind   string
+	Points int32
 }
 
 // Cognitive complexity model shared by every language.
@@ -60,8 +68,15 @@ func (v *Visitor) isGrouping(n *sitter.Node) bool {
 // Two more things break the flow without being a decision, and add 1 each
 // whatever the nesting: a call of the function to itself, and a jump to a
 // label (goto, break or continue naming where to go).
-func (v *Visitor) cognitiveComplexity(fn *sitter.Node) int32 {
+func (v *Visitor) cognitiveComplexity(fn *sitter.Node, decl *pb.StmtFunction) int32 {
 	var score int32
+	add := func(node *sitter.Node, kind string, points int32) {
+		score += points
+		if v.CognitiveSteps != nil && points > 0 {
+			step := CognitiveStep{int(node.StartPosition().Row) + 1, kind, points}
+			v.CognitiveSteps[decl] = append(v.CognitiveSteps[decl], step)
+		}
+	}
 	var visit func(n *sitter.Node, nesting int32, elseIf bool)
 
 	children := func(n *sitter.Node, each func(ch *sitter.Node)) {
@@ -73,9 +88,13 @@ func (v *Visitor) cognitiveComplexity(fn *sitter.Node) int32 {
 	}
 
 	visit = func(n *sitter.Node, nesting int32, elseIf bool) {
-		switch v.cognitiveKind(n) {
+		switch kind := v.cognitiveKind(n); kind {
 		case DecIf:
-			score += ifIncrement(nesting, elseIf)
+			label := "If"
+			if elseIf {
+				label = "Else if"
+			}
+			add(n, label, ifIncrement(nesting, elseIf))
 			body := ifBody(n)
 			children(n, func(ch *sitter.Node) {
 				switch {
@@ -92,10 +111,10 @@ func (v *Visitor) cognitiveComplexity(fn *sitter.Node) int32 {
 				children(n, func(ch *sitter.Node) { visit(ch, nesting, SameNode(ch, inner)) })
 				return
 			}
-			score++
+			add(n, "Else", 1)
 			children(n, func(ch *sitter.Node) { visit(ch, nesting+1, false) })
 		case DecElif:
-			score++
+			add(n, "Else if", 1)
 			body := ifBody(n)
 			children(n, func(ch *sitter.Node) {
 				switch {
@@ -108,16 +127,27 @@ func (v *Visitor) cognitiveComplexity(fn *sitter.Node) int32 {
 				}
 			})
 		case DecLoop, DecSwitch, DecCatch, DecTernary:
-			score += 1 + nesting
+			label := "Loop"
+			switch kind {
+			case DecSwitch:
+				label = "Switch / match"
+			case DecCatch:
+				label = "Catch"
+			case DecTernary:
+				label = "Conditional expression"
+			}
+			add(n, label, 1+nesting)
 			children(n, func(ch *sitter.Node) { visit(ch, nesting+1, false) })
 		case DecLogical:
 			if !v.insideRun(n) {
-				score += v.operatorRuns(n)
+				add(n, "Boolean sequence", v.operatorRuns(n))
 			}
 			children(n, func(ch *sitter.Node) { visit(ch, nesting, false) })
 		default:
-			if v.jumps(n) || v.recurses(n, fn) {
-				score++
+			if v.jumps(n) {
+				add(n, "Labeled jump", 1)
+			} else if v.recurses(n, fn) {
+				add(n, "Recursive call", 1)
 			}
 			if closures[n.Kind()] {
 				children(n, func(ch *sitter.Node) { visit(ch, nesting+1, false) })
