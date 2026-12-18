@@ -51,3 +51,16 @@ and the directory (`directory`) at each such step. The path's `snapshot`
 indicates which revision supplied the evidence. A missing annotation does
 not prove a call. This marker only covers Go's package fallback during
 name resolution. Test files and other languages can use different heuristics.
+
+## Go tests that share helpers
+
+If `basket_test.go` calls a helper declared in `helper_test.go` and that helper
+depends on `price.go`, both test files can appear in the suggestions. Use
+`--explain` to see the chain. A one-step limit excludes the indirect test.
+Helpers are matched by name in the same directory and Go package. The search
+includes package-level declarations in test files. It does not resolve calls
+through reflection, select a build configuration, or run individual tests.
+Normal architecture reports keep their own graph without these extra edges.
+
+[Replay historical edits](../scripts/check-impact-history.md) to check which
+co-edited tests appeared in the suggestions and where they ranked.

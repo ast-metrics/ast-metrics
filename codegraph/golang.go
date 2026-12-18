@@ -29,13 +29,17 @@ const goLanguage = "Golang"
 // methods of a value are called without naming its type. When a name
 // cannot be placed, the whole package stays: an edge too many rather than
 // one too few.
-func refineGo(root string, graph *Graph) {
-	var paths []string
+func refineGo(root string, graph *Graph, testHelpers bool) {
+	var paths, tests []string
 	for _, f := range graph.Files {
 		if f.Language == goLanguage && !f.Test && !strings.HasSuffix(f.Path, "_test.go") {
 			paths = append(paths, f.Path)
+		} else if testHelpers && f.Language == goLanguage && strings.HasSuffix(f.Path, "_test.go") {
+			tests = append(tests, f.Path)
 		}
 	}
+	production := len(paths)
+	paths = append(paths, tests...)
 	if len(paths) == 0 {
 		return
 	}
@@ -56,6 +60,11 @@ func refineGo(root string, graph *Graph) {
 	}
 	close(jobs)
 	wg.Wait()
+	if len(tests) > 0 {
+		linkGoTests(graph, tests, read[production:])
+		paths = paths[:production]
+		read = read[:production]
+	}
 
 	// The packages: the files of a directory that say the same name.
 	type key struct{ dir, name string }

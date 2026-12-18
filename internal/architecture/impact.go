@@ -55,6 +55,7 @@ func FileImpact(dir string, names []string, base string, depth int, testsOnly bo
 	if err != nil {
 		return nil, err
 	}
+	r.TestHelpers = true
 	head, previous, err := impactGraphs(r, targets, sha)
 	if err != nil {
 		return nil, err
