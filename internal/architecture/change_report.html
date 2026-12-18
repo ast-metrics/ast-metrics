@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Headline}} · Architecture changes · AST Metrics</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fa;color:#192840;font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(920px,92%);margin:36px auto 80px}
+header{background:#12243b;color:white;padding:clamp(20px,4vw,36px);border-radius:20px}
+nav,.controls,.stats,.flow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{justify-content:space-between;color:#91e4cd;font-weight:650}
+h1{font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.13;letter-spacing:-.035em;margin:28px 0 12px}
+header p{margin:0;color:#cee0f4}
+.stats{border-top:1px solid #37506d;margin-top:22px;padding-top:18px;gap:10px 24px;font-size:.95rem}
+.stats b{color:#91e4cd}
+button,input,select{border:1px solid #c9d4e4;border-radius:10px;font:inherit;color:inherit;padding:9px 13px;background:white;max-width:100%;min-width:0}
+button,select,summary{cursor:pointer}
+button{color:#14374a;font-weight:650;background:#98efd6;border:0}
+button:hover{background:#d7fff1}
+input{flex:1 1 270px}
+.controls{margin:26px 0 12px}
+output,footer,small{color:#445a75;font-size:.91rem}
+article,details{background:white;border:1px solid #dae2ed;border-radius:16px;padding:clamp(16px,3vw,26px);margin:14px 0}
+article:target{outline:3px solid #3c72ca}
+article p{margin:12px 0 0}
+.badge{font-size:.86rem;color:#255a9c;font-weight:700}
+[data-group=risk] .badge{color:#b12d31}
+[data-group=resolved] .badge{color:#067355}
+article a{float:right;color:#456186;font-size:.9rem}
+.flow{margin:14px 0;gap:9px;font-size:1.07rem}
+.flow code{background:#eef3fa;padding:6px 10px;border-radius:8px;max-width:100%}
+[data-group=risk] .flow code:first-child,[data-group=risk] .flow code:last-child{background:#ffe5e2;color:#8f2329}
+.flow span{color:#526a86}
+.hint{border-left:3px solid #72cdb8;padding-left:12px}
+ul{padding-left:20px;margin:6px 0}
+li{margin:5px 0}
+textarea{width:100%;margin-top:12px;min-height:210px}
+footer{margin-top:32px}
+[hidden]{display:none}
+@media(max-width:550px){main{margin-top:14px}select{width:100%}.flow{font-size:.95rem}.stats{display:grid}}
+</style>
+<main>
+<header>
+<nav>AST Metrics · Architecture<button hidden id="copy">Copy PR summary</button></nav>
+<h1>{{.Headline}}</h1>
+<p><code>{{.Since}}</code> ({{.ShortSHA}}) → working tree, including uncommitted changes</p>
+<div class="stats"><span><b>{{len .Items}}</b> {{if eq (len .Items) 1}}change{{else}}changes{{end}}</span>
+<span>Dependencies against the inferred layers <b>{{.Before}} → {{.After}}</b></span>
+{{if .Copied}}<span><b>{{.Copied}}</b> repeated {{if eq .Copied 1}}line{{else}}lines{{end}}</span>{{end}}</div>
+</header>
+{{if .Items}}
+<div id="controls" class="controls" hidden>
+<input id="search" type="search" aria-label="Search components and files" placeholder="Find a component or file">
+<select id="group" aria-label="Filter changes"><option value="">All changes</option>
+<option value="risk">New cycles</option><option value="added">Other additions</option>
+<option value="resolved">Dependencies removed</option><option value="removed">Components removed</option></select>
+</div>
+<output id="result" aria-live="polite"></output>
+{{range $i,$item:=.Items}}
+<article id="change-{{$i}}" data-group="{{.Group}}">
+<a href="#change-{{$i}}" aria-label="Link to {{.Label}} for {{.From}}">Link</a><span class="badge">{{.Label}}</span>
+<h2 class="flow">{{range $n,$node:=.Route}}{{if $n}}<span>→</span>{{end}}<code>{{$node}}</code>{{end}}</h2>
+{{if .Files}}<small>{{count .Files "file" "files"}} · {{count .Lines "line" "lines"}}</small>{{end}}
+{{if .Samples}}<p>{{if eq .Group "resolved"}}Before{{else}}Now{{end}} · {{count .Imports "import" "imports"}}</p>
+<ul>{{range .Samples}}<li><code>{{index . 0}}</code> → <code>{{index . 1}}</code></li>{{end}}</ul>{{end}}
+{{if .Hint}}<p class="hint">{{.Hint}}</p>{{end}}
+{{if .Spread}}<p>New indirect dependents</p><ul>{{range .Spread}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+{{if .Uses}}<p>Uses</p><ul>{{range .Uses}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+{{if .UsedBy}}<p>Used by</p><ul>{{range .UsedBy}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+</article>
+{{end}}
+{{else}}<p>No components or direct dependencies were added or removed. Changes inside a component may still affect behavior.</p>{{end}}
+{{if .Copies}}<details><summary>Repeated code · {{count .Copied "line" "lines"}}</summary>
+<ul>{{range .Copies}}<li><code>{{.File}}:{{.Line}}</code> matches <code>{{.In}}:{{.At}}</code> ({{count .Lines "line" "lines"}})</li>{{end}}</ul></details>{{end}}
+<details id="summary"><summary>PR summary in Markdown (unfiltered)</summary><textarea readonly aria-label="Markdown summary">{{.Markdown}}</textarea></details>
+<footer>Arrows follow imports from caller to dependency. Examples show selected imports. Layers are inferred from the graph. Dynamic calls and unresolved imports may be missing.</footer>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+const copy=byId('copy'), summary=byId('summary'), markdown=summary.querySelector('textarea');
+copy.hidden=false;
+copy.onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText(markdown.value);
+    copy.textContent='Copied';
+  } catch {
+    summary.open=true;
+    markdown.focus();
+    markdown.select();
+    copy.textContent='Summary selected';
+  }
+};
+const cards=Array.from(document.querySelectorAll('article'));
+if(cards.length){
+  const search=byId('search'), group=byId('group'), result=byId('result');
+  const contents=cards.map(card=>card.textContent.toLowerCase());
+  byId('controls').hidden=false;
+  for(const opt of Array.from(group.options).slice(1)){
+    if(!cards.some(card=>card.dataset.group===opt.value)) opt.remove();
+  }
+  group.hidden=group.options.length<3;
+  function filter(){
+    const query=search.value.trim().toLowerCase();
+    let shown=0;
+    cards.forEach((card,i)=>{
+      card.hidden=(group.value!=='' && card.dataset.group!==group.value)||!contents[i].includes(query);
+      if(!card.hidden) shown++;
+    });
+    result.textContent=shown ? 'Showing '+shown+' of '+cards.length : 'No matches. Try a different path or clear the filter.';
+  }
+  search.oninput=group.onchange=filter;
+  filter();
+}
+</script>
+</html>

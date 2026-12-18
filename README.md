@@ -206,6 +206,7 @@ map uses the working tree. For a comparison, use
 
 ```bash
 ast-metrics arch --since main -o changes.md
+ast-metrics arch --since main -o changes.html
 ```
 
 Paste the Markdown into your PR. It lists up to eight changes, with new cycles
@@ -213,6 +214,10 @@ first, the path back to the caller and example imports. Compare with the
 working tree, including uncommitted edits. Use the actual base ref in CI.
 With `--strict`, the file is written even when the architecture check fails.
 The command does not post anything.
+
+Open the HTML file offline to filter by component, file or change type.
+Use **Copy PR summary** to copy the same Markdown as the CLI. A link to a
+change works for anyone with access to the same report file.
 
 ## Lint your architecture
 

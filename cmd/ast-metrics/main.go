@@ -1093,6 +1093,7 @@ Examples
   ast-metrics arch --output map.mmd
   ast-metrics arch --output explore.html
   ast-metrics arch --since main -o changes.md
+  ast-metrics arch --since main -o changes.html
   ast-metrics arch --since main --strict`,
 				ArgsUsage: "[path]",
 				Flags: []ucli.Flag{
