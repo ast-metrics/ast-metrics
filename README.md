@@ -231,6 +231,15 @@ of ten edits. In **Complexity**, expand `shippingFee` to see which nested
 condition adds three points. Use the generated `shop` directory to inspect
 the commits or edit the files and run the comparison again.
 
+### Compare two commits
+
+```bash
+ast-metrics arch --since main --to HEAD -o changes.html
+ast-metrics arch --since v1 --to v2 --format json
+```
+
+These comparisons use the exact endpoints, excluding local edits and untracked files. Use `--since main` alone to include the working tree.
+
 ### Show the architecture change in a pull request
 
 ```bash

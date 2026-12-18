@@ -61,6 +61,35 @@ func TestAnUncommittedImportThatClosesACycleIsTold(t *testing.T) {
 	if text := change.Text(); !strings.Contains(text, "core now imports shop, which already depends on it: a cycle") {
 		t.Errorf("text = %s", text)
 	}
+	git("commit", "-am", "introduce cycle")
+	git("tag", "cycle")
+	write(t, root, "core/money.py", "def zero():\n    return 0\n")
+	git("commit", "-am", "remove cycle")
+	write(t, root, "core/money.py", "from shop import cart\n\ndef zero():\n    return cart.total() * 0\n")
+	write(t, root, "other/local.py", "from core import money\n")
+	fixed, err := CheckBetween(root, "cycle", "HEAD", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fixed.Broke() || fixed.Before != 1 || fixed.After != 0 || fixed.TargetSHA == "" || fixed.Watch == nil || fixed.Scores == nil || strings.Contains(fixed.Markdown(), "working tree") {
+		t.Fatalf("%+v", fixed)
+	}
+	var html strings.Builder
+	if err := fixed.WriteHTML(&html); err != nil || !strings.Contains(html.String(), "<code>HEAD</code>") || strings.Contains(html.String(), "other/local.py") {
+		t.Fatal("incorrect target", err)
+	}
+	introduced, err := CheckBetween(root, "HEAD~2", "cycle", false)
+	if err != nil || introduced.Cycles != 1 || !introduced.Broke() {
+		t.Fatal(introduced, err)
+	}
+	if _, err := CheckBetween(root, "cycle", "missing-branch", false); err == nil {
+		t.Fatal("unknown target")
+	}
+	local, err := Check(root, "HEAD")
+	if err != nil || local.Cycles != 1 {
+		t.Fatal("local edits must remain intact", err)
+	}
+
 }
 
 func TestCodeWrittenTwiceIsToldToWhoWroteIt(t *testing.T) {
