@@ -18,7 +18,7 @@ func ValidateGate(level string) error {
 	return fmt.Errorf("unknown fail-on level %q: expected high, medium, any or never", level)
 }
 
-// EvaluateGate returns "passed" or "failed" depending on the fail-on level.
+// EvaluateGate gives blocking regressions precedence over incomplete analysis.
 // level is one of "high", "medium", "any" (alias of "low"), "never".
 func (r *Result) EvaluateGate(level string) string {
 	failed := false
@@ -35,12 +35,35 @@ func (r *Result) EvaluateGate(level string) string {
 	if failed {
 		return "failed"
 	}
+	if len(r.ParseErrors) > 0 {
+		return "incomplete"
+	}
 	return "passed"
+}
+
+func (r *Result) writeParseErrors(b *strings.Builder, limit int, markdown bool) {
+	if len(r.ParseErrors) == 0 {
+		return
+	}
+	b.WriteString("\nIncomplete analysis. Check the syntax of the following files and rerun the review.\n\n")
+	for i, path := range r.ParseErrors {
+		if limit > 0 && i >= limit {
+			fmt.Fprintf(b, "- ... and %d more (see JSON or SARIF report)\n", len(r.ParseErrors)-limit)
+			break
+		}
+		if markdown {
+			path = escapeMarkdown(path)
+		}
+		fmt.Fprintf(b, "- %q\n", path)
+	}
 }
 
 func (r *Result) headline() string {
 	if r.Gate == "failed" {
 		return "AST Metrics found blocking regressions"
+	}
+	if len(r.ParseErrors) > 0 {
+		return "AST Metrics review incomplete"
 	}
 	if len(r.Regressions) > 0 {
 		return "AST Metrics found regressions"
@@ -179,6 +202,7 @@ func (r *Result) Text(maxFindings int) string {
 	var b strings.Builder
 	b.WriteString(r.headline() + "\n\n")
 	b.WriteString(r.statsLine() + "\n")
+	r.writeParseErrors(&b, maxFindings, false)
 
 	b.WriteString("\nSummary:\n")
 	for _, d := range r.metricDeltas() {
@@ -223,6 +247,7 @@ func (r *Result) Markdown(maxFindings int) string {
 
 	b.WriteString("## " + r.headline() + "\n\n")
 	b.WriteString(r.statsLine() + "\n")
+	r.writeParseErrors(&b, maxFindings, true)
 
 	b.WriteString("\n### Summary\n\n")
 	for _, d := range r.metricDeltas() {
@@ -258,7 +283,7 @@ func (r *Result) Markdown(maxFindings int) string {
 		}
 	}
 
-	if len(r.Regressions) == 0 && len(r.Improvements) == 0 {
+	if len(r.Regressions) == 0 && len(r.Improvements) == 0 && len(r.ParseErrors) == 0 {
 		b.WriteString("\nNo architectural change detected on modified code.\n")
 	}
 
@@ -289,6 +314,12 @@ func (r *Result) ToRuleOutcomes() []requirement.RuleOutcome {
 			Message:  message,
 			File:     f.File,
 			Line:     f.Line,
+		})
+	}
+	for _, path := range r.ParseErrors {
+		outcomes = append(outcomes, requirement.RuleOutcome{
+			Severity: requirement.SeverityLow, Rule: "review.parse-error", File: path,
+			Message: "Incomplete analysis. Check the file syntax and rerun the review.",
 		})
 	}
 	return outcomes

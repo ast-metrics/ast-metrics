@@ -83,6 +83,8 @@ ast-metrics review
 
 It compares your branch with its base and reports only new or worsened findings: a new overly complex function, a coupling regression, a class that lost maintainability. Legacy code stays quiet. Unlike AI code reviewers, it is deterministic and free: same code, same verdict, no per-seat pricing. Add `--fail-on=high` when you want it to block the merge.
 
+If the Go, PHP or Ruby parser reports syntax errors in an added or modified file, review lists the affected paths and skips their file metrics. JSON reports include `parseErrors` and set `gate` to `incomplete` unless another finding already fails the gate. The default `--fail-on=never` keeps the review advisory. With `high`, `medium` or `any`, an incomplete review exits non-zero after writing the reports. Unchanged files stay quiet.
+
 ➡️ [Reviewing your changes](https://ast-metrics.dev/getting-started/review-changes/)
 
 ## What you get

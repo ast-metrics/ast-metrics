@@ -167,6 +167,9 @@ func (c *ReviewCommand) Execute() error {
 		return err
 	}
 
+	if level := strings.ToLower(strings.TrimSpace(c.FailOn)); result.Gate == "incomplete" && level != "" && level != "never" {
+		return fmt.Errorf("review incomplete: parse errors in %d changed file(s)", len(result.ParseErrors))
+	}
 	if result.Gate == "failed" {
 		return fmt.Errorf("quality gate failed: %d high, %d medium, %d low regression(s)",
 			result.Summary.High, result.Summary.Medium, result.Summary.Low)
