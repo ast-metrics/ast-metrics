@@ -52,20 +52,25 @@ func (r CSharpRunner) Parse(path string) (*pb.File, error) {
 		return &pb.File{Path: path, ProgrammingLanguage: "C#"}, err
 	}
 
-	adapter := NewTreeSitterAdapter(src)
-	parsed, err := parseSource(adapter, src)
+	file, err := Treesitter.CachedFile(r.Configuration, r.Name(), path, "", src, func() (*pb.File, error) {
+		adapter := NewTreeSitterAdapter(src)
+		parsed, err := parseSource(adapter, src)
+		if err != nil {
+			return &pb.File{Path: path, ProgrammingLanguage: "C#"}, err
+		}
+		defer parsed.Close()
+		root := parsed.Root
+
+		v := Treesitter.NewVisitor(adapter, path, src)
+		v.Visit(root)
+
+		file := v.Result()
+		file.ProgrammingLanguage = "C#"
+		return file, nil
+	})
 	if err != nil {
-		return &pb.File{Path: path, ProgrammingLanguage: "C#"}, err
+		return file, err
 	}
-	defer parsed.Close()
-	root := parsed.Root
-
-	v := Treesitter.NewVisitor(adapter, path, src)
-	v.Visit(root)
-
-	file := v.Result()
-	file.ProgrammingLanguage = "C#"
-
 	// Detect if file is a test file
 	file.IsTest = r.isTestFile(path, src)
 

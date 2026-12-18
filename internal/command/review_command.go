@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/ast-metrics/ast-metrics/codegraph"
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
 	requirement "github.com/ast-metrics/ast-metrics/internal/analyzer/requirement"
 	"github.com/ast-metrics/ast-metrics/internal/configuration"
@@ -96,6 +97,12 @@ func (c *ReviewCommand) Execute() error {
 	} else {
 		log.Debugf("merge-base unavailable, comparing directly with %s: %v", baseRef, err)
 	}
+
+	// Keep the cache local to review, even if the caller reuses its configuration.
+	config := *c.Configuration
+	config.ReviewCacheDir = reviewCacheDir(&repository)
+	config.FileDiscovery = nil
+	c.Configuration = &config
 
 	// Analyze the current working tree
 	headFiles, err := c.analyze(c.Configuration)
@@ -419,4 +426,20 @@ func forgetCommits(files []*pb.File, hashes []string) {
 		file.Commits.Count -= int32(len(file.Commits.Commits) - len(kept))
 		file.Commits.Commits = kept
 	}
+}
+
+func reviewCacheDir(repository *scm.GitRepository) string {
+	if os.Getenv("AST_METRICS_REVIEW_CACHE") == "off" {
+		return ""
+	}
+	build := codegraph.BuildID()
+	common, err := repository.CommonDir()
+	if err != nil || !filepath.IsAbs(common) || build == "" {
+		return ""
+	}
+	dir := filepath.Join(common, "ast-metrics-review", build)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return ""
+	}
+	return dir
 }

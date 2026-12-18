@@ -71,6 +71,9 @@ type Configuration struct {
 	// Stored as interface{} to avoid import cycles.
 	FileDiscovery FileDiscoveryCache `yaml:"-"`
 
+	// ReviewCacheDir is shared by the working tree and the detached base.
+	ReviewCacheDir string `yaml:"-"`
+
 	ModelClassifierDirectory string
 }
 

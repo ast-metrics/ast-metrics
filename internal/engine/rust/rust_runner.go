@@ -58,19 +58,10 @@ func (r RustRunner) Parse(path string) (*pb.File, error) {
 		return &pb.File{Path: path, ProgrammingLanguage: "Rust"}, err
 	}
 
-	adapter := NewTreeSitterAdapter(src)
-	parsed, err := Treesitter.Parse(adapter, src)
+	file, err := Treesitter.CachedVisit(r.Configuration, r.Name(), path, src, NewTreeSitterAdapter(src))
 	if err != nil {
-		return &pb.File{Path: path, ProgrammingLanguage: "Rust"}, err
+		return file, err
 	}
-	defer parsed.Close()
-	root := parsed.Root
-
-	v := Treesitter.NewVisitor(adapter, path, src)
-	v.Visit(root)
-
-	file := v.Result()
-	file.ProgrammingLanguage = "Rust"
 	r.nameTheModuleAfterItsPath(file, path)
 
 	// Detect if file is a test file

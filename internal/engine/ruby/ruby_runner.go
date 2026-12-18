@@ -60,6 +60,12 @@ func (r RubyRunner) Parse(path string) (*pb.File, error) {
 		return &pb.File{Path: path, ProgrammingLanguage: Language}, err
 	}
 
+	return Treesitter.CachedFile(r.Configuration, r.Name(), path, "", src, func() (*pb.File, error) {
+		return r.parseBytes(path, src)
+	})
+}
+
+func (r RubyRunner) parseBytes(path string, src []byte) (*pb.File, error) {
 	adapter := NewTreeSitterAdapter(src)
 	parsed, err := Treesitter.Parse(adapter, src)
 	if err != nil {

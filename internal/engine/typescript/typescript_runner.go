@@ -69,18 +69,10 @@ func (r TypeScriptRunner) Parse(path string) (*pb.File, error) {
 		return &pb.File{Path: path, ProgrammingLanguage: "TypeScript"}, err
 	}
 
-	adapter := NewTreeSitterAdapter(src)
-	parsed, err := Treesitter.Parse(adapter, src)
+	file, err := Treesitter.CachedVisit(r.Configuration, r.Name(), path, src, NewTreeSitterAdapter(src))
 	if err != nil {
-		return &pb.File{Path: path, ProgrammingLanguage: "TypeScript"}, err
+		return file, err
 	}
-	defer parsed.Close()
-	root := parsed.Root
-
-	v := Treesitter.NewVisitor(adapter, path, src)
-	v.Visit(root)
-	file := v.Result()
-	file.ProgrammingLanguage = "TypeScript"
 	r.nameTheModuleAfterItsPath(file, path)
 
 	file.IsTest = r.isTestFile(path)
