@@ -23,3 +23,16 @@ func TestReviewCreatesIndependentOutputDirectories(t *testing.T) {
 		require.FileExists(t, path)
 	}
 }
+
+func TestReviewReportsBrokenOutput(t *testing.T) {
+	for _, format := range []string{"text", "json", "markdown"} {
+		t.Run(format, func(t *testing.T) {
+			r, w := io.Pipe()
+			require.NoError(t, r.Close())
+			defer w.Close()
+			cmd := ReviewCommand{Format: format, out: w}
+			result := review.Compare(nil, nil, "", "", review.DefaultOptions())
+			require.ErrorIs(t, cmd.finish(&result), io.ErrClosedPipe)
+		})
+	}
+}
