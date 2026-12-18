@@ -111,9 +111,10 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 }
 @media print{.workspace{display:block}.rail,#copy,.intro a,details,header{display:none!important}article[hidden]{display:block!important}article{break-inside:avoid}.pair{display:grid}}
 </style>
+{{template "watchStyle"}}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<defs>
+<defs><linearGradient id="flowBlue"><stop stop-color="#2563eb"/><stop offset="1" stop-color="#22c6e8"/></linearGradient>
 <marker id="steady" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#64748b"/></marker>
 <marker id="risk" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#e13f60"/></marker>
 <marker id="added" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#2563eb"/></marker>
@@ -131,6 +132,8 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <main>
 <h1>Architecture changes</h1>
 <div class="meta"><code>{{.Since}}</code> {{.ShortSHA}} → <code>Working tree</code><span>Dependencies against layers &nbsp; <b>{{.Before}} → {{.After}}</b></span></div>
+{{if .Watch}}<div id="views" class="views" hidden><a href="#architecture">Architecture <b>{{len .Items}}</b></a><a href="#watch">Review hints <b>{{.Watch.Matches}}</b></a></div>{{end}}
+<section id="architecture">
 {{if .Items}}
 <div class="workspace">
 <aside class="rail">
@@ -180,6 +183,8 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 {{end}}
 </div></div>
 {{else}}<p class="empty">{{.Headline}}. No components or direct dependencies were added or removed. Changes inside a component may still affect behavior.</p>{{end}}
+</section>
+{{with .Watch}}{{template "watch" .}}{{end}}
 {{if .Copies}}<details><summary>Repeated code · {{count .Copied "line" "lines"}}</summary>
 <ul>{{range .Copies}}<li><code>{{.File}}:{{.Line}}</code> matches <code>{{.In}}:{{.At}}</code> ({{count .Lines "line" "lines"}})</li>{{end}}</ul></details>{{end}}
 <details id="summary"><summary>PR summary in Markdown (unfiltered)</summary><textarea readonly aria-label="Markdown summary">{{.Markdown}}</textarea></details>
@@ -247,5 +252,6 @@ if(cards.length){
   const current=links.find(link=>link.hasAttribute('aria-current'));
   if(current && location.hash) current.scrollIntoView({block:'nearest',inline:'nearest'});
 }
+{{.HistoryJS}}
 </script>
 </body></html>

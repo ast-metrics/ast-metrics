@@ -223,6 +223,21 @@ Check component names and file paths before sharing it.
 Use **Copy PR summary** to copy the same Markdown as the CLI. A link to a
 change works for anyone with access to the same report file.
 
+### Which files usually change together?
+
+Open **Review hints** in the HTML comparison. Select a changed file to see
+untouched files often edited alongside it. Each percentage uses the selected
+file’s history as its denominator. Select a commit to copy a local
+`git show --stat` command. Nothing is run by the report.
+
+The report samples up to 300 non-merge commits with a parent, starting at
+the base revision. It ignores whitespace-only edits and commits touching
+more than 30 files. A pair must change together at least three times and
+in at least half the changes to the selected file. Only analyzed paths
+present on both sides qualify. Renames and shallow history can hide matches.
+These hints never affect `--strict` or the PR summary. The HTML includes
+repository paths and abbreviated commit IDs. Check them before sharing.
+
 ## Lint your architecture
 
 ```bash

@@ -4,6 +4,8 @@ import (
 	_ "embed"
 	"html/template"
 	"io"
+	"path"
+	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/report/templates"
 )
@@ -14,17 +16,26 @@ var changePage string
 //go:embed change_download.js
 var downloadScript string
 
-var changeTemplate = template.Must(template.New("change").Funcs(template.FuncMap{"logo": templates.LogoURL, "count": count, "fileLabel": fileLabel, "fileY": func(i int) int { return 120 + 45*i }}).Parse(changePage))
+//go:embed cochange.html
+var historyPage string
+
+//go:embed cochange.js
+var historyScript string
+
+var changeTemplate = template.Must(template.New("change").Funcs(template.FuncMap{
+	"dirLabel":  func(s string) string { return strings.TrimSuffix(s, path.Base(s)) },
+	"baseLabel": path.Base, "logo": templates.LogoURL, "count": count, "fileLabel": fileLabel, "fileY": func(i int) int { return 120 + 45*i },
+}).Parse(changePage + historyPage))
 
 // WriteHTML keeps the human-readable comparison available without JavaScript.
 // Filtering and copying the PR summary are progressive enhancements.
 func (c *Change) WriteHTML(w io.Writer) error {
 	data := struct {
 		*Change
-		ShortSHA, Headline string
-		Download           template.JS
-		Items              []changePanel
-	}{Change: c, Download: template.JS(downloadScript), Headline: c.headline(), ShortSHA: c.Sha[:min(8, len(c.Sha))]}
+		ShortSHA, Headline  string
+		Download, HistoryJS template.JS
+		Items               []changePanel
+	}{Change: c, Download: template.JS(downloadScript), HistoryJS: template.JS(historyScript), Headline: c.headline(), ShortSHA: c.Sha[:min(8, len(c.Sha))]}
 	for _, fact := range c.Facts {
 		data.Items = append(data.Items, panelFor(fact))
 	}
