@@ -140,6 +140,20 @@ Use `--explain` to see one shortest dependency path per result, such as
 deletions. Changed files are excluded from the dependent lists. Suggested tests
 come from static dependencies. Dynamic calls can be missed and no tests are run.
 
+For Go, look under **Changes to exported Go declarations** to see which
+functions, methods on exported types and named interfaces were added, changed
+or removed. Removed declarations point to the old file and line. Pass an
+explicit file to list its current declarations. For example, run
+`ast-metrics impact store/reader.go` before editing, then `ast-metrics impact`
+after editing. Use `--tests-only` to skip this check.
+
+The comparison uses declaration syntax. It ignores function bodies, parameter
+names, comments and moves within a package. It does not resolve type aliases,
+check compatibility, follow embedded interfaces or evaluate build tags.
+Structs, variables, constants and test files are outside this check. JSON
+includes `goExports` when there are results and `goExportsSkipped` for directories
+where a source could not be read or parsed, or a declaration was ambiguous.
+
 Use `--tests-only` for a focused list of suggested tests. From a Go module root,
 `impact` also suggests a `go test` command for up to six affected packages
 within that module. The command includes packages beyond the display limit.
