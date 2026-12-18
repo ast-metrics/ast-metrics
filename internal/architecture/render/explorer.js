@@ -151,3 +151,31 @@ function createExplorer() {
   $('reset-route').onclick = () => { clear(); from.focus(); };
   return {prepare, reset, picked, remember, restore, path: () => active};
 }
+
+// Reuse the model's ownership, including loose files beside subdirectories.
+// Build only the visible page of results, and only after opening the list.
+function browseFiles(container, members) {
+  container.insertAdjacentHTML('beforeend', '<input type="search" aria-label="Filter files by path" placeholder="Filter by path"><small role="status"></small><ul></ul><button class="pill">Show more files</button>');
+  const input = container.querySelector('input'), list = container.querySelector('ul');
+  const more = container.querySelector('button'), count = container.querySelector('small');
+  let matches, shown;
+  function append() {
+    const next = matches.slice(shown, shown + 40);
+    list.insertAdjacentHTML('beforeend', next.map(index => {
+      const file = data.files[index];
+      return '<li><code>' + esc(file.path) + '</code><small>' + file.lines + (file.lines === 1 ? ' line' : ' lines') + '</small></li>';
+    }).join(''));
+    shown += next.length;
+    more.hidden = shown === matches.length;
+    count.textContent = matches.length ? 'Showing ' + shown + ' of ' + matches.length : 'No matching files';
+  }
+  more.onclick = append;
+  input.oninput = () => {
+    const term = input.value.trim().toLowerCase();
+    matches = term ? members.filter(i => data.files[i].path.toLowerCase().includes(term)) : members;
+    list.replaceChildren();
+    shown = 0;
+    append();
+  };
+  input.oninput();
+}
