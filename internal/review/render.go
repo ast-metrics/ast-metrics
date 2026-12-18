@@ -90,16 +90,9 @@ var metricFamilies = []struct {
 	{"Bugs", "Probability of bugs", 2, false},
 }
 
-// metricDeltas aggregates Before/After across all findings, grouped by
-// metric family, in a fixed display order. Every family is always returned,
-// even with a zero delta, so the report always shows the full checklist
-// rather than only the metrics that happened to have a finding.
+// metricDeltas lists only families with findings, in a stable order.
 func (r *Result) metricDeltas() []metricDelta {
 	sums := map[string]float64{}
-	for _, family := range metricFamilies {
-		sums[family.key] = 0
-	}
-
 	add := func(f Finding) {
 		switch {
 		case f.Rule == "new-complex-function" || strings.HasPrefix(f.Rule, "complexity-"):
@@ -121,6 +114,9 @@ func (r *Result) metricDeltas() []metricDelta {
 
 	deltas := make([]metricDelta, 0, len(metricFamilies))
 	for _, family := range metricFamilies {
+		if _, found := sums[family.key]; !found {
+			continue
+		}
 		deltas = append(deltas, metricDelta{
 			label:          family.label,
 			delta:          sums[family.key],
@@ -174,19 +170,48 @@ func (f *Finding) location() string {
 	return f.File
 }
 
+func (r *Result) writeSummary(b *strings.Builder, limit int, markdown bool) {
+	var lines []string
+	for i, f := range r.Regressions {
+		if limit > 0 && i >= limit {
+			break
+		}
+		if len(f.CyclePath) > 0 {
+			lines = append(lines, "⚠️  New dependency cycle: "+strings.Join(f.CyclePath, " → "))
+		}
+	}
+	for _, d := range r.metricDeltas() {
+		lines = append(lines, d.icon()+d.describe())
+	}
+	if len(lines) > 0 {
+		if markdown {
+			b.WriteString("\n### Summary\n\n")
+		} else {
+			b.WriteString("\nSummary:\n")
+		}
+		for _, line := range lines {
+			if markdown {
+				line = "**" + escapeMarkdown(line) + "**"
+			}
+			b.WriteString("- " + line + "\n")
+		}
+	}
+	if footprint := r.footprintLines(); len(footprint) > 0 {
+		if markdown {
+			b.WriteString("\n" + escapeMarkdown(strings.Join(footprint, "\n\n")) + "\n")
+		} else {
+			b.WriteString("\n" + strings.Join(footprint, "\n") + "\n")
+		}
+	}
+}
+
 // Text renders a compact terminal report, capped to maxFindings regressions.
 func (r *Result) Text(maxFindings int) string {
 	var b strings.Builder
 	b.WriteString(r.headline() + "\n\n")
 	b.WriteString(r.statsLine() + "\n")
 
-	b.WriteString("\nSummary:\n")
-	for _, d := range r.metricDeltas() {
-		b.WriteString("- " + d.icon() + d.describe() + "\n")
-	}
-	if lines := r.footprintLines(); len(lines) > 0 {
-		b.WriteString("\n" + strings.Join(lines, "\n") + "\n")
-	}
+	r.writeSummary(&b, maxFindings, false)
 
 	if len(r.Regressions) > 0 {
 		b.WriteString("\nRegressions:\n")
@@ -224,13 +249,7 @@ func (r *Result) Markdown(maxFindings int) string {
 	b.WriteString("## " + r.headline() + "\n\n")
 	b.WriteString(r.statsLine() + "\n")
 
-	b.WriteString("\n### Summary\n\n")
-	for _, d := range r.metricDeltas() {
-		b.WriteString("- " + d.icon() + "**" + d.describe() + "**\n")
-	}
-	if lines := r.footprintLines(); len(lines) > 0 {
-		b.WriteString("\n" + escapeMarkdown(strings.Join(lines, "\n\n")) + "\n")
-	}
+	r.writeSummary(&b, maxFindings, true)
 
 	if len(r.Regressions) > 0 {
 		b.WriteString("\n### Regressions\n\n")
