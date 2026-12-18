@@ -52,7 +52,7 @@ func TestAFamiliarChangeSaysTheHistoryAgrees(t *testing.T) {
 	}}
 	text := result.Markdown(5)
 	assert.True(t, strings.Contains(text, "Communities touched: api (2 packages), store (1)."), text)
-	assert.Contains(t, text, "1 of 1 already changed together this year")
+	assert.Contains(t, text, "1 of 1 pairs of these communities also changed together earlier this year.")
 	assert.Empty(t, FootprintFindings(result.Footprint))
 
 	result.Footprint.Touched = result.Footprint.Touched[:1]

@@ -45,10 +45,10 @@ func (r *Result) writeParseErrors(b *strings.Builder, limit int, markdown bool) 
 	if len(r.ParseErrors) == 0 {
 		return
 	}
-	b.WriteString("\nIncomplete analysis. Check the syntax of the following files and rerun the review.\n\n")
+	b.WriteString("\nCheck the syntax in these files, then run review again. Their metrics were skipped.\n\n")
 	for i, path := range r.ParseErrors {
 		if limit > 0 && i >= limit {
-			fmt.Fprintf(b, "- ... and %d more (see JSON or SARIF report)\n", len(r.ParseErrors)-limit)
+			fmt.Fprintf(b, "- ... and %d more (use --max-findings 0 to see all)\n", len(r.ParseErrors)-limit)
 			break
 		}
 		if markdown {
@@ -58,27 +58,60 @@ func (r *Result) writeParseErrors(b *strings.Builder, limit int, markdown bool) 
 	}
 }
 
+func counted(n int, noun string) string {
+	if n != 1 {
+		noun += "s"
+	}
+	return fmt.Sprintf("%d %s", n, noun)
+}
+
 func (r *Result) headline() string {
-	if r.Gate == "failed" {
-		return "AST Metrics found blocking regressions"
+	switch {
+	case r.Gate == "failed":
+		return "Review failed · " + counted(len(r.Regressions), "regression")
+	case len(r.ParseErrors) > 0:
+		return "Review incomplete · " + counted(len(r.ParseErrors), "file") + " could not be parsed"
+	case len(r.Regressions) > 0:
+		return counted(len(r.Regressions), "regression") + " to review"
+	case r.Summary.FilesChanged+r.Summary.FilesAdded+r.Summary.FilesDeleted == 0 && len(r.Improvements) == 0:
+		return "No changes found in the files reviewed"
+	default:
+		return "No new or worsened issues found"
 	}
-	if len(r.ParseErrors) > 0 {
-		return "AST Metrics review incomplete"
-	}
-	if len(r.Regressions) > 0 {
-		return "AST Metrics found regressions"
-	}
-	return "AST Metrics found no regression"
 }
 
 func (r *Result) statsLine() string {
-	parts := []string{}
-	parts = append(parts, fmt.Sprintf("%d new critical issue(s)", r.Summary.High))
-	parts = append(parts, fmt.Sprintf("%d other regression(s)", r.Summary.Medium+r.Summary.Low))
-	if r.Summary.Improvements > 0 {
-		parts = append(parts, fmt.Sprintf("%d improvement(s)", r.Summary.Improvements))
+	s := r.Summary
+	var parts []string
+	if r.BaseRef != "" {
+		parts = append(parts, "Compared with "+r.BaseRef)
 	}
-	return strings.Join(parts, ", ")
+	if s.FilesChanged > 0 {
+		parts = append(parts, fmt.Sprintf("%d modified", s.FilesChanged))
+	}
+	if s.FilesAdded > 0 {
+		parts = append(parts, fmt.Sprintf("%d added", s.FilesAdded))
+	}
+	if s.FilesDeleted > 0 {
+		parts = append(parts, fmt.Sprintf("%d deleted", s.FilesDeleted))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func (r *Result) breakdown() string {
+	var parts []string
+	for _, entry := range []struct {
+		count int
+		label string
+	}{{r.Summary.High, "high"}, {r.Summary.Medium, "medium"}, {r.Summary.Low, "low"}} {
+		if entry.count > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", entry.count, entry.label))
+		}
+	}
+	if len(r.Improvements) > 0 {
+		parts = append(parts, counted(len(r.Improvements), "improvement"))
+	}
+	return strings.Join(parts, " · ")
 }
 
 // metricDelta is the net change of a metric family across every finding,
@@ -179,13 +212,6 @@ func (d metricDelta) describe() string {
 	return fmt.Sprintf("%s: %+.*f", d.label, d.decimals, d.delta)
 }
 
-func (f *Finding) title() string {
-	if f.Subject != "" {
-		return f.Subject
-	}
-	return f.File
-}
-
 func (f *Finding) location() string {
 	if f.Line > 0 {
 		return fmt.Sprintf("%s:%d", f.File, f.Line)
@@ -193,30 +219,28 @@ func (f *Finding) location() string {
 	return f.File
 }
 
-func (r *Result) writeSummary(b *strings.Builder, limit int, markdown bool) {
-	var lines []string
+func (r *Result) writeCycles(b *strings.Builder, limit int, markdown bool) {
 	for i, f := range r.Regressions {
 		if limit > 0 && i >= limit {
 			break
 		}
-		if len(f.CyclePath) > 0 {
-			lines = append(lines, "⚠️  New dependency cycle: "+strings.Join(f.CyclePath, " → "))
+		if len(f.CyclePath) == 0 {
+			continue
 		}
-	}
-	for _, d := range r.metricDeltas() {
-		lines = append(lines, d.icon()+d.describe())
-	}
-	if len(lines) > 0 {
+		line := "New dependency cycle: " + strings.Join(f.CyclePath, " → ")
 		if markdown {
-			b.WriteString("\n### Summary\n\n")
-		} else {
-			b.WriteString("\nSummary:\n")
+			line = "**" + escapeMarkdown(line) + "**"
 		}
-		for _, line := range lines {
-			if markdown {
-				line = "**" + escapeMarkdown(line) + "**"
-			}
-			b.WriteString("- " + line + "\n")
+		b.WriteString("\n" + line + "\n")
+	}
+}
+
+func (r *Result) writeContext(b *strings.Builder, markdown bool) {
+	deltas := r.metricDeltas()
+	if len(deltas) > 0 {
+		section(b, "Metric changes across all findings", markdown)
+		for _, d := range deltas {
+			fmt.Fprintf(b, "- %s%s\n", d.icon(), d.describe())
 		}
 	}
 	if footprint := r.footprintLines(); len(footprint) > 0 {
@@ -228,85 +252,121 @@ func (r *Result) writeSummary(b *strings.Builder, limit int, markdown bool) {
 	}
 }
 
-// Text renders a compact terminal report, capped to maxFindings regressions.
-func (r *Result) Text(maxFindings int) string {
+// Text and Markdown show the same findings, in the same order.
+func (r *Result) Text(limit int) string     { return r.report(limit, false) }
+func (r *Result) Markdown(limit int) string { return r.report(limit, true) }
+
+func (r *Result) report(limit int, markdown bool) string {
 	var b strings.Builder
-	b.WriteString(r.headline() + "\n\n")
-	b.WriteString(r.statsLine() + "\n")
-	r.writeParseErrors(&b, maxFindings, false)
-
-	r.writeSummary(&b, maxFindings, false)
-
-	if len(r.Regressions) > 0 {
-		b.WriteString("\nRegressions:\n")
-		for i, f := range r.Regressions {
-			if maxFindings > 0 && i >= maxFindings {
-				b.WriteString(fmt.Sprintf("  ... and %d more (see JSON or SARIF report)\n", len(r.Regressions)-maxFindings))
-				break
-			}
-			b.WriteString(fmt.Sprintf("- [%s] %s (%s)\n", strings.ToUpper(string(f.Severity)), f.title(), f.location()))
-			b.WriteString("      " + f.Message + "\n")
-			if f.Suggestion != "" {
-				b.WriteString("      Suggested action: " + f.Suggestion + "\n")
-			}
-		}
+	if markdown {
+		b.WriteString("## AST Metrics · ")
 	}
-
-	if len(r.Improvements) > 0 {
-		b.WriteString("\nImprovements:\n")
-		for i, f := range r.Improvements {
-			if i >= 3 {
-				b.WriteString(fmt.Sprintf("  ... and %d more\n", len(r.Improvements)-3))
-				break
-			}
-			b.WriteString(fmt.Sprintf("- %s (%s): %s\n", f.title(), f.location(), f.Message))
+	b.WriteString(r.headline() + "\n")
+	for _, line := range []string{r.statsLine(), r.breakdown()} {
+		if line == "" {
+			continue
 		}
+		if markdown {
+			line = "\n" + escapeMarkdown(line)
+		}
+		b.WriteString(line + "\n")
 	}
-
+	r.writeParseErrors(&b, limit, markdown)
+	r.writeCycles(&b, limit, markdown)
+	writeFindings(&b, "Regressions", r.Regressions, limit, markdown)
+	writeFindings(&b, "Improvements", r.Improvements, 3, markdown)
+	r.writeContext(&b, markdown)
 	return b.String()
 }
 
-// Markdown renders a report suitable for a PR comment or a job summary.
-func (r *Result) Markdown(maxFindings int) string {
-	var b strings.Builder
+func section(b *strings.Builder, title string, markdown bool) {
+	if markdown {
+		fmt.Fprintf(b, "\n### %s\n\n", title)
+	} else {
+		fmt.Fprintf(b, "\n%s\n", title)
+	}
+}
 
-	b.WriteString("## " + r.headline() + "\n\n")
-	b.WriteString(r.statsLine() + "\n")
-	r.writeParseErrors(&b, maxFindings, true)
-
-	r.writeSummary(&b, maxFindings, true)
-
-	if len(r.Regressions) > 0 {
-		b.WriteString("\n### Regressions\n\n")
-		for i, f := range r.Regressions {
-			if maxFindings > 0 && i >= maxFindings {
-				b.WriteString(fmt.Sprintf("\n_... and %d more. Download the full report for details._\n", len(r.Regressions)-maxFindings))
-				break
+func writeFindings(b *strings.Builder, title string, items []Finding, limit int, markdown bool) {
+	if len(items) == 0 {
+		return
+	}
+	section(b, title, markdown)
+	for i, f := range items {
+		if limit > 0 && i >= limit {
+			hint := "Use --max-findings 0 to see all."
+			if title == "Improvements" {
+				hint = "Use --format json to see all improvements."
 			}
-			b.WriteString(fmt.Sprintf("- **%s** (`%s`, %s)\n", escapeMarkdown(f.title()), f.location(), f.Severity))
-			b.WriteString("  " + escapeMarkdown(f.Message) + "\n")
-			if f.Suggestion != "" {
-				b.WriteString("  Suggested action: " + escapeMarkdown(f.Suggestion) + "\n")
-			}
+
+			fmt.Fprintf(b, "\n… and %d more. %s\n", len(items)-i, hint)
+			break
 		}
+		writeFinding(b, f, title == "Regressions", markdown)
 	}
+}
 
-	if len(r.Improvements) > 0 {
-		b.WriteString("\n### Improvements\n\n")
-		for i, f := range r.Improvements {
-			if i >= 3 {
-				b.WriteString(fmt.Sprintf("\n_... and %d more._\n", len(r.Improvements)-3))
-				break
-			}
-			b.WriteString(fmt.Sprintf("- **%s** (`%s`): %s\n", escapeMarkdown(f.title()), f.location(), escapeMarkdown(f.Message)))
+func writeFinding(b *strings.Builder, f Finding, regression, markdown bool) {
+	label := f.location()
+	if markdown {
+		label = "`" + strings.ReplaceAll(label, "`", "&#96;") + "`"
+	}
+	if f.Subject != "" && f.Subject != f.File {
+		label += " · " + display(f.Subject, markdown)
+	}
+	if regression {
+		severity := strings.ToUpper(string(f.Severity))
+		if markdown {
+			severity = "**" + severity + "**"
+		} else {
+			severity = "[" + severity + "]"
 		}
+		label = severity + " " + label
 	}
-
-	if len(r.Regressions) == 0 && len(r.Improvements) == 0 && len(r.ParseErrors) == 0 {
-		b.WriteString("\nNo architectural change detected on modified code.\n")
+	br := "\n  "
+	if markdown {
+		br = "  \n  "
 	}
+	fmt.Fprintf(b, "- %s%s%s", label, br, display(f.readableMessage(), markdown))
+	if suggestion := f.nextStep(); regression && suggestion != "" {
+		b.WriteString(br + "→ " + display(suggestion, markdown))
+	}
+	b.WriteByte('\n')
+}
 
-	return b.String()
+// Keep the original rule wording in machine-readable reports.
+func (f Finding) readableMessage() string {
+	switch f.Rule {
+	case "coupling-regression":
+		return fmt.Sprintf("Outgoing dependencies increased from %.0f to %.0f.", f.Before, f.After)
+	case "complexity-improvement":
+		return fmt.Sprintf("Cyclomatic complexity fell from %.0f to %.0f.", f.Before, f.After)
+	case "maintainability-improvement":
+		return fmt.Sprintf("Maintainability rose from %.0f to %.0f.", f.Before, f.After)
+	}
+	return strings.ReplaceAll(f.Message, " -> ", " → ")
+}
+
+func (f Finding) nextStep() string {
+	switch f.Rule {
+	case "new-complex-function", "complexity-regression":
+		return "Move one branch of this function into a named helper."
+	case "maintainability-regression", "new-violation:maintainability":
+		return "Start with the longest function in this file. Split out one task."
+	case "coupling-regression":
+		return "Check whether you can remove one of the new dependencies."
+	case "architecture.cycle":
+		return "Move shared code into a module both sides can import."
+	default:
+		return f.Suggestion
+	}
+}
+
+func display(s string, markdown bool) string {
+	if markdown {
+		return escapeMarkdown(s)
+	}
+	return s
 }
 
 // JSON renders the full, uncapped machine-readable report.

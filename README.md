@@ -81,9 +81,14 @@ Halstead’s theoretical defect estimate is volume divided by 3,000. It does not
 
 ```console
 ast-metrics review
+ast-metrics review --base HEAD
+ast-metrics review --base main --max-findings 3 src/
 ```
 
-It compares your branch with its base and reports only new or worsened findings: a new overly complex function, a coupling regression, a class that lost maintainability. Legacy code stays quiet. Unlike AI code reviewers, it is deterministic and free: same code, same verdict, no per-seat pricing. Add `--fail-on=high` when you want it to block the merge.
+Review shows new or worsened issues first, with the file, line when available,
+and a suggested fix when possible. Use `--base HEAD` for uncommitted changes
+or `--base main` to include work on your branch. Use `--max-findings 0` to
+see every regression. The full JSON report also includes all improvements.
 
 If the Go, PHP or Ruby parser reports syntax errors in an added or modified file, review lists the affected paths and skips their file metrics. JSON reports include `parseErrors` and set `gate` to `incomplete` unless another finding already fails the gate. The default `--fail-on=never` keeps the review advisory. With `high`, `medium` or `any`, an incomplete review exits non-zero after writing the reports. Unchanged files stay quiet.
 
