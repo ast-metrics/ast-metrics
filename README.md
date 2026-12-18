@@ -114,6 +114,29 @@ The cache lives in `ast-metrics-review` under the Git common directory (usually 
 <i>The dependency graph: hubs, natural communities and circular dependencies at a glance.</i>
 </p>
 
+## Trace the impact of a change
+
+```sh
+ast-metrics impact src/store.go
+ast-metrics impact
+ast-metrics impact --base origin/main --format json
+```
+
+Pass one or more files relative to `--root` (default `.`) to inspect the current
+source graph. Without arguments, `impact` checks the whole Git working tree
+against HEAD, including staged changes and untracked files that Git does not
+ignore. Use `--base` to include changes since the common ancestor with a branch.
+
+Each result shows one shortest dependency path, such as
+`api/show_test.go → api/show.go → store/get.go`. Paths marked
+`(base revision)` explain dependencies that existed before a change, including
+deletions. Changed files are excluded from the dependent lists. Suggested tests
+come from static dependencies. Dynamic calls can be missed and no tests are run.
+
+Use `--max-depth 1` for direct dependencies only. Text shows up to ten entries
+per section by default. Use `--limit 0` for all entries or `--format json` for
+all paths within the requested depth and a list of skipped files.
+
 ## Lint your architecture
 
 ```bash
