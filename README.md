@@ -71,9 +71,11 @@ Then analyze your project:
 ast-metrics analyze /path/to/your/code
 ```
 
-You get a summary right in your terminal: maintainability, estimated bug probability, coupling, and the hotspots worth refactoring first. Add `--report-html=<dir>` when you want a full report, or `--tui` to explore the results in a full-screen dashboard. Nothing is written to disk unless you ask for it.
+You get a summary right in your terminal: maintainability, Halstead estimates, coupling, and the hotspots worth refactoring first. Add `--report-html=<dir>` when you want a full report, or `--tui` to explore the results in a full-screen dashboard. Nothing is written to disk unless you ask for it.
 
 > Docker image, npm, pip, Composer, `.deb`/`.rpm` packages and manual downloads: see the [installation instructions](https://ast-metrics.dev/getting-started/install/).
+
+Halstead’s theoretical defect estimate is volume divided by 3,000. It does not predict the probability of a bug. Test traceability counts production structures (classes and top-level functions) linked to test files by static analysis. Tests are never executed. JSON reports expose these counts under `testTraceability` when test files and production structures are available.
 
 ## Review a pull request, without the noise
 

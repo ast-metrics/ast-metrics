@@ -60,7 +60,16 @@ type report struct {
 	// Libraries are the modules imported from outside the project, the
 	// farthest-reaching first: how many files import each, and how many
 	// depend on it at any distance.
-	Libraries []analyzer.LibraryUse `json:"libraries,omitempty"`
+	Libraries        []analyzer.LibraryUse `json:"libraries,omitempty"`
+	TestTraceability *testTraceability     `json:"testTraceability,omitempty"`
+}
+
+// Static links to classes and top-level functions, independent of runtime coverage.
+type testTraceability struct {
+	TestFiles            int     `json:"testFiles"`
+	ProductionStructures int     `json:"productionStructures"`
+	LinkedStructures     int     `json:"linkedStructures"`
+	Percentage           float64 `json:"percentage"`
 }
 
 type contributor struct {

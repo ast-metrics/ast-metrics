@@ -373,7 +373,7 @@ AST Metrics - Classes
                   <span class="row-value" x-text="fmtTime(detail.hTime)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Delivered bugs
+                  <span class="row-name flex-1 flex items-center gap-1.5">Theoretical defects
                     <span tabindex="0" data-tip="Theoretical number of latent defects: volume / 3000. A relative indicator to compare classes." class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.bugs, 3)"></span>
                 </div>
@@ -433,7 +433,7 @@ AST Metrics - Classes
         { key: 'cognitive', label: 'Hardest to follow', sort: 'cog', asc: false, tip: 'Classes with the highest total cognitive complexity first: the ones that take the most effort to read.' },
         { key: 'cohesion', label: 'Least cohesive', sort: 'lcom4', asc: false, tip: 'Classes with the highest LCOM4 first: they group unrelated responsibilities.' },
         { key: 'coupled', label: 'Most depended upon', sort: 'ca', asc: false, tip: 'Classes with the highest afferent coupling first: changing them has the widest impact.' },
-        { key: 'buggy', label: 'Most bug-prone', sort: 'bugs', asc: false, tip: 'Classes with the highest theoretical bug count (Halstead) first.' },
+        { key: 'buggy', label: 'Highest defect estimate', sort: 'bugs', asc: false, tip: 'Classes with the highest theoretical bug count (Halstead) first.' },
       ],
 
       metricColumns: [
@@ -445,7 +445,7 @@ AST Metrics - Classes
         { key: 'ce', label: 'Ce', tip: 'Efferent coupling: number of components this class depends on.' },
         { key: 'lloc', label: 'LLOC', tip: 'Logical lines of code: statement lines only.' },
         { key: 'methods', label: 'Methods', tip: 'Number of methods in the class.' },
-        { key: 'bugs', label: 'Bugs', tip: 'Halstead delivered bugs: theoretical latent defects, useful to compare classes with each other.' },
+        { key: 'bugs', label: 'Est. defects', tip: 'Halstead theoretical defect estimate, calculated as volume divided by 3,000.' },
       ],
 
       init() {
