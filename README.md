@@ -230,7 +230,9 @@ Open **Complexity** in the HTML comparison. Switch between cognitive complexity
 **Increased** or **Decreased** to review existing functions first. The chart
 compares functions by file, class and name. New and removed functions are
 listed separately. A rename or move may produce one of each. Ambiguous names
-and unreadable or invalid files are reported separately.
+and unreadable or invalid files are reported separately. Use **Explain score**
+to see the line numbers and points behind each total. **Link to this score**
+restores the selected function and metric within the same HTML file.
 
 ### Which files usually change together?
 

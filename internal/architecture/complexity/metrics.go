@@ -21,6 +21,8 @@ import (
 )
 
 type Score struct {
+	Steps                       []treesitter.CognitiveStep
+	Branches                    []branch
 	Line, Cognitive, Cyclomatic int
 }
 
@@ -70,21 +72,22 @@ func measure(name string, src []byte) functions {
 		return nil
 	}
 	visitor := treesitter.NewVisitor(ad, name, src)
+	visitor.CognitiveSteps = make(map[*pb.StmtFunction][]treesitter.CognitiveStep)
 	visitor.VisitWithMetrics(tree.Root)
 	file := visitor.Result()
 	scores := functions{}
 	for _, fn := range engine.GetFunctionsOutsideClassesInFile(file) {
-		scores.add("", fn)
+		scores.add("", fn, visitor.CognitiveSteps[fn])
 	}
 	for _, class := range engine.GetClassesInFile(file) {
 		for _, fn := range class.GetStmts().GetStmtFunction() {
-			scores.add(class.GetName().GetShort()+"::", fn)
+			scores.add(class.GetName().GetShort()+"::", fn, visitor.CognitiveSteps[fn])
 		}
 	}
 	return scores
 }
 
-func (scores functions) add(scope string, fn *pb.StmtFunction) {
+func (scores functions) add(scope string, fn *pb.StmtFunction, steps []treesitter.CognitiveStep) {
 	name := fn.GetName().GetShort()
 	if name == "" || fn.CognitiveComplexity == nil {
 		return
@@ -96,5 +99,5 @@ func (scores functions) add(scope string, fn *pb.StmtFunction) {
 		return
 	}
 	var visitor metric.CyclomaticComplexityVisitor
-	scores[key] = &Score{int(fn.GetLocation().GetStartLine()), int(fn.GetCognitiveComplexity()), 1 + int(visitor.DecisionPoints(fn.Stmts))}
+	scores[key] = &Score{Line: int(fn.GetLocation().GetStartLine()), Cognitive: int(fn.GetCognitiveComplexity()), Cyclomatic: 1 + int(visitor.DecisionPoints(fn.Stmts)), Steps: steps, Branches: branches(fn)}
 }

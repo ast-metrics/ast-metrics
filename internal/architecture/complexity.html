@@ -19,6 +19,21 @@
 .score-tools .legend{border:0;padding:0}
 .score-tools .legend i{border:0;height:9px;background:#cbd5e1;border-radius:4px}
 .score-tools .legend span:nth-child(2) i{background:linear-gradient(90deg,#e11d48 50%,#059669 50%)}
+.score-row .explain{display:block;color:#0369a1;font-size:12px;padding:4px 0 0;background:none;border:none}
+.explain::after{content:" ＋"}
+.explain[aria-expanded=true]::after{content:" −"}
+.score-reasons{grid-column:1/-1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:18px}
+.reason-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.reason-pair h3{margin:0 0 11px;font-size:14px}
+.reason-pair p{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;color:#475569}
+.reason-pair code{font-size:12px;min-width:45px}
+.reason-pair b{margin-left:auto;background:#e2e8f0;color:#334155;border-radius:6px;padding:3px 8px}
+.reason-pair section+section b{background:var(--pale);color:var(--deep)}
+.reason-pair i{height:7px;min-width:10px;border-radius:5px;background:#94a3b8}
+.reason-pair section+section i{background:var(--color)}
+.score-reasons .hint{font-size:13px;margin-top:12px}
+.score-reasons a{color:#0369a1}
+@media(max-width:640px){.reason-pair{display:block}.reason-pair section+section{margin-top:20px}.score-reasons{padding:10px}}
 .score-table{border-top:1px solid var(--line)}
 .score-row{display:grid;grid-template-columns:minmax(0,37fr) minmax(0,42fr) minmax(0,13fr) minmax(0,8fr);gap:14px;align-items:center;padding:17px 28px}
 .score-row+.score-row{border-top:1px solid #e8edf5}
@@ -64,10 +79,12 @@
 <div class="score-table">
 {{range .Rows}}
 <div class="score-row" {{with .Before}}data-old="{{.Cognitive}}" data-old-cc="{{.Cyclomatic}}"{{end}} {{with .After}}data-now="{{.Cognitive}}" data-now-cc="{{.Cyclomatic}}"{{end}}>
-<div><code class="score-name">{{.Name}}</code><code class="score-path">{{.File}}:{{if .After}}{{.After.Line}}{{else}}{{.Before.Line}} (base){{end}}</code></div>
+<div><code class="score-name">{{.Name}}</code><code class="score-path">{{.File}}:{{if .After}}{{.After.Line}}{{else}}{{.Before.Line}} (base){{end}}</code><button class="explain" hidden aria-expanded="false">Explain score</button></div>
 <div class="bars" hidden aria-hidden="true"><svg><rect height="10" rx="4"/></svg><svg><rect height="10" rx="4"/></svg></div>
 <div class="score-value">{{if .Before}}{{.Before.Cognitive}}{{else}}—{{end}} → {{if .After}}{{.After.Cognitive}}{{else}}—{{end}}</div>
 <span class="score-delta" hidden></span>
+<div class="score-reasons" hidden></div>
+<script type="application/json">{{.}}</script>
 </div>
 {{end}}
 </div>

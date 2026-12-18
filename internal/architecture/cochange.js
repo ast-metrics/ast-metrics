@@ -49,7 +49,7 @@ function setupHistory(){
   }
   function display(){
     const match=/^#watch(?:-(\d+)-(\d+))?$/.exec(location.hash);
-    const scores=byId('complexity'), complexity=scores && location.hash==='#complexity';
+    const scores=byId('complexity'), complexity=scores && /^#complexity(?:-\d+-(?:cognitive|cyclomatic))?$/.test(location.hash);
     if(scores) scores.hidden=!complexity;
     report.hidden=!!match||!!complexity;
     watch.hidden=!match;
