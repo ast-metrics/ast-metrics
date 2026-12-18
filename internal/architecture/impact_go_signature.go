@@ -80,7 +80,7 @@ func (s goSource) add(kind, name string, node ast.Node) bool {
 	}
 	line := s.positions.PositionFor(node.Pos(), false).Line
 	s.exports[key] = declaration{
-		GoExport:  GoExport{Kind: kind, Name: name, File: s.file, Line: line},
+		Export:    GoExport{Kind: kind, Name: name, File: s.file, Line: line},
 		signature: signature,
 	}
 	return true

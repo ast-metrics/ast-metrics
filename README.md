@@ -154,6 +154,17 @@ Structs, variables, constants and test files are outside this check. JSON
 includes `goExports` when there are results and `goExportsSkipped` for directories
 where a source could not be read or parsed, or a declaration was ambiguous.
 
+For TypeScript and TSX, `impact` lists exported interfaces, type aliases,
+functions and variables initialized with arrow functions or function expressions.
+It groups overloads, follows local export aliases and labels the default export
+`default`. Moving a declaration to another module changes its import path.
+Test files are excluded. JSON uses `typeScriptExports` and lists unreadable or
+invalid files under `typeScriptExportsSkipped`.
+
+This syntax check skips classes and re-exports from other modules. It ignores
+function bodies, so a change to an inferred return type can go unnoticed.
+Use the TypeScript compiler to check compatibility.
+
 Use `--tests-only` for a focused list of suggested tests. From a Go module root,
 `impact` also suggests a `go test` command for up to six affected packages
 within that module. The command includes packages beyond the display limit.

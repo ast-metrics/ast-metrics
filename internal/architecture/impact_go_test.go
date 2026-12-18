@@ -21,9 +21,8 @@ func TestImpactGoSignatureEquivalence(t *testing.T) {
 		before, after := declarations{}, declarations{}
 		require.True(t, before.read("a.go", []byte("package p\n"+test.before)))
 		require.True(t, after.read("b.go", []byte("package p\n"+test.after)))
-		result := Impact{Base: "abc"}
-		result.compareExports(before, after, nil)
-		require.Equal(t, test.changed, len(result.GoExports) > 0, "%s vs %s", test.before, test.after)
+		exports := goAPI.compare("abc", before, after, nil)
+		require.Equal(t, test.changed, len(exports) > 0, "%s vs %s", test.before, test.after)
 	}
 }
 
