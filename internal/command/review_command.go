@@ -60,7 +60,7 @@ func NewReviewCommand(configuration *configuration.Configuration, out io.Writer,
 
 var defaultBaseRefs = []string{"origin/main", "origin/master", "main", "master"}
 
-func (c *ReviewCommand) Execute() error {
+func (c *ReviewCommand) validateOptions() error {
 	if err := review.ValidateGate(c.FailOn); err != nil {
 		return err
 	}
@@ -76,6 +76,13 @@ func (c *ReviewCommand) Execute() error {
 		return fmt.Errorf("please provide a path to analyze")
 	}
 
+	return nil
+}
+
+func (c *ReviewCommand) Execute() error {
+	if err := c.validateOptions(); err != nil {
+		return err
+	}
 	// The files are compared by their path in the repository, which git names
 	// through symbolic links.
 	if err := c.followLinks(); err != nil {
@@ -107,8 +114,7 @@ func (c *ReviewCommand) Execute() error {
 		if mergeBase == headSha && c.canSkipComparison(repository.Path) && repository.MatchesTree(mergeBase) {
 			result := review.Compare(nil, nil, "", "", review.DefaultOptions())
 			result.BaseRef, result.BaseSha, result.HeadSha = baseRef, comparisonPoint, headSha
-			result.Gate = result.EvaluateGate(c.FailOn)
-			return c.render(&result)
+			return c.finish(&result)
 		}
 	} else {
 		log.Debugf("merge-base unavailable, comparing directly with %s: %v", baseRef, err)
@@ -184,9 +190,14 @@ func (c *ReviewCommand) Execute() error {
 	result.Footprint = communityFootprint(&repository, headFiles, baseFiles, worktree, comparisonPoint, written)
 	result.AppendFindings(review.FootprintFindings(result.Footprint))
 
+	return c.finish(&result)
+}
+
+// Write the reports even when the CI policy requires a nonzero exit.
+func (c *ReviewCommand) finish(result *review.Result) error {
 	result.Gate = result.EvaluateGate(c.FailOn)
 
-	if err := c.render(&result); err != nil {
+	if err := c.render(result); err != nil {
 		return err
 	}
 
