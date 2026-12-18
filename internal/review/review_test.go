@@ -270,7 +270,7 @@ func TestMarkdownOutput(t *testing.T) {
 	result.Gate = result.EvaluateGate("never")
 
 	md := result.Markdown(5)
-	assert.Contains(t, md, "AST Metrics found regressions")
+	assert.Contains(t, md, "1 regression to review")
 	assert.Contains(t, md, "Pay")
 	assert.Contains(t, md, "svc.go:10")
 	assert.Contains(t, md, "Complexity: +7")
@@ -289,7 +289,7 @@ func TestTextOutputCapsFindings(t *testing.T) {
 
 	text := result.Text(2)
 	assert.Contains(t, text, "and 1 more")
-	assert.Equal(t, 2, strings.Count(text, "Suggested action"))
+	assert.Equal(t, 2, strings.Count(text, "Move one branch"))
 }
 
 func TestJSONOutputIsComplete(t *testing.T) {

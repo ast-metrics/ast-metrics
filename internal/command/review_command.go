@@ -64,6 +64,14 @@ func (c *ReviewCommand) Execute() error {
 	if err := review.ValidateGate(c.FailOn); err != nil {
 		return err
 	}
+	if c.MaxFindings < 0 {
+		return fmt.Errorf("use a positive --max-findings or 0 to show all regressions")
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Format)) {
+	case "", "text", "terminal", "markdown", "json":
+	default:
+		return fmt.Errorf("unknown format %q. Use --format text, markdown or json", c.Format)
+	}
 	if len(c.Configuration.SourcesToAnalyzePath) == 0 {
 		return fmt.Errorf("please provide a path to analyze")
 	}
@@ -183,10 +191,10 @@ func (c *ReviewCommand) Execute() error {
 	}
 
 	if level := strings.ToLower(strings.TrimSpace(c.FailOn)); result.Gate == "incomplete" && level != "" && level != "never" {
-		return fmt.Errorf("review incomplete: parse errors in %d changed file(s)", len(result.ParseErrors))
+		return fmt.Errorf("review incomplete because of syntax errors. Files affected: %d", len(result.ParseErrors))
 	}
 	if result.Gate == "failed" {
-		return fmt.Errorf("quality gate failed: %d high, %d medium, %d low regression(s)",
+		return fmt.Errorf("quality gate failed with --fail-on %s (%d high, %d medium, %d low)", c.FailOn,
 			result.Summary.High, result.Summary.Medium, result.Summary.Low)
 	}
 	return nil
@@ -214,7 +222,7 @@ func (c *ReviewCommand) resolveBase(repository *scm.GitRepository) (string, stri
 	if c.BaseRef != "" {
 		sha, err := repository.ResolveRef(c.BaseRef)
 		if err != nil {
-			return "", "", fmt.Errorf("cannot resolve base %q; make sure it exists locally (e.g. run: git fetch origin)", c.BaseRef)
+			return "", "", fmt.Errorf("cannot resolve base %q. Check the branch name or use --base HEAD for local edits", c.BaseRef)
 		}
 		return c.BaseRef, sha, nil
 	}
@@ -223,7 +231,7 @@ func (c *ReviewCommand) resolveBase(repository *scm.GitRepository) (string, stri
 			return ref, sha, nil
 		}
 	}
-	return "", "", fmt.Errorf("cannot find a base branch (tried %s); use --base to specify one", strings.Join(defaultBaseRefs, ", "))
+	return "", "", fmt.Errorf("cannot find a base branch (tried %s). Use --base HEAD for local edits or --base <branch> for a branch comparison", strings.Join(defaultBaseRefs, ", "))
 }
 
 func (c *ReviewCommand) analyze(config *configuration.Configuration) ([]*pb.File, error) {

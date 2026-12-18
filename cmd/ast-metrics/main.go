@@ -983,18 +983,30 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 				},
 			},
 			{
-				Name:  "review",
-				Usage: "Compare the current code with a base branch and report only new or worsened findings (PR-oriented)",
+				Name:      "review",
+				Usage:     "Find new or worsened issues in your changes",
+				ArgsUsage: "[path...]",
+				Description: `Review your branch and local edits against the point where you branched off.
+Use --base HEAD to review only uncommitted changes. Without paths, review
+uses the configured sources or the current directory.
+
+Examples
+  ast-metrics review --base HEAD
+  ast-metrics review --base main src/
+  ast-metrics review --fail-on high --report-markdown review.md
+
+By default, findings do not fail the command. With --fail-on high, medium
+or any, incomplete analysis also returns a nonzero exit code.`,
 				Flags: []ucli.Flag{
 					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
 					&ucli.StringFlag{Name: "base", Usage: "Git branch or commit to compare against (default: origin/main, origin/master, main or master)", Category: "Review"},
 					&ucli.StringFlag{Name: "format", Usage: "Output format: text, markdown or json", Value: "text", Category: "Review"},
-					&ucli.StringFlag{Name: "fail-on", Usage: "Fail on regressions at or above this level: high, medium, any or never. All levels except never also fail on incomplete analysis", Value: "never", Category: "Review"},
-					&ucli.IntFlag{Name: "max-findings", Usage: "Maximum number of regressions displayed in text and markdown outputs", Value: 5, Category: "Review"},
+					&ucli.StringFlag{Name: "fail-on", Usage: "Exit with an error at this severity or higher (high, medium, any or never)", Value: "never", Category: "Review"},
+					&ucli.IntFlag{Name: "max-findings", Usage: "Regressions to show in text and Markdown (0 for all)", Value: 5, Category: "Review"},
 					&ucli.StringFlag{Name: "report-markdown", Usage: "Write the Markdown report to the given file", Category: "Report"},
 					&ucli.StringFlag{Name: "report-json", Usage: "Write the full JSON report to the given file", Category: "Report"},
 					&ucli.StringFlag{Name: "report-sarif", Usage: "Write regressions as SARIF 2.1.0 to the given file", Category: "Report"},
-					&ucli.StringFlag{Name: "sarif-max-level", Usage: "Cap the level of the SARIF results: error, warning or note. GitHub code scanning fails its own pull request check on new error level alerts, whatever --fail-on decided", Category: "Report"},
+					&ucli.StringFlag{Name: "sarif-max-level", Usage: "Highest SARIF level (error, warning or note). GitHub checks this separately from --fail-on", Category: "Report"},
 					&ucli.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
 					&ucli.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
 					&ucli.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
