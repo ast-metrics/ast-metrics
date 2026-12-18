@@ -1,6 +1,7 @@
 package analyzer
 
 import (
+	"fmt"
 	"testing"
 
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -37,7 +38,7 @@ func TestHalsteadIsComputedPerMethodNotShared(t *testing.T) {
 	class.Stmts.StmtFunction = []*pb.StmtFunction{dense, trivial}
 
 	visitor := &HalsteadMetricsVisitor{}
-	visitor.Visit(class.Stmts, class.Stmts)
+	visitor.LeaveNode(class.Stmts)
 
 	// dense: 4 operators (3 distinct) + 4 operands (3 distinct) => N=8, n=6
 	if got := dense.Stmts.Analyze.Volume.GetHalsteadLength(); got != 8 {
@@ -93,5 +94,52 @@ func TestHalsteadClassAverageIsRoundedNotTruncated(t *testing.T) {
 	}
 	if got := class.Stmts.Analyze.Volume.GetHalsteadVocabulary(); got != 1 {
 		t.Errorf("class average: expected vocabulary 1, got %d", got)
+	}
+}
+
+func BenchmarkHalsteadScope(b *testing.B) {
+	for _, n := range []int{10, 100} {
+		b.Run(fmt.Sprintf("%d-functions", n), func(b *testing.B) {
+			scope := &pb.Stmts{}
+			for range n {
+				scope.StmtFunction = append(scope.StmtFunction, method("sum", []string{"+", "=", "+"}, []string{"x", "y", "total"}))
+			}
+			visitor := &HalsteadMetricsVisitor{}
+			b.ReportAllocs()
+			for b.Loop() {
+				for _, fn := range scope.StmtFunction {
+					visitor.LeaveNode(fn.Stmts)
+					visitor.Visit(fn.Stmts, scope)
+				}
+				visitor.LeaveNode(scope)
+			}
+		})
+	}
+}
+
+// A nested function contributes to its own body. When leaving the file,
+// the enclosing function must receive its own counts before aggregation.
+func TestHalsteadNestedFunctions(t *testing.T) {
+	inner := method("inner", []string{"+"}, []string{"x", "y"})
+	outer := method("outer", []string{"return"}, []string{"inner"})
+	outer.Stmts.StmtFunction = []*pb.StmtFunction{inner}
+	file := &pb.Stmts{StmtFunction: []*pb.StmtFunction{outer, {}}}
+	visitor := &HalsteadMetricsVisitor{}
+	visitor.LeaveNode(inner.Stmts)
+	visitor.Visit(inner.Stmts, outer.Stmts)
+	visitor.LeaveNode(outer.Stmts)
+	visitor.Visit(outer.Stmts, file)
+	visitor.Visit(nil, file)
+	visitor.LeaveNode(file)
+	for _, tc := range []struct {
+		name string
+		body *pb.Stmts
+		want int32
+	}{
+		{"inner", inner.Stmts, 3}, {"outer", outer.Stmts, 2}, {"file", file, 2},
+	} {
+		if got := tc.body.GetAnalyze().GetVolume().GetHalsteadLength(); got != tc.want {
+			t.Errorf("%s length = %d, want %d", tc.name, got, tc.want)
+		}
 	}
 }

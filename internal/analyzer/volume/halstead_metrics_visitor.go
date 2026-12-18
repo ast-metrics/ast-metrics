@@ -6,18 +6,14 @@ import (
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
-type HalsteadMetricsVisitor struct {
-	operatorCount int
-	operandCount  int
-}
+type HalsteadMetricsVisitor struct{}
 
-func (v *HalsteadMetricsVisitor) Visit(stmts *pb.Stmts, parents *pb.Stmts) {
+// Visit runs once per child. Defer counting until all children have been
+// visited so a scope with N functions does not scan their tokens N times.
+func (*HalsteadMetricsVisitor) Visit(_, _ *pb.Stmts) {}
 
-	if stmts == nil {
-		return
-	}
-
-	for _, stmt := range parents.StmtFunction {
+func measureFunctions(scope *pb.Stmts) {
+	for _, stmt := range scope.StmtFunction {
 		if stmt.Stmts == nil {
 			continue
 		}
@@ -86,58 +82,6 @@ func (v *HalsteadMetricsVisitor) Visit(stmts *pb.Stmts, parents *pb.Stmts) {
 		}
 	}
 
-	// When there are no classes, aggregate Halstead to the parent (file) level, similar to LOC consolidation
-	if len(stmts.StmtClass) == 0 && parents != nil {
-		var nn int32 = 0
-		var NN int32 = 0
-		var hhatN float64
-		var VV float64
-		var DD float64
-		var EE float64
-		var TT float64
-		count := 0
-
-		for _, fn := range parents.StmtFunction {
-			if fn.Stmts != nil && fn.Stmts.Analyze != nil && fn.Stmts.Analyze.Volume != nil && fn.Stmts.Analyze.Volume.HalsteadVocabulary != nil {
-				nn += int32(*fn.Stmts.Analyze.Volume.HalsteadVocabulary)
-				NN += int32(*fn.Stmts.Analyze.Volume.HalsteadLength)
-				hhatN += *fn.Stmts.Analyze.Volume.HalsteadEstimatedLength
-				VV += *fn.Stmts.Analyze.Volume.HalsteadVolume
-				DD += *fn.Stmts.Analyze.Volume.HalsteadDifficulty
-				EE += *fn.Stmts.Analyze.Volume.HalsteadEffort
-				TT += *fn.Stmts.Analyze.Volume.HalsteadTime
-				count++
-			}
-		}
-
-		if count > 0 {
-			nn = int32(math.Round(float64(nn) / float64(count)))
-			NN = int32(math.Round(float64(NN) / float64(count)))
-			hhatN = hhatN / float64(count)
-			VV = VV / float64(count)
-			DD = DD / float64(count)
-			EE = EE / float64(count)
-			TT = TT / float64(count)
-			if parents.Analyze == nil {
-				parents.Analyze = &pb.Analyze{}
-			}
-			if parents.Analyze.Volume == nil {
-				parents.Analyze.Volume = &pb.Volume{}
-			}
-			parents.Analyze.Volume.HalsteadVocabulary = &nn
-			parents.Analyze.Volume.HalsteadLength = &NN
-			parents.Analyze.Volume.HalsteadEstimatedLength = &hhatN
-			parents.Analyze.Volume.HalsteadVolume = &VV
-			parents.Analyze.Volume.HalsteadDifficulty = &DD
-			parents.Analyze.Volume.HalsteadEffort = &EE
-			parents.Analyze.Volume.HalsteadTime = &TT
-			// Halstead estimated bugs (B) at parent level
-			if VV > 0 {
-				bb := VV / 3000.0
-				parents.Analyze.Volume.HalsteadBugs = &bb
-			}
-		}
-	}
 }
 
 // aggregateScope fills the scope's Halstead metrics with the average of its
@@ -212,6 +156,8 @@ func (v *HalsteadMetricsVisitor) LeaveNode(stmts *pb.Stmts) {
 	if stmts == nil {
 		return
 	}
+
+	measureFunctions(stmts)
 
 	// aggregates for classes: we use the average of the methods
 	if len(stmts.StmtClass) > 0 {
