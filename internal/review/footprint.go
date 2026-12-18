@@ -95,7 +95,9 @@ func (r *Result) footprintLines() []string {
 		}
 	}
 	lines := []string{"Communities touched: " + strings.Join(parts, ", ") + "."}
-	if f.Familiar > 0 {
+	if f.Familiar == 1 && f.Pairs == 1 {
+		lines = append(lines, "These two communities also changed together earlier this year.")
+	} else if f.Familiar > 0 {
 		lines = append(lines, fmt.Sprintf("%d of %d pairs of these communities also changed together earlier this year.", f.Familiar, f.Pairs))
 	}
 	return lines
