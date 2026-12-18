@@ -582,15 +582,7 @@ func (v *Visitor) Visit(node *sitter.Node) {
 				fn.Operands = append(fn.Operands, &pb.StmtOperand{Name: p})
 			}
 		}
-		// optional: extract method calls (e.g., this.foo, parent.bar) per adapter
-		if mc, ok := v.ad.(interface {
-			ExtractMethodCalls(src []byte, startLine, endLine int) []string
-		}); ok {
-			calls := mc.ExtractMethodCalls(v.joined, nodeStart, nodeEnd)
-			for _, m := range calls {
-				fn.MethodCalls = append(fn.MethodCalls, &pb.StmtMethodCall{Name: m})
-			}
-		}
+		fn.MethodCalls = v.methodCalls(body, nodeStart, nodeEnd)
 		v.popFunc()
 		return
 	}
