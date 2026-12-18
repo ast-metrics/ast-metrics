@@ -334,3 +334,25 @@ func TestRubyResolvesARelativeRequireAndAConstant(t *testing.T) {
 		t.Errorf("json alone is a library of cart.rb, got %v", libs)
 	}
 }
+
+func TestGoTestHelpersAreScopedToOneTestPackage(t *testing.T) {
+	root := t.TempDir()
+	files := write(t, root, map[string]string{
+		"go.mod":                "module example.com/shop\n\ngo 1.22\n",
+		"api/helpers_test.go":   "package api\nfunc fixture() int{return 1}\n",
+		"api/call_test.go":      "package api\nfunc check()int{return fixture()+fixture()}\n",
+		"api/local_test.go":     "package api\nfunc local(){fixture:=func(){}; fixture()}\n",
+		"api/external_test.go":  "package api_test\nfunc fixture() int{return 0}\n",
+		"other/helpers_test.go": "package api\nfunc fixture() int{return 0}\n",
+	})
+	normal, err := Parse(root, files, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph, err := Parse(root, files, Options{TestHelpers: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect(t, graph, map[string][]string{"api/call_test.go": {"api/helpers_test.go"}, "api/local_test.go": nil})
+	expect(t, normal, map[string][]string{"api/call_test.go": nil})
+}
