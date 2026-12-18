@@ -19,6 +19,32 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func TestReviewSummarizesNewCycle(t *testing.T) {
+	dir := t.TempDir()
+	inRepository(t, dir, "init", "-q", "-b", "main")
+	writeIn(t, dir, "go.mod", "module example.com/shop\n")
+	writeIn(t, dir, "orders/create.go", "package orders\nimport \"example.com/shop/payment\"\nfunc Create(){ payment.Pay() }\n")
+	writeIn(t, dir, "payment/pay.go", "package payment\nfunc Pay() {}\n")
+	inRepository(t, dir, "add", "-A")
+	inRepository(t, dir, "commit", "-qm", "base")
+	writeIn(t, dir, "payment/pay.go", "package payment\nimport \"example.com/shop/orders\"\nfunc Pay(){ orders.Create() }\n")
+	config := configuration.NewConfiguration()
+	require.NoError(t, config.SetSourcesToAnalyzePath([]string{dir}))
+	var out bytes.Buffer
+	cmd := NewReviewCommand(config, &out, []engine.Engine{&golang.GolangRunner{}})
+	cmd.BaseRef, cmd.FailOn = "HEAD", "any"
+	cmd.ReportMarkdown = filepath.Join(t.TempDir(), "review.md")
+	require.ErrorContains(t, cmd.Execute(), "quality gate failed")
+	md, err := os.ReadFile(cmd.ReportMarkdown)
+	require.NoError(t, err)
+	for _, report := range []string{out.String(), string(md)} {
+		summary, _, found := strings.Cut(report, "Regressions")
+		require.True(t, found)
+		assert.Contains(t, summary, "New dependency cycle: payment → orders → payment")
+		assert.NotContains(t, summary, "➖")
+	}
+}
+
 // What already broke a rule before the change is debt, not a regression: the
 // rules have to be applied to the base as well as to the working tree.
 func TestReviewReportsOnlyTheViolationsOfTheChange(t *testing.T) {

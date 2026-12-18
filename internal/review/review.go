@@ -46,6 +46,7 @@ type Finding struct {
 	Suggestion string   `json:"suggestion,omitempty"`
 	Before     float64  `json:"before"`
 	After      float64  `json:"after"`
+	CyclePath  []string `json:"cyclePath,omitempty"`
 }
 
 type Summary struct {

@@ -370,12 +370,14 @@ func architectureFindings(path, since string) []review.Finding {
 		switch fact.Kind {
 		case arch.Cycle:
 			message := fmt.Sprintf("%s now imports %s, which already depends on it: a cycle between two components", fact.From, fact.To)
+			var cyclePath []string
 			if len(fact.Path) > 1 {
+				cyclePath = append([]string{fact.From}, fact.Path...)
 				message += " (the way back: " + strings.Join(fact.Path, " → ") + ")"
 			}
 			findings = append(findings, review.Finding{
 				Kind: review.KindRegression, Severity: review.SeverityMedium, Rule: "architecture.cycle", File: file, Subject: fact.From,
-				Message: message, Suggestion: "Move the code both sides need to where both can import it, rather than keep the import.",
+				CyclePath: cyclePath, Message: message, Suggestion: "Move the code both sides need to where both can import it, rather than keep the import.",
 				Before: float64(change.Before), After: float64(change.After),
 			})
 		case arch.Untangled:
