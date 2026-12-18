@@ -75,7 +75,7 @@
 </div>
 {{if .Message}}<div class="watch-empty">{{.Message}}</div>{{end}}
 {{range $i,$g:=.Groups}}
-<div class="history-group">
+<div class="history-group" data-source="{{.Source}}">
 <div class="flowboard">
 <div class="flow-grid"><span class="eyebrow">Changed in this diff</span><span class="eyebrow">Unchanged in this diff</span></div>
 <div class="flow-grid">

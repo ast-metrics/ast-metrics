@@ -56,6 +56,9 @@ article:target{border-color:#93c5fd}
 .intro,.info{padding:23px 26px}
 .intro a{font-size:13px;color:var(--accent);text-decoration:none;font-weight:620;flex-shrink:0}
 .save{font-size:13px;padding:7px 12px;color:#334155;white-space:nowrap}
+.related{display:inline-block;margin:3px 8px 0 0;color:#0369a1;font-size:12px;font-weight:600;text-decoration:none}
+.related:hover{text-decoration:underline}
+.origin .related{color:white;margin-top:8px}
 .intro a:hover{text-decoration:underline}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid var(--line)}
 figure{background:radial-gradient(#dcdfee .85px,transparent 1px) 0 0/16px 16px,#fafbfe;min-width:0}
@@ -188,8 +191,8 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 {{with .Watch}}{{template "watch" .}}{{end}}
 {{if .Copies}}<details><summary>Repeated code · {{count .Copied "line" "lines"}}</summary>
 <ul>{{range .Copies}}<li><code>{{.File}}:{{.Line}}</code> matches <code>{{.In}}:{{.At}}</code> ({{count .Lines "line" "lines"}})</li>{{end}}</ul></details>{{end}}
-<details id="summary"><summary>PR summary in Markdown (unfiltered)</summary><textarea readonly aria-label="Markdown summary">{{.Markdown}}</textarea></details>
-<footer>Each view shows the selected change and an example path where available. Arrows point to the imported component. Examples show selected imports. Layers are inferred from the graph. Dynamic calls and unresolved imports may be missing.</footer>
+<details id="summary"><summary>Architecture summary in Markdown (unfiltered)</summary><textarea readonly aria-label="Markdown summary">{{.Markdown}}</textarea></details>
+<footer>Architecture arrows point to the imported component. Layers are inferred from the graph. Dynamic calls and unresolved imports may be missing. The PR summary covers architecture only.</footer>
 </main>
 <script>
 {{.Download}}
@@ -253,6 +256,8 @@ if(cards.length){
   const current=links.find(link=>link.hasAttribute('aria-current'));
   if(current && location.hash) current.scrollIntoView({block:'nearest',inline:'nearest'});
 }
+{{.LinksJS}}
+linkReviewViews();
 {{.HistoryJS}}
 {{.ScoreJS}}
 </script>
