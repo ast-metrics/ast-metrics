@@ -106,7 +106,7 @@ AST Metrics - Overview
             display: d.mi.toFixed(0),
             level: d.mi >= 85 ? 'good' : (d.mi >= 65 ? 'warn' : 'bad'),
             score: clamp((d.mi - 40) / 60 * 100),
-            concern: d.mi < 65 ? 'maintainability is low' : (d.mi < 85 ? 'maintainability is slipping' : null),
+            concern: d.mi < 65 ? 'maintainability is low' : (d.mi < 85 ? 'maintainability is below 85' : null),
           });
         }
         if (d.isolation !== null && d.nbTestFiles > 0) {
