@@ -3,6 +3,7 @@ package php
 import (
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/ast-metrics/ast-metrics/internal/engine"
 	Treesitter "github.com/ast-metrics/ast-metrics/internal/engine/treesitter"
@@ -103,8 +104,7 @@ func (r PhpRunner) parseBytes(path string, src []byte) (*pb.File, error) {
 			})
 		}
 	}
-	if root.HasError() {
-		file.Errors = append(file.Errors, "Parse error")
+	if root.HasError() && !utf8.Valid(src) {
 		// Special case: invalid UTF-8 identifiers should not invalidate the file;
 		// if we still managed to extract classes, clear the error list.
 		classes := engine.GetClassesInFile(file)
