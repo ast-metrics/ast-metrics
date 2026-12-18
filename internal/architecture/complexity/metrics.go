@@ -101,3 +101,15 @@ func (scores functions) add(scope string, fn *pb.StmtFunction, steps []treesitte
 	var visitor metric.CyclomaticComplexityVisitor
 	scores[key] = &Score{Line: int(fn.GetLocation().GetStartLine()), Cognitive: int(fn.GetCognitiveComplexity()), Cyclomatic: 1 + int(visitor.DecisionPoints(fn.Stmts)), Steps: steps, Branches: branches(fn)}
 }
+
+// Focus returns the most cognitively complex unambiguous function in a file.
+func Focus(file string, src []byte) (string, *Score) {
+	var name string
+	var best *Score
+	for key, s := range measure(file, src) {
+		if s != nil && (best == nil || s.Cognitive > best.Cognitive || s.Cognitive == best.Cognitive && (s.Cyclomatic > best.Cyclomatic || s.Cyclomatic == best.Cyclomatic && key < name)) {
+			name, best = key, s
+		}
+	}
+	return name, best
+}
