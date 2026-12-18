@@ -14,7 +14,8 @@ import (
 // or what a change does to it. It reads the imports only, so it answers in
 // the time a coding agent can afford after every change.
 type ArchitectureCommand struct {
-	Path string
+	Path  string
+	Trace bool
 	// Since names a revision: the command then says what the code as it
 	// stands, uncommitted work included, changed since.
 	Since string
@@ -48,6 +49,11 @@ func (c *ArchitectureCommand) render() error {
 		change, err := architecture.CheckBetween(c.Path, c.Since, c.To, c.Format == "html")
 		if err != nil {
 			return err
+		}
+		if c.Trace {
+			if err := change.Trace(c.Path); err != nil {
+				return err
+			}
 		}
 		if c.Format == "html" {
 			if err := change.WriteHTML(c.out); err != nil {

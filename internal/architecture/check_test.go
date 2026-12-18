@@ -85,6 +85,25 @@ func TestAnUncommittedImportThatClosesACycleIsTold(t *testing.T) {
 	if _, err := CheckBetween(root, "cycle", "missing-branch", false); err == nil {
 		t.Fatal("unknown target")
 	}
+	git("commit", "--allow-empty", "-m", "unrelated")
+	replay, err := CheckBetween(root, "cycle", "HEAD", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := replay.Trace(root); err != nil {
+		t.Fatal(err)
+	}
+	if len(replay.Facts) == 0 || replay.Facts[0].Commit != fixed.TargetSHA || !strings.Contains(replay.Markdown(), fixed.TargetSHA[:12]) {
+		t.Fatalf("wrong commit: %+v", replay.Facts)
+	}
+	html.Reset()
+	if err := replay.WriteHTML(&html); err != nil || !strings.Contains(html.String(), fixed.TargetSHA[:12]) {
+		t.Fatal("missing commit", err)
+	}
+	reverse, err := CheckBetween(root, "HEAD", "cycle", false)
+	if err != nil || reverse.Trace(root) == nil {
+		t.Fatal("reverse range must not be attributed")
+	}
 	local, err := Check(root, "HEAD")
 	if err != nil || local.Cycles != 1 {
 		t.Fatal("local edits must remain intact", err)

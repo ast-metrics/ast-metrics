@@ -83,6 +83,9 @@ func (c *Change) Markdown() string {
 		}
 		item := describeChange(f)
 		fmt.Fprintf(&b, "\n- **%s** %s\n", item.Label, inlineName(strings.Join(item.Route, " → ")))
+		if f.Commit != "" {
+			fmt.Fprintf(&b, "  - Component or link changed in %s\n", inlineName(f.Commit[:12]))
+		}
 		if len(f.Samples) > 0 {
 			sample := f.Samples[0]
 			when := "Now"

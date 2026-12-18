@@ -228,6 +228,8 @@ ast-metrics arch --since v1 --to v2 --format json
 
 These comparisons use the exact endpoints, excluding local edits and untracked files. Use `--since main` alone to include the working tree.
 
+To locate the commit that added or removed each link, use `ast-metrics arch --since HEAD~5 --to HEAD --trace -o changes.html`. This replays each first-parent commit and can take time on large ranges. Merges are attributed to the merge commit. The last matching link transition may predate the completion of a cycle. When component boundaries change, some links may have no match.
+
 ### Show the architecture change in a pull request
 
 ```bash
