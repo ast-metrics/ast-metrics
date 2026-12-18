@@ -50,27 +50,39 @@ func indices[T comparable](nodes []T) map[T]int {
 	return out
 }
 
+// A namespace stores a count followed by zero-based declaration indices.
+// Repeated references are valid. An unknown declaration makes this file
+// ineligible for caching because its identity could not be restored.
+func appendRefs[T comparable](dst []byte, refs []T, index map[T]int) ([]byte, error) {
+	dst = binary.AppendUvarint(dst, uint64(len(refs)))
+	for _, ref := range refs {
+		i, ok := index[ref]
+		if !ok {
+			return nil, errors.New("declaration outside file tree")
+		}
+		dst = binary.AppendUvarint(dst, uint64(i))
+	}
+	return dst, nil
+}
+
 func marshalTree(file *pb.File) ([]byte, error) {
 	var d declarations
 	d.collect(file.Stmts)
+	// Files without namespace aliases need only the zero-length header.
+	if len(d.namespaces) == 0 {
+		return proto.MarshalOptions{}.MarshalAppend([]byte{0}, file)
+	}
 	classes, functions := indices(d.classes), indices(d.functions)
 	var refs []byte
 	for _, ns := range d.namespaces {
-		refs = binary.AppendUvarint(refs, uint64(len(ns.StmtClass)))
-		for _, c := range ns.StmtClass {
-			i, ok := classes[c]
-			if !ok {
-				return nil, errors.New("class outside file tree")
-			}
-			refs = binary.AppendUvarint(refs, uint64(i))
+		var err error
+		refs, err = appendRefs(refs, ns.StmtClass, classes)
+		if err != nil {
+			return nil, err
 		}
-		refs = binary.AppendUvarint(refs, uint64(len(ns.StmtFunction)))
-		for _, f := range ns.StmtFunction {
-			i, ok := functions[f]
-			if !ok {
-				return nil, errors.New("function outside file tree")
-			}
-			refs = binary.AppendUvarint(refs, uint64(i))
+		refs, err = appendRefs(refs, ns.StmtFunction, functions)
+		if err != nil {
+			return nil, err
 		}
 		cs, fs := ns.StmtClass, ns.StmtFunction
 		ns.StmtClass, ns.StmtFunction = nil, nil
@@ -86,14 +98,17 @@ func readRefs[T any](refs *[]byte, nodes []T) ([]T, bool) {
 		return nil, false
 	}
 	*refs = (*refs)[n:]
-	var out []T
-	for range count {
+	if count == 0 {
+		return nil, true
+	}
+	out := make([]T, count)
+	for pos := range out {
 		i, n := binary.Uvarint(*refs)
 		if n <= 0 || i >= uint64(len(nodes)) {
 			return nil, false
 		}
 		*refs = (*refs)[n:]
-		out = append(out, nodes[i])
+		out[pos] = nodes[i]
 	}
 	return out, true
 }
