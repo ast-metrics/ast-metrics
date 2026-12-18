@@ -62,15 +62,14 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 	wg.Wait()
 	if len(tests) > 0 {
 		linkGoTests(graph, tests, read[production:])
-		paths = paths[:production]
-		read = read[:production]
 	}
 
 	// The packages: the files of a directory that say the same name.
 	type key struct{ dir, name string }
 	packages := map[key]*goPackage{}
 	of := map[string]*goFile{}
-	for i, rel := range paths {
+	// Resolve test references against production declarations, never the reverse.
+	for i, rel := range paths[:production] {
 		f := read[i]
 		if f == nil {
 			continue
@@ -131,9 +130,9 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 	}
 
 	modules := &goModules{root: root, found: map[string]string{}}
-	for _, rel := range paths {
-		f := of[rel]
-		if f == nil {
+	for i, rel := range paths {
+		f := read[i]
+		if f == nil || (i >= production && f.partial) {
 			continue
 		}
 		dir := path.Dir(rel)
@@ -141,6 +140,17 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 		// The files of other packages the import list led to, by directory.
 		others := map[string][]string{}
 		for _, to := range graph.Imports[rel] {
+			// The initial resolver may have linked a test to every file
+			// of its package. Rebuild those edges from the names below.
+			// Preserve side effects, test helpers and incomplete parses.
+			if target := of[to]; i >= production && target != nil {
+				if target.partial || target.declares["init"] {
+					kept[to] = true
+				}
+				if path.Dir(to) == dir && target.name == f.name {
+					continue
+				}
+			}
 			if of[to] == nil || path.Dir(to) == dir {
 				kept[to] = true
 				continue
@@ -220,6 +230,7 @@ type goMethods struct {
 type methodRef struct{ receiver, name string }
 
 type goFile struct {
+	partial      bool
 	localMethods map[methodRef]bool
 	name         string
 	// imports are the packages the file imports: the path of each, and
@@ -370,7 +381,7 @@ func readGo(abs string) *goFile {
 	if tree == nil || err != nil && len(tree.Decls) == 0 {
 		return nil
 	}
-	f := &goFile{name: tree.Name.Name, declares: map[string]bool{}, selects: map[string]bool{}, methods: map[string]map[string]bool{}, returns: map[string][]string{}, uses: map[string]map[string]bool{}, unresolved: map[string]bool{}}
+	f := &goFile{partial: err != nil, name: tree.Name.Name, declares: map[string]bool{}, selects: map[string]bool{}, methods: map[string]map[string]bool{}, returns: map[string][]string{}, uses: map[string]map[string]bool{}, unresolved: map[string]bool{}}
 	for _, spec := range tree.Imports {
 		importPath := strings.Trim(spec.Path.Value, "`\"")
 		local := ""
