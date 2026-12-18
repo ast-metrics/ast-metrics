@@ -44,7 +44,11 @@ func (c *ArchitectureCommand) render() error {
 		return err
 	}
 	if c.Since != "" {
-		change, err := architecture.Check(c.Path, c.Since)
+		check := architecture.Check
+		if c.Format == "html" {
+			check = architecture.CheckForReport
+		}
+		change, err := check(c.Path, c.Since)
 		if err != nil {
 			return err
 		}
