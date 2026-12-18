@@ -285,6 +285,9 @@ func (c *Change) Text() string {
 		case arch.Disappeared:
 			fmt.Fprintf(&b, "\n  − %s is gone%s\n", f.From, where)
 		}
+		if f.Commit != "" {
+			fmt.Fprintf(&b, "      Component or link changed in %.12s\n", f.Commit)
+		}
 		for _, s := range f.Samples {
 			fmt.Fprintf(&b, "      %s imports %s\n", s[0], s[1])
 		}

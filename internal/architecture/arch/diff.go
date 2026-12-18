@@ -17,8 +17,9 @@ const (
 
 // Fact is one thing a change does to the architecture.
 type Fact struct {
-	NewCaller bool `json:"-"`
-	NewTarget bool `json:"-"`
+	Commit    string `json:"commit,omitempty"`
+	NewCaller bool   `json:"-"`
+	NewTarget bool   `json:"-"`
 	// ReturnSteps records the path back for both new and broken cycles.
 	// A single commit may add or remove several links on the same path.
 	ReturnSteps  []ReturnStep `json:"-"`

@@ -159,6 +159,7 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <article id="change-{{$i}}" data-group="{{.Group}}">
 <div class="intro row"><div><div class="tag">{{.Label}}</div><h2>{{.Title}}</h2></div>
 <div class="actions"><button hidden class="save">Save SVG</button><a href="#change-{{$i}}" aria-label="Link to {{.Label}} for {{.From}}">Link ↗</a></div></div>
+{{if .Commit}}<p class="evidence">Component or link changed in <code title="{{.Commit}}">{{printf "%.12s" .Commit}}</code></p>{{end}}
 <div class="pair">
 {{range .Diagrams}}
 <figure>
