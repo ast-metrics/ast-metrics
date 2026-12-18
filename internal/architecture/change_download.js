@@ -22,17 +22,18 @@ function saveComparison(card) {
   for(const name of ['--ink','--tone','--fill','--accent']) svg.style.setProperty(name,colors.getPropertyValue(name));
   svg.append(document.querySelector('defs').cloneNode(true));
   add('style',{},document.getElementById('diagram-style').textContent);
-  add('rect',{width:1000,height,rx:22,fill:'#f7f8fc'});
+  add('rect',{width:1000,height,rx:22,fill:'#f8fafc'});
   function label(x,y,size,fill,text){
     add('text',{x,y,fill,'font-family':'system-ui,sans-serif','font-size':size,'font-weight':650},text);
   }
-  label(30,34,15,'#6047db','AST Metrics   /   '+card.querySelector('.tag').textContent);
+  add('image',{x:24,y:3,width:88,height:44,href:document.querySelector('.brand img').src});
+  label(128,32,15,colors.getPropertyValue('--tone'),card.querySelector('.tag').textContent);
   const letters=Array.from(title);
-  label(30,72,24,'#191a36',letters.length>62?letters.slice(0,61).join('')+'…':title);
+  label(30,72,24,'#0f172a',letters.length>62?letters.slice(0,61).join('')+'…':title);
   diagrams.forEach((source,i)=>{
     const x=24+i*484;
-    add('rect',{x,y:99,width:468,height:height-120,rx:16,fill:i?'#f0eeff':'white',stroke:'#e1e3ee'});
-    label(x+20,131,16,'#444762',source.getAttribute('aria-label'));
+    add('rect',{x,y:99,width:468,height:height-120,rx:16,fill:i?'#eff6ff':'white',stroke:'#e2e8f0'});
+    label(x+20,131,16,'#334155',source.getAttribute('aria-label'));
     const group=add('g',{class:'diagram',transform:'translate('+(x+9)+' 141)'});
     group.append(...Array.from(source.children,node=>node.cloneNode(true)));
   });
