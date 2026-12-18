@@ -90,7 +90,7 @@ and a suggested fix when possible. Use `--base HEAD` for uncommitted changes
 or `--base main` to include work on your branch. Use `--max-findings 0` to
 see every regression. The full JSON report also includes all improvements.
 
-If the Go, PHP or Ruby parser reports syntax errors in an added or modified file, review lists the affected paths and skips their file metrics. JSON reports include `parseErrors` and set `gate` to `incomplete` unless another finding already fails the gate. The default `--fail-on=never` keeps the review advisory. With `high`, `medium` or `any`, an incomplete review exits non-zero after writing the reports. Unchanged files stay quiet.
+If a parser reports a syntax error in a new or modified file, review lists the affected paths and skips their file metrics. This check covers all nine languages. A newer language feature can also trigger a parser error. JSON reports include `parseErrors` and set `gate` to `incomplete` unless another finding already fails the gate. The default `--fail-on=never` keeps the review advisory. With `high`, `medium` or `any`, an incomplete review exits non-zero after writing the reports. Unchanged files stay quiet.
 
 ➡️ [Reviewing your changes](https://ast-metrics.dev/getting-started/review-changes/)
 
@@ -211,6 +211,9 @@ by default. Pass another report directory or its `index.html` to open it.
 Use `open --print` to get the full path without launching a browser.
 
 ## Supported languages
+
+See the [language check matrix](docs/language-conformance.md) for examples,
+known limits and commands to reproduce the checks locally.
 
 Go, PHP, Python, Rust, Java, C#, TypeScript, C++ and Ruby.
 
