@@ -64,8 +64,8 @@ func (r RustRunner) Parse(path string) (*pb.File, error) {
 	}
 	r.nameTheModuleAfterItsPath(file, path)
 
-	// Detect if file is a test file
-	file.IsTest = r.isTestFile(path, src)
+	// The filename is local to this checkout and is not part of the parsed tree.
+	file.IsTest = file.IsTest || strings.HasSuffix(path, "_test.rs")
 
 	return file, nil
 }
@@ -109,22 +109,4 @@ func (r *RustRunner) getFileList() file.FileList {
 	}
 	r.foundFiles = file.MergeFileLists(lists...)
 	return r.foundFiles
-}
-
-// isTestFile determines if a Rust file is a test file based on:
-// 1. Filename pattern (ends with _test.rs)
-// 2. Source code contains #[test] or #[cfg(test)] attributes
-func (r RustRunner) isTestFile(path string, src []byte) bool {
-	// Check filename pattern
-	if strings.HasSuffix(path, "_test.rs") {
-		return true
-	}
-
-	// Check for test attributes in source code
-	source := string(src)
-	if strings.Contains(source, "#[test]") || strings.Contains(source, "#[cfg(test)]") {
-		return true
-	}
-
-	return false
 }
