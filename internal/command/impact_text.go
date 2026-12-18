@@ -54,7 +54,15 @@ func (b *impactText) writePaths(explain bool, title string, entries []architectu
 		if item.Snapshot == "base" {
 			b.WriteString(" (dependency found before the change)")
 		}
+		if !explain && len(item.PackageImports) > 0 {
+			b.WriteString(" (possible match via Go package)")
+		}
 		b.WriteByte('\n')
+		if explain {
+			for _, step := range item.PackageImports {
+				fmt.Fprintf(b, "    %s imports package %s. The exact file is uncertain.\n", printablePath(step.From), printablePath(step.Directory))
+			}
+		}
 	}
 	writeRemaining(b, len(entries)-n)
 }

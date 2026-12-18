@@ -154,6 +154,7 @@ func refineGo(root string, graph *Graph) {
 				}
 			}
 			if !placed {
+				graph.markGoPackageImport(rel, target)
 				for _, to := range files {
 					kept[to] = true
 				}
@@ -467,4 +468,14 @@ func typeName(expr ast.Expr) string {
 		return typeName(t.X)
 	}
 	return ""
+}
+
+func (g *Graph) markGoPackageImport(rel, target string) {
+	if g.GoPackageImports == nil {
+		g.GoPackageImports = map[string]map[string]bool{}
+	}
+	if g.GoPackageImports[rel] == nil {
+		g.GoPackageImports[rel] = map[string]bool{}
+	}
+	g.GoPackageImports[rel][target] = true
 }

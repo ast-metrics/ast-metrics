@@ -103,7 +103,7 @@ func (c ImpactCommand) writeOutcome(b *impactText, r *architecture.Impact) {
 		return
 	}
 	if len(r.Tests) > 0 {
-		b.WriteString("Tests suggested from imports. No tests were run.\n")
+		b.WriteString("Tests suggested from static dependencies. No tests were run.\n")
 	} else {
 		b.WriteString("No related tests found in the dependency graph.\n")
 		if c.TestsOnly {
@@ -111,7 +111,7 @@ func (c ImpactCommand) writeOutcome(b *impactText, r *architecture.Impact) {
 		}
 	}
 	if c.Explain {
-		b.WriteString("Each arrow means “depends on”.\n")
+		b.WriteString("Each arrow means “depends on”. Dynamic calls may be missing.\n")
 	} else {
 		b.WriteString("Use --explain to see why each file is listed.\n")
 	}

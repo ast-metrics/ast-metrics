@@ -30,7 +30,15 @@ type ImpactPath struct {
 	File string   `json:"file"`
 	Path []string `json:"path"`
 	// Snapshot says which graph provides this evidence.
-	Snapshot string `json:"snapshot"`
+	Snapshot       string          `json:"snapshot"`
+	PackageImports []PackageImport `json:"packageImports,omitempty"`
+}
+
+// PackageImport marks a step of a path where the Go resolver could
+// identify the package but could not attribute the dependency to one file.
+type PackageImport struct {
+	From      string `json:"from"`
+	Directory string `json:"directory"`
 }
 
 // FileImpact accepts explicit files relative to dir. Without files it reads

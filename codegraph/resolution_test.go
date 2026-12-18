@@ -246,6 +246,9 @@ func TestGoResolvesTheNamesAFileUses(t *testing.T) {
 		"logging/logging.go": "package logging\n\nfunc Info(message string) {}\n",
 		"logging/levels.go":  "package logging\n\nconst Debug = 0\n",
 	})
+	if len(graph.GoPackageImports) > 0 {
+		t.Errorf("unexpected package imports: %v", graph.GoPackageImports)
+	}
 	expect(t, graph, map[string][]string{
 		// Amount and Zero are in amount.go, and Add, which cart.go calls,
 		// in math.go; currency.go and levels.go are not used, nor unused.go.
@@ -266,6 +269,9 @@ func TestGoKeepsThePackageWhenNoNameSaysWhichFile(t *testing.T) {
 		"drivers/pg.go":     "package drivers\n\nfunc init() {}\n",
 		"drivers/sqlite.go": "package drivers\n\nfunc init() {}\n",
 	})
+	if !graph.GoPackageImports["main.go"]["drivers"] {
+		t.Error("expected a package import for drivers")
+	}
 	expect(t, graph, map[string][]string{"main.go": {"drivers/pg.go", "drivers/sqlite.go"}})
 }
 
