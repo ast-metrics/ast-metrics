@@ -983,7 +983,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
 					&ucli.StringFlag{Name: "base", Usage: "Git branch or commit to compare against (default: origin/main, origin/master, main or master)", Category: "Review"},
 					&ucli.StringFlag{Name: "format", Usage: "Output format: text, markdown or json", Value: "text", Category: "Review"},
-					&ucli.StringFlag{Name: "fail-on", Usage: "Fail when a regression of at least this severity exists: high, medium, any or never", Value: "never", Category: "Review"},
+					&ucli.StringFlag{Name: "fail-on", Usage: "Fail on regressions at or above this level: high, medium, any or never. All levels except never also fail on incomplete analysis", Value: "never", Category: "Review"},
 					&ucli.IntFlag{Name: "max-findings", Usage: "Maximum number of regressions displayed in text and markdown outputs", Value: 5, Category: "Review"},
 					&ucli.StringFlag{Name: "report-markdown", Usage: "Write the Markdown report to the given file", Category: "Report"},
 					&ucli.StringFlag{Name: "report-json", Usage: "Write the full JSON report to the given file", Category: "Report"},
