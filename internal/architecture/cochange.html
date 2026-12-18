@@ -92,7 +92,7 @@
 </a>
 {{end}}</div></div></div>
 {{range $j,$c:=.Candidates}}
-<div class="proof" id="watch-{{$i}}-{{$j}}">
+<div class="proof" data-file="{{.File}}" data-together="{{.Together}}" data-total="{{.Total}}" id="watch-{{$i}}-{{$j}}">
 <h3>Why check <code>{{baseLabel .File}}</code>?</h3>
 <p>When <code>{{baseLabel $g.Source}}</code> changed, <code>{{baseLabel .File}}</code> also changed <strong>{{.Percent}}%</strong> of the time. When <code>{{baseLabel .File}}</code> changed, <code>{{baseLabel $g.Source}}</code> changed <strong>{{.Reverse}}%</strong> of the time.</p>
 <span class="eyebrow">Recent changes to {{baseLabel $g.Source}} · newest first</span>

@@ -3,6 +3,7 @@ function setupHistory(){
   if(!watch) return;
   const groups=Array.from(watch.querySelectorAll('.history-group'));
   const source=byId('source');
+  for(const proof of watch.querySelectorAll('.proof')) shareHint(proof);
   tabs.hidden=false;
   if(source){
     source.hidden=false;
@@ -10,7 +11,7 @@ function setupHistory(){
   }
   watch.addEventListener('click',async e=>{
     const button=e.target.closest('button');
-    if(!button) return;
+    if(!button||button.classList.contains('share-evidence')) return;
     const proof=button.closest('.proof'), inspect=proof.querySelector('.inspect');
     const command=inspect.querySelector('code');
     if(button.dataset.commit){

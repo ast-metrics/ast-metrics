@@ -237,7 +237,7 @@ Select a change to compare the same components before and after the edit.
 A solid highlighted arrow marks an added import. A dashed one marks a removal.
 **Save SVG** downloads the selected comparison as a standalone diagram.
 Check component names and file paths before sharing it.
-Use **Copy PR summary** to copy the same Markdown as the CLI. A link to a
+Use **Copy architecture summary** to copy the same Markdown as the CLI. A link to a
 change works for anyone with access to the same report file.
 
 ### What got harder to follow?
@@ -250,13 +250,15 @@ listed separately. A rename or move may produce one of each. Ambiguous names
 and unreadable or invalid files are reported separately. Use **Explain score**
 to see the line numbers and points behind each total. **Link to this score**
 restores the selected function and metric within the same HTML file.
+**Copy explanation** copies a Markdown note for that function only.
 
 ### Which files usually change together?
 
 Open **Review hints** in the HTML comparison. Select a changed file to see
 untouched files often edited alongside it. Each percentage uses the selected
 file’s history as its denominator. Select a commit to copy a local
-`git show --stat` command. Nothing is run by the report.
+`git show --stat` command. Nothing is run by the report. **Copy review hint** copies the selected pair,
+its frequency and up to three recent example commits.
 
 The report samples up to 300 non-merge commits with a parent, starting at
 the base revision. It ignores whitespace-only edits and commits touching
