@@ -17,7 +17,13 @@ const (
 
 // Fact is one thing a change does to the architecture.
 type Fact struct {
-	Kind string `json:"kind"`
+	NewCaller bool `json:"-"`
+	NewTarget bool `json:"-"`
+	// ReturnSteps records the path back for both new and broken cycles.
+	// A single commit may add or remove several links on the same path.
+	ReturnSteps  []ReturnStep `json:"-"`
+	FileExamples []string     `json:"-"`
+	Kind         string       `json:"kind"`
 	// Dir is the directory the fact happens in: From and To are two of its
 	// parts. Depth counts how far below the root of the code it is, 0 for
 	// the components the whole project is made of.
@@ -47,6 +53,12 @@ type Fact struct {
 	// the file is the unit: the inside of a package rather than the shape
 	// of the project.
 	Local bool `json:"local,omitempty"`
+}
+
+// ReturnStep describes one hop from the target back to the caller.
+type ReturnStep struct {
+	From, To      string
+	Before, After bool
 }
 
 type key struct{ dir, from, to string }
@@ -208,6 +220,9 @@ func Diff(base, head *Model) []Fact {
 		f.Local = fromFile && (toFile || f.To == "")
 		if f.Kind == Component {
 			f.Uses, f.UsedBy = head.around(f.Dir, f.From)
+			f.FileExamples = head.examples(f.From)
+		} else if f.Kind == Disappeared {
+			f.FileExamples = base.examples(f.From)
 		}
 	}
 	sort.SliceStable(facts, func(i, j int) bool {
@@ -230,6 +245,35 @@ func Diff(base, head *Model) []Fact {
 		return a.To < b.To
 	})
 	return facts
+}
+
+// Files are ordered by repository path. Stop after three examples.
+func (m *Model) examples(id string) []string {
+	if _, ok := m.index[id]; ok {
+		return []string{id}
+	}
+	if isOwn(id) {
+		var paths []string
+		for _, i := range m.inDir[parent(id)] {
+			if !m.Files[i].Module {
+				paths = append(paths, m.Files[i].Path)
+			}
+			if len(paths) == 3 {
+				break
+			}
+		}
+		return paths
+	}
+	prefix := id + "/"
+	start := sort.Search(len(m.Files), func(i int) bool { return m.Files[i].Path >= prefix })
+	var paths []string
+	for _, f := range m.Files[start:] {
+		if !strings.HasPrefix(f.Path, prefix) || len(paths) == 3 {
+			break
+		}
+		paths = append(paths, f.Path)
+	}
+	return paths
 }
 
 // around lists what a part of dir depends on and what depends on it,
@@ -336,6 +380,14 @@ func diffDir(dir string, level int, base, head *Model, before, after map[key]*ca
 		return out
 	}
 	outBefore, outAfter := graph(before), graph(after)
+	steps := func(route []int) []ReturnStep {
+		var result []ReturnStep
+		for i := 1; i < len(route); i++ {
+			k := key{dir, names[route[i-1]], names[route[i]]}
+			result = append(result, ReturnStep{k.from, k.to, before[k] != nil, after[k] != nil})
+		}
+		return result
+	}
 	groupBefore, _ := components(len(names), outBefore)
 	groupAfter, _ := components(len(names), outAfter)
 
@@ -373,7 +425,10 @@ func diffDir(dir string, level int, base, head *Model, before, after map[key]*ca
 		switch {
 		case groupAfter[a] == groupAfter[b] && !tangled:
 			fact.Kind = Cycle
-			for _, n := range shortest(outAfter, b, a) {
+			fact.NewCaller, fact.NewTarget = fresh[k.from] != nil, fresh[k.to] != nil
+			route := shortest(outAfter, b, a)
+			fact.ReturnSteps = steps(route)
+			for _, n := range route {
 				fact.Path = append(fact.Path, names[n])
 			}
 		case existed:
@@ -406,6 +461,7 @@ func diffDir(dir string, level int, base, head *Model, before, after map[key]*ca
 		fact := Fact{Kind: Dropped, Dir: dir, Depth: level, From: k.from, To: k.to, Imports: c.imports, Samples: c.samples}
 		if groupBefore[a] == groupBefore[b] && groupAfter[a] != groupAfter[b] {
 			fact.Kind = Untangled
+			fact.ReturnSteps = steps(shortest(outBefore, b, a))
 		}
 		facts = append(facts, fact)
 	}
