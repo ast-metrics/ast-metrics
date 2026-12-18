@@ -175,6 +175,15 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 		}
 		// Its own package: the names it uses and does not declare.
 		if own := packages[key{dir, f.name}]; own != nil {
+			// A receiver type declared in this file is already resolved by
+			// go/parser. Its methods may still live in another file.
+			for ref := range f.localMethods {
+				for _, held := range own.methods[ref.receiver] {
+					if held.names[ref.name] {
+						kept[held.file] = true
+					}
+				}
+			}
 			for name := range f.unresolved {
 				bring(f, own, name, kept)
 			}
@@ -208,8 +217,11 @@ type goMethods struct {
 	names map[string]bool
 }
 
+type methodRef struct{ receiver, name string }
+
 type goFile struct {
-	name string
+	localMethods map[methodRef]bool
+	name         string
 	// imports are the packages the file imports: the path of each, and
 	// the name the file gives it, empty when it gives none.
 	imports []goImport
@@ -425,6 +437,7 @@ func readGo(abs string) *goFile {
 	ast.Inspect(tree, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
 			f.selects[sel.Sel.Name] = true
+			f.recordLocalMethod(sel)
 			// pkg.Name: the name before the dot is no variable of the file.
 			if x, ok := sel.X.(*ast.Ident); ok && x.Obj == nil {
 				if f.uses[x.Name] == nil {
