@@ -22,9 +22,9 @@ func traceImpact(head, previous *codegraph.Graph, targets []string, depth int) *
 	}
 	out.selectTargets(targets, known)
 	paths := map[string]ImpactPath{}
-	collectPaths(paths, current, head, impactParents(head, out.Targets, depth), "working")
+	collectPaths(paths, current, head, impactParents(head, out.Targets, depth, current), "working")
 	if previous != nil {
-		collectPaths(paths, current, previous, impactParents(previous, out.Targets, depth), "base")
+		collectPaths(paths, current, previous, impactParents(previous, out.Targets, depth, current), "base")
 	}
 	out.groupPaths(paths, current)
 	return out
@@ -80,14 +80,9 @@ func (out *Impact) groupPaths(paths map[string]ImpactPath, current map[string]bo
 			out.Indirect = append(out.Indirect, p)
 		}
 	}
-	for _, group := range [][]ImpactPath{out.Direct, out.Indirect, out.Tests} {
-		sort.Slice(group, func(i, j int) bool {
-			if len(group[i].Path) != len(group[j].Path) {
-				return len(group[i].Path) < len(group[j].Path)
-			}
-			return group[i].File < group[j].File
-		})
-	}
+	sortImpactPaths(out.Direct, false)
+	sortImpactPaths(out.Indirect, false)
+	sortImpactPaths(out.Tests, true)
 }
 
 func reverseImports(graph *codegraph.Graph) map[string][]string {
@@ -113,12 +108,11 @@ type impactParent struct {
 
 // A multi-source breadth-first search gives one shortest explanation even
 // in cycles. Sort each frontier for a stable tie break in diamonds.
-func impactParents(graph *codegraph.Graph, targets []string, depth int) map[string]impactParent {
+func impactParents(graph *codegraph.Graph, targets []string, depth int, tests map[string]bool) map[string]impactParent {
 	users := reverseImports(graph)
 	parent := map[string]impactParent{}
 	// Among equally short explanations prefer fewer package-wide steps.
 	// Parents at the current depth can change until the level is complete.
-
 	for _, target := range targets {
 		parent[target] = impactParent{}
 	}
@@ -135,7 +129,7 @@ func impactParents(graph *codegraph.Graph, targets []string, depth int) map[stri
 				if packageImport(graph, user, target) {
 					count++
 				}
-				if seen && count >= prior.packages {
+				if seen && !prior.prefer(user, target, count, tests[user]) {
 					continue
 				}
 				if !seen {
