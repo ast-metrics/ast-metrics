@@ -86,6 +86,10 @@ type Graph struct {
 	Files []File
 	// Imports maps a file onto the files of the tree it imports, sorted.
 	Imports map[string][]string
+	// GoPackageImports records cases where refineGo retained a package
+	// because it could not narrow the import to specific files. Keys are
+	// importing file, then imported directory. Other edges are still static.
+	GoPackageImports map[string]map[string]bool `json:",omitempty"`
 	// Libraries maps a file onto the modules it imports that resolve to no
 	// file of the tree, spelled the way the import spells them.
 	Libraries map[string][]string

@@ -1,6 +1,7 @@
 package architecture
 
 import (
+	"path"
 	"sort"
 
 	"github.com/ast-metrics/ast-metrics/codegraph"
@@ -21,9 +22,9 @@ func traceImpact(head, previous *codegraph.Graph, targets []string, depth int) *
 	}
 	out.selectTargets(targets, known)
 	paths := map[string]ImpactPath{}
-	collectPaths(paths, current, impactParents(head, out.Targets, depth), "working")
+	collectPaths(paths, current, head, impactParents(head, out.Targets, depth), "working")
 	if previous != nil {
-		collectPaths(paths, current, impactParents(previous, out.Targets, depth), "base")
+		collectPaths(paths, current, previous, impactParents(previous, out.Targets, depth), "base")
 	}
 	out.groupPaths(paths, current)
 	return out
@@ -46,18 +47,24 @@ func (out *Impact) selectTargets(targets []string, known map[string]bool) {
 	sort.Strings(out.Skipped)
 }
 
-func collectPaths(paths map[string]ImpactPath, current map[string]bool, parents map[string]string, snapshot string) {
-	for file, next := range parents {
+func collectPaths(paths map[string]ImpactPath, current map[string]bool, graph *codegraph.Graph, parents map[string]impactParent, snapshot string) {
+	for file, step := range parents {
+		next := step.next
 		if _, present := current[file]; !present || next == "" {
 			continue
 		}
 		chain := []string{file}
+		var packages []PackageImport
 		for next != "" {
+			from := chain[len(chain)-1]
+			if packageImport(graph, from, next) {
+				packages = append(packages, PackageImport{From: from, Directory: path.Dir(next)})
+			}
 			chain = append(chain, next)
-			next = parents[next]
+			next = parents[next].next
 		}
 		if old, ok := paths[file]; !ok || len(chain) < len(old.Path) {
-			paths[file] = ImpactPath{File: file, Path: chain, Snapshot: snapshot}
+			paths[file] = ImpactPath{File: file, Path: chain, Snapshot: snapshot, PackageImports: packages}
 		}
 	}
 }
@@ -93,24 +100,48 @@ func reverseImports(graph *codegraph.Graph) map[string][]string {
 	return users
 }
 
+func packageImport(graph *codegraph.Graph, from, to string) bool {
+	dirs := graph.GoPackageImports[from]
+	return len(dirs) > 0 && dirs[path.Dir(to)]
+}
+
+type impactParent struct {
+	next     string
+	depth    int
+	packages int
+}
+
 // A multi-source breadth-first search gives one shortest explanation even
 // in cycles. Sort each frontier for a stable tie break in diamonds.
-func impactParents(graph *codegraph.Graph, targets []string, depth int) map[string]string {
+func impactParents(graph *codegraph.Graph, targets []string, depth int) map[string]impactParent {
 	users := reverseImports(graph)
-	parent := map[string]string{}
+	parent := map[string]impactParent{}
+	// Among equally short explanations prefer fewer package-wide steps.
+	// Parents at the current depth can change until the level is complete.
+
 	for _, target := range targets {
-		parent[target] = ""
+		parent[target] = impactParent{}
 	}
 	frontier := targets
 	for level := 1; len(frontier) > 0 && (depth == 0 || level <= depth); level++ {
 		var next []string
 		for _, target := range frontier {
 			for _, user := range users[target] {
-				if _, ok := parent[user]; ok {
+				prior, seen := parent[user]
+				if seen && prior.depth != level {
 					continue
 				}
-				parent[user] = target
-				next = append(next, user)
+				count := parent[target].packages
+				if packageImport(graph, user, target) {
+					count++
+				}
+				if seen && count >= prior.packages {
+					continue
+				}
+				if !seen {
+					next = append(next, user)
+				}
+				parent[user] = impactParent{next: target, depth: level, packages: count}
 			}
 		}
 		sort.Strings(next)

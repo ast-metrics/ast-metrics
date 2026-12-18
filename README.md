@@ -140,6 +140,12 @@ Use `--explain` to see one shortest dependency path per result, such as
 deletions. Changed files are excluded from the dependent lists. Suggested tests
 come from static dependencies. Dynamic calls can be missed and no tests are run.
 
+When the Go resolver keeps a whole imported package because it cannot
+identify the exact file, `impact` marks the match as possible. Use `--explain`
+to see which step is uncertain. JSON lists those steps under `packageImports`
+on the affected paths. Among equally short paths in the same revision,
+`impact` prefers the one with fewer such steps. All paths are static estimates.
+
 For Go, look under **Changes to exported Go declarations** to see which
 functions, methods on exported types and named interfaces were added, changed
 or removed. Removed declarations point to the old file and line. Pass an

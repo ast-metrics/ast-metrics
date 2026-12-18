@@ -33,3 +33,21 @@ Rust permits production and test code in one module. The Rust fixture keeps
 with `#[cfg(test)]`. The classifier recognizes the `_test.rs` suffix and
 test-only declarations. Custom test macros and mixed helper files can be
 missed.
+
+## When Go imports a whole package
+
+A Go file can import a package for its side effects, for example
+`import _ "example.com/shop/drivers"`. The resolver keeps every candidate
+when it cannot narrow the import to files using names in the source.
+With `--explain`, a path through such an import looks like this.
+
+```text
+main.go → drivers/postgres.go
+  main.go imports package drivers. The exact file is uncertain.
+```
+
+The optional JSON array `packageImports` names the importing file (`from`)
+and the directory (`directory`) at each such step. The path's `snapshot`
+indicates which revision supplied the evidence. A missing annotation does
+not prove a call. This marker only covers Go's package fallback during
+name resolution. Test files and other languages can use different heuristics.

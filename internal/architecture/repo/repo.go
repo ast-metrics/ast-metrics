@@ -283,7 +283,7 @@ func (r *Repo) Layout(sha, slot string) (string, error) {
 }
 
 // graphVersion changes when what is read from a commit does.
-const graphVersion = "4"
+const graphVersion = "5"
 
 // Purge removes everything that is kept beside the repository's own data.
 func (r *Repo) Purge() error {
