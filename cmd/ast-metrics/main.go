@@ -163,8 +163,13 @@ func main() {
 	runnerRuby := ruby.RubyRunner{}
 	runners := []engine.Engine{&runnerPhp, &runnerGolang, &runnerPython, &runnerRust, &runnerTypeScript, &runnerJava, &runnerCSharp, &runnerCpp, &runnerRuby}
 
-	if err := newRootCommand(runners).Run(context.Background(), os.Args); err != nil {
-		logrus.Error(err)
+	root := newRootCommand(runners)
+	if err := root.Run(context.Background(), os.Args); err != nil {
+		if args := root.Args(); args != nil && (args.First() == "review" || args.First() == "impact") {
+			fmt.Fprintf(os.Stderr, "ast-metrics %s: %v\n", args.First(), err)
+		} else {
+			logrus.Error(err)
+		}
 		os.Exit(1)
 	}
 }
