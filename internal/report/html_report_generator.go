@@ -1027,7 +1027,12 @@ func (v *HtmlReportGenerator) GenerateScopePage(template string, scope scopeDef,
 		})
 	}
 
+	var priorities []overviewPriority
+	if template == "index.html" {
+		priorities = overviewPriorities(scope)
+	}
 	out, err := tpl.Execute(pongo2.Context{
+		"priorities":             priorities,
 		"datetime":               datetime,
 		"page":                   template,
 		"currentLanguage":        scope.LanguageName,

@@ -200,6 +200,31 @@ AST Metrics - Overview
     <span class="verdict-muted block" x-show="subline" x-text="subline"></span>
   </h1>
 
+  {% if priorities %}
+  <style>
+    .overview-next { margin-top: 1.5rem; }
+    .overview-next ol { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: .75rem; margin-top: .6rem; list-style: none; padding: 0; }
+    .overview-next a { display: flex; flex-direction: column; height: 100%; gap: .35rem; padding: 1rem; border: 1px solid #dce5f2; border-radius: .875rem; background: rgba(255,255,255,.82); overflow-wrap: anywhere; }
+    .overview-next a:hover { background: white; border-color: #93b4ff; }
+    .overview-next a:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+    .overview-next small { display:flex; justify-content:space-between; color:#2454ba; font-size:.75rem; font-weight:600; }
+    .overview-next strong { color:#172a46; font-size:.9rem; line-height:1.35; }
+    .overview-next span { color:#475569; font-size:.8rem; line-height:1.45; }
+  </style>
+  <section class="overview-next" aria-labelledby="priorities-heading">
+    <h2 class="card-title" id="priorities-heading">Where to start</h2>
+    <ol>
+      {% for item in priorities %}
+      <li><a href="{{ item.URL }}">
+        <small>{{ item.Category }} <i aria-hidden="true">→</i></small>
+        <strong>{{ item.Title }}</strong>
+        <span>{{ item.Reason }}</span>
+      </a></li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+
   <!-- One row per metric, healthy ones first. The room of the rows is kept
        while they load, so that nothing under them jumps. -->
   <div class="mt-8" style="min-height:{% if currentView.TopCommitters|length > 0 %}342{% else %}285{% endif %}px" x-ref="rows">
