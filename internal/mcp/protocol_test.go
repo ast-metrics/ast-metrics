@@ -26,6 +26,7 @@ var expectedTools = []string{
 	"list_components",
 	"get_architecture",
 	"check_architecture_change",
+	"get_change_impact",
 }
 
 // roundTrip sends a JSON-RPC request through the server and decodes the result

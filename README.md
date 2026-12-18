@@ -300,6 +300,8 @@ AI coding agents read code linearly. Running as an [MCP server](https://modelcon
 ast-metrics mcp .
 ```
 
+Before editing, ask the agent to call `get_change_impact` with `{"file":"src/store.go"}` to find dependent files and suggested tests. After editing, omit the file to inspect the current diff, or pass `{"base":"main","limit":5}`. Each section reports how many results were omitted. The tool reads the project and never runs tests.
+
 An agent writes faster than anyone reviews, and a cycle between two modules takes one import. After a change, one command says what it did to the architecture, in about a second:
 
 ```bash
