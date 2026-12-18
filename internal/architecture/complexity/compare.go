@@ -22,9 +22,13 @@ type Report struct {
 	Message             string
 }
 
-func Compare(r *repo.Repo, sha string, base, head *codegraph.Graph) *Report {
+func Compare(r *repo.Repo, sha, target string, base, head *codegraph.Graph) *Report {
 	result := &Report{}
-	changed, err := r.Git_("diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", sha, "--")
+	revisions := sha
+	if target != "" {
+		revisions += ".." + target
+	}
+	changed, err := r.Git_("diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", revisions, "--")
 	if err != nil {
 		return &Report{Message: "Cannot read the changed paths."}
 	}
@@ -62,7 +66,7 @@ func Compare(r *repo.Repo, sha string, base, head *codegraph.Graph) *Report {
 	if err != nil {
 		return &Report{Message: "Cannot read the base revision. No scores were compared."}
 	}
-	err = r.ReadWorkingFiles(after, func(p string, data []byte, err error) {
+	visit := func(p string, data []byte, err error) {
 		left := previous[p]
 		if !old[p] {
 			left = functions{}
@@ -72,9 +76,14 @@ func Compare(r *repo.Repo, sha string, base, head *codegraph.Graph) *Report {
 			right = measure(p, data)
 		}
 		result.compare(p, left, right)
-	})
+	}
+	if target == "" {
+		err = r.ReadWorkingFiles(after, visit)
+	} else {
+		err = r.ReadBlobs(target, after, func(p string, data []byte) { visit(p, data, nil) })
+	}
 	if err != nil {
-		return &Report{Message: "Cannot open the working tree. No scores were compared."}
+		return &Report{Message: "Cannot read the target files. No scores were compared."}
 	}
 	slices.SortFunc(result.Rows, func(a, b Row) int {
 		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Name, b.Name))

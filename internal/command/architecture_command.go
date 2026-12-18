@@ -18,6 +18,7 @@ type ArchitectureCommand struct {
 	// Since names a revision: the command then says what the code as it
 	// stands, uncommitted work included, changed since.
 	Since string
+	To    string
 	// An empty format uses the output extension, or text for stdout.
 	Output string
 	Format string
@@ -44,11 +45,7 @@ func (c *ArchitectureCommand) render() error {
 		return err
 	}
 	if c.Since != "" {
-		check := architecture.Check
-		if c.Format == "html" {
-			check = architecture.CheckForReport
-		}
-		change, err := check(c.Path, c.Since)
+		change, err := architecture.CheckBetween(c.Path, c.Since, c.To, c.Format == "html")
 		if err != nil {
 			return err
 		}

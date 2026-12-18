@@ -1097,6 +1097,7 @@ Examples
   ast-metrics arch --since main --strict`,
 				ArgsUsage: "[path]",
 				Flags: []ucli.Flag{
+					&ucli.StringFlag{Name: "to", Usage: "Compare --since with this commit instead of local files", Category: "Architecture"},
 					&ucli.StringFlag{Name: "since", Usage: "Compare with a Git revision. Use -o changes.html to explore architecture, complexity and files often edited together", Category: "Architecture"},
 					&ucli.BoolFlag{Name: "strict", Usage: "Fail if --since finds a new cycle or a dependency against the layers", Category: "Architecture"},
 					&ucli.StringFlag{Name: "format", Usage: "Choose text, json, svg, mermaid, html or markdown (with --since)", Category: "Architecture"},
@@ -1111,6 +1112,7 @@ Examples
 						path = c.Args().First()
 					}
 					cmd := command.NewArchitectureCommand(path, os.Stdout)
+					cmd.To = c.String("to")
 					cmd.Since, cmd.Strict, cmd.Format = c.String("since"), c.Bool("strict"), c.String("format")
 					cmd.Output = c.String("output")
 					err := cmd.Execute()

@@ -9,6 +9,9 @@ import (
 )
 
 func (c ArchitectureCommand) format() (string, error) {
+	if c.To != "" && c.Since == "" {
+		return "", fmt.Errorf("--to needs a starting revision. Try ast-metrics arch --since main --to HEAD")
+	}
 	format := c.Format
 	if format == "" {
 		if c.Output == "" || c.Output == "-" {

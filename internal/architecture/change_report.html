@@ -136,7 +136,7 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <button hidden id="copy">Copy architecture summary</button></nav></header>
 <main>
 <h1>Change review</h1>
-<div class="meta"><code>{{.Since}}</code> {{.ShortSHA}} → <code>Working tree</code><span>Dependencies against layers &nbsp; <b>{{.Before}} → {{.After}}</b></span></div>
+<div class="meta"><code>{{.Since}}</code> {{.ShortSHA}} → {{if .To}}<code>{{.To}}</code> {{printf "%.8s" .TargetSHA}}{{else}}<code>Working tree</code>{{end}}<span>Dependencies against layers &nbsp; <b>{{.Before}} → {{.After}}</b></span></div>
 {{if .Watch}}<div id="views" class="views" hidden><a href="#architecture">Architecture <b>{{len .Items}}</b></a>{{if .Scores}}<a href="#complexity">Complexity</a>{{end}}<a href="#watch">Review hints <b>{{.Watch.Matches}}</b></a></div>{{end}}
 <section id="architecture">
 {{if .Items}}
