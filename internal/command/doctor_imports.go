@@ -2,7 +2,7 @@ package command
 
 import (
 	"fmt"
-	"slices"
+
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/codegraph"
@@ -38,16 +38,24 @@ func describeImports(b *strings.Builder, r *repo.Repo) error {
 // The graph cannot reliably distinguish a missing file from a dependency.
 func externalImports(g *codegraph.Graph) []string {
 	seen := map[string]bool{}
-	var samples []string
+	var samples, extra []string
 	for _, file := range g.Files {
+		// Spread the short preview across files before showing multiple
+		// imports from a single source file.
+		first := true
 		for _, name := range g.Libraries[file.Path] {
 			if seen[name] || g.Standard[name] {
 				continue
 			}
 			seen[name] = true
-			samples = append(samples, fmt.Sprintf("%q in %q", name, file.Path))
+			line := fmt.Sprintf("%q in %q", name, file.Path)
+			if first {
+				samples = append(samples, line)
+				first = false
+			} else {
+				extra = append(extra, line)
+			}
 		}
 	}
-	slices.Sort(samples)
-	return samples
+	return append(samples, extra...)
 }

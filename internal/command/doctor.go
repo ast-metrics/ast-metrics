@@ -28,16 +28,7 @@ func Doctor(out io.Writer, config string, imports bool) error {
 	describeGit(&b, r)
 	err = describeSettings(&b, cfg)
 	fmt.Fprintln(&b, "\nCoverage  "+coverageFiles())
-	if index, problem := existingIndex(reportDir(cfg)); problem == nil {
-		fmt.Fprintf(&b, "HTML report  %s\n  Open it with ast-metrics open.\n", index)
-	} else {
-		fmt.Fprintf(&b, "HTML report  Not available in %q.\n", reportDir(cfg))
-		if cfg.Reports.Html != "" {
-			b.WriteString("  Run ast-metrics analyze with these settings to generate it.\n")
-		} else {
-			b.WriteString("  Run ast-metrics analyze --report-html ast-metrics-html-report.\n")
-		}
-	}
+	describeReport(&b, cfg, config)
 	if imports && err == nil {
 		err = describeImports(&b, r)
 	} else if err == nil {
@@ -108,4 +99,26 @@ func coverageFiles() string {
 		return "No common coverage files found in the current directory."
 	}
 	return strings.Join(found, ", ") + " (files found, coverage not verified)"
+}
+
+func describeReport(b *strings.Builder, cfg *configuration.Configuration, config string) {
+	index, err := existingIndex(reportDir(cfg))
+	if err == nil {
+		fmt.Fprintf(b, "HTML report  %s\n", index)
+		if config == "" {
+			b.WriteString("  Open it with ast-metrics open.\n")
+		} else {
+			b.WriteString("  Run ast-metrics open with the same --config option.\n")
+		}
+		return
+	}
+	fmt.Fprintf(b, "HTML report  Not available in %q.\n", reportDir(cfg))
+	switch {
+	case cfg.Reports.Html == "":
+		b.WriteString("  Run ast-metrics analyze --report-html ast-metrics-html-report.\n")
+	case config != "":
+		b.WriteString("  Run ast-metrics analyze with the same --config option.\n")
+	default:
+		b.WriteString("  Run ast-metrics analyze to generate it.\n")
+	}
 }
