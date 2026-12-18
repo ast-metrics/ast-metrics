@@ -297,11 +297,18 @@ html:not(.glance):not(.stream) .bar{padding-top:15px;min-height:0}
 #stage [data-omit]{display:none!important}
 #finder:not([hidden])+main{padding-top:24px}
 @media(max-width:640px){#finder input{font-size:16px}#finder label{flex-basis:100%}#finder button{flex:auto}}
+.files{margin:16px 0;font-size:14px}
+.files summary{cursor:pointer;font-weight:600}
+.files input{width:100%;margin:12px 0 4px;padding:8px;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.files ul{list-style:none;padding:0}
+.files li{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.files code{user-select:all;font-size:13px}
+.files small{display:block}
 </style></head>
 <body>
 <div class="wrap" id="wrap">
 <header class="hero"><p class="kicker" id="kicker"></p><h1 id="lead"></h1></header>
-<div class="bar"><div class="tabs" id="tabs" role="tablist"></div><button class="pill" id="rules" title="The bands and their debt, as instructions for a team or a coding agent. Paste them in CLAUDE.md or AGENTS.md.">Copy the rules for your agent</button></div>
+<div class="bar"><div class="tabs" id="tabs" role="tablist"></div><button class="pill" id="grouping" hidden></button><button class="pill" id="rules" title="The bands and their debt, as instructions for a team or a coding agent. Paste them in CLAUDE.md or AGENTS.md.">Copy the rules for your agent</button></div>
 <div class="card" id="past"><section id="time"></section>
 <section id="story"></section></div>
 <div class="card" id="board">
@@ -939,6 +946,7 @@ function select(i) {
   if (n.written >= 300 && n.rewritten) facts.push(share(n) + ' of the ' + kilo(n.written) + ' lines written here over the year were rewritten within two weeks.');
   if (facts.length) h += '<p class="why">' + facts.join(' ') + '</p>';
   if (n.open) h += '<button class="open">Look inside</button>';
+  if (n.members?.length) h += '<details class="files"><summary>Browse ' + n.members.length + (n.members.length === 1 ? ' file' : ' files') + '</summary></details>';
   if (n.speaks) h += '<h2>What it does</h2><ul class="does-list">' + n.speaks.map(s => '<li>' + esc(cap(s.what)) + '<span class="mono">' + esc(s.libraries.join(', ')) + '</span></li>').join('') + '</ul>';
   const uses = [], used = [];
   view.lines.forEach((l, k) => { if (l.from === i) uses.push([k, l.to]); if (l.to === i) used.push([k, l.from]); });
@@ -952,6 +960,8 @@ function select(i) {
     li.onmouseleave = () => rest();
     li.onclick = () => li.classList.toggle('on');
   });
+  const files = panel.querySelector('.files');
+  if (files) files.addEventListener('toggle', () => browseFiles(files, n.members), {once:true});
   panel.querySelector('.close').onclick = clear;
   const open = panel.querySelector('.open');
   if (open) open.onclick = () => go(n.id);
@@ -967,6 +977,11 @@ function go(id) {
 }
 function render(id) {
   view = data.views[id]; viewId = id; selected = null; drawn = '';
+  const group = $('grouping'), top = data.views[data.root];
+  const grouped = id === data.root;
+  group.hidden = !(data.home === '@map' && (id === data.home || grouped) && top?.nodes.length >= 2 && top.nodes.length < data.views[data.home].nodes.length);
+  group.textContent = grouped ? 'Detailed map' : 'Group by folder';
+  group.onclick = () => go(grouped ? data.home : data.root);
   const told = !!(data.timeline && data.headline) && data.timeline.some(m => m.id === id);
   if (told) data.home = id;
   $('wrap').classList.toggle('told', told);

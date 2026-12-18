@@ -11,7 +11,13 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
 )
 
+type pageFile struct {
+	Path  string `json:"path"`
+	Lines int    `json:"lines"`
+}
+
 type pageNode struct {
+	Members []int  `json:"members,omitempty"`
 	ID      string `json:"id"`
 	Label   string `json:"label"`
 	Files   int    `json:"files"`
@@ -89,6 +95,8 @@ type Page struct {
 	// Headline and Chapters tell a story page.
 	Headline string
 	Chapters []Chapter
+	files    []pageFile
+	root     string
 	timeline []moment
 	views    map[string]pageView
 	home     string
@@ -167,6 +175,11 @@ func (p *Page) add(id, title, subject string, v *arch.View, open map[string]bool
 		}
 		pv.Nodes = append(pv.Nodes, node)
 	}
+	if m != nil {
+		v.VisitFiles(func(file, node int) {
+			pv.Nodes[node].Members = append(pv.Nodes[node].Members, file)
+		})
+	}
 	against := 0
 	for i, e := range v.Edges {
 		pv.Lines = append(pv.Lines, pageLine{From: e.From, To: e.To, Imports: e.Imports, Back: l.Back[i], Samples: e.Samples})
@@ -233,6 +246,10 @@ func walkable(m *arch.Model) ([]string, map[string]bool) {
 }
 
 func (p *Page) inside(m *arch.Model, dirs []string, open map[string]bool) {
+	p.root = m.Root()
+	for _, f := range m.Files {
+		p.files = append(p.files, pageFile{f.Path, f.Lines})
+	}
 	for _, dir := range dirs {
 		title := dir
 		if dir == "" {
@@ -335,7 +352,7 @@ func Verdict(v *arch.View, l *arch.Layers) (lead, insight, meta string) {
 
 // HTML writes the page as one file that needs nothing else.
 func (p *Page) HTML() string {
-	data, _ := json.Marshal(map[string]any{"views": p.views, "home": p.home, "name": p.Name, "timeline": p.timeline, "chapters": p.Chapters, "headline": p.Headline})
+	data, _ := json.Marshal(map[string]any{"files": p.files, "root": p.root, "views": p.views, "home": p.home, "name": p.Name, "timeline": p.timeline, "chapters": p.Chapters, "headline": p.Headline})
 	out := strings.Replace(pageTemplate, "{{explorer}}", explorerScript, 1)
 	out = strings.ReplaceAll(out, "{{name}}", html.EscapeString(p.Name))
 	out = strings.ReplaceAll(out, "{{note}}", html.EscapeString(p.Note))
