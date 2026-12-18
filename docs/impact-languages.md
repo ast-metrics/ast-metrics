@@ -64,3 +64,13 @@ Normal architecture reports keep their own graph without these extra edges.
 
 [Replay historical edits](../scripts/check-impact-history.md) to check which
 co-edited tests appeared in the suggestions and where they ranked.
+
+## Go tests and package-wide matches
+
+The impact graph resolves the names used by each Go test against production
+declarations. A test of `Total` no longer appears for every other file in
+its package. Test helpers stay separate from the production index. The
+resolver preserves existing edges to files containing `init` functions,
+including registrations looked up dynamically by name. This is conservative.
+It cannot prove which registered function runs. Reflection, indirect method
+dispatch and package variable initialization can still hide dependencies.
