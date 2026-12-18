@@ -75,3 +75,29 @@ func TestReviewHintsUseBaseAndExcludeChangedFiles(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, c.Watch.Matches)
 }
+
+func TestReportComparesScoresIncludingUntracked(t *testing.T) {
+	root := t.TempDir()
+	git := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	git("init", "-q")
+	write(t, root, "price.go", "package shop\nfunc fee(n int) int {return n}\n")
+	git("add", ".")
+	git("commit", "-qm", "initial")
+	write(t, root, "price.go", "package shop\nfunc fee(n int) int {if n<0{return 0};return n}\n")
+	write(t, root, "new.go", "package shop\nfunc extra()int{return 5}\n")
+	c, err := CheckForReport(root, "HEAD")
+	require.NoError(t, err)
+	require.Len(t, c.Scores.Rows, 2)
+	require.Nil(t, c.Scores.Rows[0].Before)
+	require.Equal(t, 0, c.Scores.Rows[1].Before.Cognitive)
+	require.Equal(t, 1, c.Scores.Rows[1].After.Cognitive)
+	var html bytes.Buffer
+	require.NoError(t, c.WriteHTML(&html))
+	require.Contains(t, html.String(), "price.go:2")
+	require.Contains(t, html.String(), `data-old="0" data-old-cc="1" data-now="1" data-now-cc="2"`)
+}

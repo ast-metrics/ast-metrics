@@ -1,0 +1,82 @@
+{{define "scoreStyle"}}
+<style>
+#complexity{scroll-margin-top:100vh}
+.scores .watch-head p{max-width:760px}
+.segments{display:flex;padding:4px;gap:4px;background:#f1f5f9;border-radius:12px}
+.segments button{background:transparent;padding:7px 14px;border:0;color:#475569}
+.segments button[aria-pressed=true]{background:white;color:#1d4ed8;box-shadow:0 2px 6px #0f172a15}
+.score-tools{padding:0 28px 20px}
+.score-filters{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.score-filters button{background:var(--pale);color:var(--deep);border-color:transparent;justify-content:space-between;font-size:14px;min-height:74px;padding:12px 18px;text-align:left}
+.score-filters b{font-size:28px;letter-spacing:-.05em}
+.score-filters button[aria-pressed=true]{border-color:var(--color);box-shadow:0 0 0 1px var(--color)}
+[data-direction=up]{--deep:#be123c;--color:#e11d48;--pale:#fff1f2}
+[data-direction=down]{--deep:#047857;--color:#059669;--pale:#ecfdf5}
+[data-direction=new]{--deep:#1d4ed8;--color:#2563eb;--pale:#eff6ff}
+[data-direction=gone]{--deep:#475569;--color:#64748b;--pale:#f1f5f9}
+.score-tools .row{margin-top:18px}
+.score-tools input{max-width:360px}
+.score-tools .legend{border:0;padding:0}
+.score-tools .legend i{border:0;height:9px;background:#cbd5e1;border-radius:4px}
+.score-tools .legend span:nth-child(2) i{background:linear-gradient(90deg,#e11d48 50%,#059669 50%)}
+.score-table{border-top:1px solid var(--line)}
+.score-row{display:grid;grid-template-columns:minmax(0,37fr) minmax(0,42fr) minmax(0,13fr) minmax(0,8fr);gap:14px;align-items:center;padding:17px 28px}
+.score-row+.score-row{border-top:1px solid #e8edf5}
+.score-row:hover{background:#f8fafc}
+.score-name{display:block;color:#1e293b;font:650 15px/1.4 "JetBrains Mono",monospace}
+.score-path{display:block;font:12px/1.5 "JetBrains Mono",monospace;color:#475569;margin-top:3px}
+.score-value{font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+.score-delta{justify-self:end;text-align:center;padding:4px 10px;min-width:52px;font-weight:650;font-size:14px;border-radius:8px;color:var(--deep);background:var(--pale)}
+.bars{display:grid;gap:5px}
+.bars svg{width:100%;height:10px;border-radius:4px;background:#f1f5f9}
+.bars rect{fill:#cbd5e1}
+.bars svg:last-child rect{fill:var(--color)}
+.score-foot{border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 28px}
+.score-foot output{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500}
+.scores .watch-empty{margin:0}
+@media(max-width:850px){.score-filters{grid-template-columns:repeat(2,1fr);gap:9px}.score-filters button{min-height:55px;padding:9px 14px}.score-filters b{font-size:22px}.score-row{grid-template-columns:minmax(0,1fr) 100px 80px;gap:10px}.bars{grid-row:2;grid-column:1/-1}.score-tools .row{flex-wrap:wrap}.score-tools input{max-width:100%}}
+@media(max-width:640px){.score-tools{padding:0 16px 16px}.segments{margin-top:15px;width:fit-content}.segments button{padding:7px 10px}.views{gap:0;justify-content:space-between}.views a{padding:9px 3px}.views b{display:none}.score-row{padding:16px;grid-template-columns:minmax(0,1fr) auto}.score-row>div:first-child{grid-column:1/-1}.score-value{grid-row:2;text-align:left}.score-delta{grid-row:2}.bars{grid-row:3}.score-foot{padding:12px 16px}.score-filters button{font-size:13px;padding:7px 9px}}
+@media print{#complexity[hidden]{display:block!important}.score-row{break-inside:avoid}.score-tools input,.score-foot button{display:none}}
+</style>
+{{end}}
+{{define "scores"}}
+<section id="complexity">
+<div class="watch-box scores">
+<div class="watch-head"><div class="row"><h2>Function complexity</h2>
+<div class="segments" hidden aria-label="Complexity measure"><button data-metric="cognitive" aria-pressed="true">Cognitive</button><button data-metric="cyclomatic" aria-pressed="false">Cyclomatic</button></div>
+</div>
+<p id="measure-info">Cognitive complexity reflects how difficult control flow is to follow. Nested decisions add more than flat ones.</p>
+</div>
+{{if .Message}}<p class="watch-empty">{{.Message}}</p>{{else}}
+{{if or .Skipped .Ambiguous}}<details><summary>Partial results · {{count (len .Skipped) "file" "files"}} skipped · {{.Ambiguous}} ambiguous names</summary><p>Files that could not be read or parsed and ambiguous functions are excluded from both sides.</p>{{range .Skipped}}<div><code>{{.}}</code></div>{{end}}</details>{{end}}
+{{if .Rows}}
+<div class="score-tools" hidden>
+<div class="score-filters">
+<button data-direction="up" aria-pressed="false">Increased <b></b></button>
+<button data-direction="down" aria-pressed="false">Decreased <b></b></button>
+<button data-direction="new" aria-pressed="false">New <b></b></button>
+<button data-direction="gone" aria-pressed="false">Removed <b></b></button>
+</div>
+<div class="row"><input type="search" aria-label="Filter by function or path" placeholder="Find a function or file">
+<div class="legend"><span><i></i>Before</span><span><i></i>After</span><button id="all-scores">Show all</button></div>
+</div>
+</div>
+<div class="score-table">
+{{range .Rows}}
+<div class="score-row" {{with .Before}}data-old="{{.Cognitive}}" data-old-cc="{{.Cyclomatic}}"{{end}} {{with .After}}data-now="{{.Cognitive}}" data-now-cc="{{.Cyclomatic}}"{{end}}>
+<div><code class="score-name">{{.Name}}</code><code class="score-path">{{.File}}:{{if .After}}{{.After.Line}}{{else}}{{.Before.Line}} (base){{end}}</code></div>
+<div class="bars" hidden aria-hidden="true"><svg><rect height="10" rx="4"/></svg><svg><rect height="10" rx="4"/></svg></div>
+<div class="score-value">{{if .Before}}{{.Before.Cognitive}}{{else}}—{{end}} → {{if .After}}{{.After.Cognitive}}{{else}}—{{end}}</div>
+<span class="score-delta" hidden></span>
+</div>
+{{end}}
+</div>
+<div class="score-foot" hidden><output aria-live="polite"></output><button>Show more</button></div>
+{{else}}<p class="watch-empty">No function score changes detected in the files analyzed.</p>{{end}}
+{{end}}
+</div>
+<details><summary>How to read this chart · {{count .Measured "file" "files"}} analyzed</summary>
+<p class="history-note">Functions are matched by file, class and name. Moving or renaming a function may appear as a removal and an addition. Repeated names in the same scope are skipped. The bars use one scale for the selected metric across the entire diff. Zero is a measured score. A dash means no matching function.</p>
+</details>
+</section>
+{{end}}

@@ -12,11 +12,12 @@ import (
 
 type Visitor struct {
 	// structureOnly is StructureOnly as it was when the visit began.
-	structureOnly bool
-	ad            LangAdapter
-	file          *pb.File
-	ns            *pb.StmtNamespace
-	lines         []string
+	structureOnly  bool
+	requireMetrics bool
+	ad             LangAdapter
+	file           *pb.File
+	ns             *pb.StmtNamespace
+	lines          []string
 	// joined is the source rebuilt from lines. The adapters that extract
 	// operators, operands or method calls from the source text are called once
 	// per scope and all need it, so it is built once: building it per scope
@@ -397,12 +398,19 @@ func (v *Visitor) prepareFile(node *sitter.Node) {
 		v.file.IsTest = classifier.IsTestSource(node)
 	}
 	v.logicalLines = make([]bool, len(v.lines))
-	v.structureOnly = StructureOnly.Load()
+	v.structureOnly = !v.requireMetrics && StructureOnly.Load()
 	if !v.structureOnly {
 		v.collectLogicalLines(node)
 		v.indexLogicalLines()
 		v.collectDecisions(node, v.file.Stmts)
 	}
+}
+
+// VisitWithMetrics requests scores on a fresh visitor even if a concurrent
+// graph scan has enabled structure-only parsing. It never mutates global state.
+func (v *Visitor) VisitWithMetrics(root *sitter.Node) {
+	v.requireMetrics = true
+	v.Visit(root)
 }
 
 func (v *Visitor) Visit(node *sitter.Node) {

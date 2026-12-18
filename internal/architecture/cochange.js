@@ -49,9 +49,12 @@ function setupHistory(){
   }
   function display(){
     const match=/^#watch(?:-(\d+)-(\d+))?$/.exec(location.hash);
-    report.hidden=!!match;
+    const scores=byId('complexity'), complexity=scores && location.hash==='#complexity';
+    if(scores) scores.hidden=!complexity;
+    report.hidden=!!match||!!complexity;
     watch.hidden=!match;
-    tabs.querySelectorAll('a').forEach((a,i)=>i===Number(!!match)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+    const active=match?'#watch':complexity?'#complexity':'#architecture';
+    tabs.querySelectorAll('a').forEach(a=>a.hash===active?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     if(!match||!groups.length) return;
     const index=groups[Number(match[1])]?Number(match[1]):0;
     groups.forEach((g,i)=>g.hidden=i!==index);
