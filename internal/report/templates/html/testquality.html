@@ -42,45 +42,26 @@ AST Metrics - Test Quality
                 {{ tq.NbProdFiles }} application file{{ tq.NbProdFiles|pluralize }}</p>
 
             <h1 class="verdict-title">
-                {% if matched == 0 %}
-                Your tests don't line up with the code.<br>
-                <span class="verdict-muted">Nothing could be matched, so nothing can be measured.</span>
+                {% if tq.NbProdClasses == 0 %}
+                No production structures detected.
+                {% elif matched == 0 %}
+                No static links to tests found.
                 {% elif tq.TraceabilityPct >= 70 %}
-                Your tests reach most of the code.<br>
-                {% if tq.GlobalIsolationScore >= 80 %}
-                <span class="verdict-muted">And each one stays on a small piece of it.</span>
-                {% elif tq.GlobalIsolationScore >= 50 %}
-                <span class="verdict-muted">But some of them touch a lot at once.</span>
-                {% else %}
-                <span class="verdict-muted">But each one touches a lot at once.</span>
-                {% endif %}
+                Tests reference most production structures.
                 {% elif tq.TraceabilityPct >= 30 %}
-                Your tests reach part of the code.<br>
-                {% if tq.GlobalIsolationScore >= 80 %}
-                <span class="verdict-muted">What they do reach, they reach precisely.</span>
-                {% elif tq.GlobalIsolationScore >= 50 %}
-                <span class="verdict-muted">And a few of them touch far too much at once.</span>
+                Tests reference some production structures.
                 {% else %}
-                <span class="verdict-muted">And they touch a lot at once when they do.</span>
-                {% endif %}
-                {% else %}
-                Your tests barely reach the code.<br>
-                <span class="verdict-muted">Most structures are never touched by a test.</span>
+                Tests reference few production structures.
                 {% endif %}
             </h1>
 
             <p class="verdict-lead mt-4">
-                {% if matched == 0 %}
-                Among the <strong>{{ tq.NbProdClasses }} structures</strong> of this code, none could be matched to any
-                of your <strong>{{ tq.NbTestFiles }} test file{{ tq.NbTestFiles|pluralize }}</strong>
-                <span tabindex="0" data-tip="Traceability works by matching the names a test refers to with the structures it exercises. Depending on the project's conventions or the language, it can stay at zero even when tests do exist." class="text-gray-300 text-xs">ⓘ</span>.
-                Everything below only describes what could be linked, so read it as a floor, not as a measurement.
-                {% else %}
-                <strong>{{ matched }} of {{ tq.NbProdClasses }} structures</strong> are touched by at least one of your
-                <strong>{{ tq.NbTestFiles }} test file{{ tq.NbTestFiles|pluralize }}</strong>. The isolation score says
-                how few structures a single test touches: the fewer it touches, the more precisely a red test tells you
-                what actually broke.
+                {% if tq.NbProdClasses > 0 %}
+                We linked <strong>{{ matched }} of {{ tq.NbProdClasses }} structures</strong> to at least one of
+                your <strong>{{ tq.NbTestFiles }} test file{{ tq.NbTestFiles|pluralize }}</strong>.
                 {% endif %}
+                Traceability matches static references to classes and top-level functions.
+                This analysis does not run tests or measure execution coverage.
             </p>
         </div>
 
@@ -91,10 +72,10 @@ AST Metrics - Test Quality
             </div>
             <div>
                 <div class="kpi-value">{{ matched }}</div>
-                <div class="kpi-label">structures reached<br>of {{ tq.NbProdClasses }}</div>
+                <div class="kpi-label">structures linked<br>of {{ tq.NbProdClasses }}</div>
             </div>
             <div>
-                <div class="kpi-value">{{ tq.TraceabilityPct|floatformat:0 }}%</div>
+                <div class="kpi-value">{% if tq.NbProdClasses > 0 %}{{ tq.TraceabilityPct|floatformat:0 }}%{% else %}—{% endif %}</div>
                 <div class="kpi-label">traceability</div>
             </div>
         </div>
@@ -128,17 +109,23 @@ AST Metrics - Test Quality
 
     <div class="stat-tile animate-fade-in-up stagger-2">
         <div class="stat-tile-label">
-            <span>Structures reached</span>
-            {% if tq.TraceabilityPct >= 70 %}<span class="dot sev-good"></span>
+            <span>Structures linked</span>
+            {% if tq.NbProdClasses == 0 %}<span class="dot sev-none"></span>
+            {% elif tq.TraceabilityPct >= 70 %}<span class="dot sev-good"></span>
             {% elif tq.TraceabilityPct >= 40 %}<span class="dot sev-warn"></span>
             {% else %}<span class="dot sev-bad"></span>{% endif %}
         </div>
+        {% if tq.NbProdClasses > 0 %}
         <div class="stat-tile-value">{{ tq.TraceabilityPct|floatformat:0 }}%</div>
         <div class="meter">
             <div class="meter-fill {% if tq.TraceabilityPct >= 70 %}sev-good{% elif tq.TraceabilityPct >= 40 %}sev-warn{% else %}sev-bad{% endif %}"
                 style="width:{{ tq.TraceabilityPct|floatformat:0 }}%"></div>
         </div>
         <div class="stat-tile-target">target ≥ 70% · {{ matched }} of {{ tq.NbProdClasses }}</div>
+        {% else %}
+        <div class="stat-tile-value">—</div>
+        <div class="stat-tile-target">no production structures detected</div>
+        {% endif %}
     </div>
 
     <div class="stat-tile animate-fade-in-up stagger-3">
@@ -171,7 +158,7 @@ AST Metrics - Test Quality
     {% else %}
     <div class="stat-tile animate-fade-in-up stagger-4">
         <div class="stat-tile-label">
-            <span>Structures no test reaches</span>
+            <span>Unlinked structures</span>
             {% if tq.NbProdClasses == matched %}<span class="dot sev-good"></span>{% else %}<span class="dot sev-bad"></span>{% endif %}
         </div>
         <div class="stat-tile-value">{{ tq.NbProdClasses - matched }}</div>
@@ -205,8 +192,7 @@ AST Metrics - Test Quality
     <div class="flex items-start justify-between gap-4 mb-4">
         <div>
             <h2 class="card-title">Tests that touch too much</h2>
-            <p class="card-sub">These test files exercise five structures or more. They break for reasons that have
-                nothing to do with what they check, and when they go red you can't tell which structure is at fault.</p>
+            <p class="card-sub">These test files reference at least five structures. Check whether each test has a clear responsibility.</p>
         </div>
     </div>
     <div class="overflow-x-auto">
@@ -244,10 +230,9 @@ AST Metrics - Test Quality
 <div class="soft-card mt-6 animate-fade-in-up stagger-4">
     <div class="flex items-start justify-between gap-4 mb-4">
         <div>
-            <h2 class="card-title">Code no test reaches</h2>
-            <p class="card-sub">No test touches these structures. The more complex and the more connected one is, the
-                more a change there can break something else without anything turning red. Sorted by untested surface:
-                complexity multiplied by the number of connections.</p>
+            <h2 class="card-title">Structures without a static link to tests</h2>
+            <p class="card-sub">Check these structures for indirect tests before adding new ones.
+                Priority increases with complexity and the number of dependencies.</p>
         </div>
     </div>
     <div class="overflow-x-auto">
@@ -258,7 +243,7 @@ AST Metrics - Test Quality
                     <th class="py-2 font-medium">File</th>
                     <th class="py-2 font-medium text-right" data-sort-method="number">Complexity</th>
                     <th class="py-2 font-medium text-right" data-sort-method="number">Used by</th>
-                    <th class="py-2 font-medium text-right" data-sort-method="number">Untested surface</th>
+                    <th class="py-2 font-medium text-right" data-sort-method="number">Review priority</th>
                 </tr>
             </thead>
             <tbody class="text-sm text-gray-600">

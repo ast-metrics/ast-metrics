@@ -408,8 +408,8 @@ func findingsForModifiedFile(head *pb.File, base *pb.File, path string, written 
 				Severity:   SeverityLow,
 				Rule:       "bugs-regression",
 				File:       path,
-				Message:    fmt.Sprintf("Estimated bugs (Halstead): %.2f -> %.2f", baseBugs, headBugs),
-				Suggestion: "This estimate grows with code volume and complexity; consider simplifying or splitting this file",
+				Message:    fmt.Sprintf("Halstead defect estimate: %.2f -> %.2f", baseBugs, headBugs),
+				Suggestion: "This estimate is code volume divided by 3,000. Check for duplicated logic.",
 				Before:     baseBugs,
 				After:      headBugs,
 			})
@@ -420,7 +420,7 @@ func findingsForModifiedFile(head *pb.File, base *pb.File, path string, written 
 				Severity: SeverityLow,
 				Rule:     "bugs-improvement",
 				File:     path,
-				Message:  fmt.Sprintf("Estimated bugs (Halstead): %.2f -> %.2f", baseBugs, headBugs),
+				Message:  fmt.Sprintf("Halstead defect estimate: %.2f -> %.2f", baseBugs, headBugs),
 				Before:   baseBugs,
 				After:    headBugs,
 			})

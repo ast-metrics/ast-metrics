@@ -110,7 +110,7 @@ var metricFamilies = []struct {
 	{"Complexity", "Complexity", 0, false},
 	{"Maintainability", "Ease of maintenance", 0, true},
 	{"Coupling", "Outgoing dependencies", 0, false},
-	{"Bugs", "Probability of bugs", 2, false},
+	{"Bugs", "Halstead defect estimate", 2, false},
 }
 
 // metricDeltas lists only families with findings, in a stable order.

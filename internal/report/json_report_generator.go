@@ -69,6 +69,12 @@ func (j *JsonReportGenerator) Generate(files []*pb.File, projectAggregated analy
 func (j *JsonReportGenerator) buildReport(projectAggregated analyzer.ProjectAggregated) *report {
 	r := &report{}
 	combined := projectAggregated.Combined
+	if q := combined.TestQuality; q != nil && q.NbTestFiles > 0 && q.NbProdClasses > 0 {
+		r.TestTraceability = &testTraceability{
+			TestFiles: q.NbTestFiles, ProductionStructures: q.NbProdClasses,
+			LinkedStructures: q.NbTestedClasses, Percentage: q.TraceabilityPct,
+		}
+	}
 
 	r.ConcernedFiles = make([]file, len(combined.ConcernedFiles))
 	for i, f := range combined.ConcernedFiles {

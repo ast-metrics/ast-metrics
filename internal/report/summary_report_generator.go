@@ -31,7 +31,7 @@ const nbTopRisks = 5
 // creating a file nobody asked for.
 //
 // The sections are ordered by what AST Metrics knows that a line counter does
-// not: maintainability, bug probability and coupling come first, raw counters
+// not: maintainability, Halstead estimates and coupling come first, raw counters
 // last.
 type SummaryReportGenerator struct {
 	Writer io.Writer
@@ -79,9 +79,9 @@ func (v *SummaryReportGenerator) Render(files []*pb.File, projectAggregated anal
 		}
 	})
 
-	section(out, "Bug probability (Halstead)", func(body *strings.Builder) {
+	section(out, "Halstead estimates", func(body *strings.Builder) {
 		if combined.HalsteadBugs.Counter > 0 {
-			row(body, "Estimated delivered bugs", decimal(combined.HalsteadBugs.Sum))
+			row(body, "Theoretical defects (V / 3000)", decimal(combined.HalsteadBugs.Sum))
 		}
 		metric(body, "  per class", combined.HalsteadBugs)
 		metric(body, "Volume", combined.HalsteadVolume)
@@ -90,7 +90,7 @@ func (v *SummaryReportGenerator) Render(files []*pb.File, projectAggregated anal
 		if combined.HalsteadTime.Counter > 0 {
 			// Halstead time is expressed in seconds, which says nothing at this
 			// scale.
-			row(body, "Estimated time to write (total)", fmt.Sprintf("%.1f h", combined.HalsteadTime.Sum/3600))
+			row(body, "Theoretical time (total)", fmt.Sprintf("%.1f h", combined.HalsteadTime.Sum/3600))
 		}
 	})
 
@@ -190,16 +190,18 @@ func renderLanguages(out *strings.Builder, projectAggregated analyzer.ProjectAgg
 
 func renderTestQuality(out *strings.Builder, combined analyzer.Aggregated) {
 	quality := combined.TestQuality
-	if quality == nil || quality.NbTestFiles == 0 {
+	if quality == nil || quality.NbTestFiles == 0 || quality.NbProdClasses == 0 {
 		return
 	}
 
-	section(out, "Tests", func(body *strings.Builder) {
-		row(body, "Classes covered by a test", fmt.Sprintf("%.1f%%  (%d / %d)",
+	section(out, "Tests (static references to classes and top-level functions)", func(body *strings.Builder) {
+		row(body, "Structures linked to tests", fmt.Sprintf("%.1f%%  (%d / %d)",
 			quality.TraceabilityPct, quality.NbTestedClasses, quality.NbProdClasses))
-		row(body, "Isolation score", fmt.Sprintf("%.0f  (%s)", quality.GlobalIsolationScore, quality.IsolationLabel))
-		row(body, "God tests", integer(len(quality.GodTests)))
-		row(body, "Classes without any test", integer(len(quality.OrphanClasses)))
+		if quality.NbTestedClasses > 0 {
+			row(body, "Isolation score", fmt.Sprintf("%.0f  (%s)", quality.GlobalIsolationScore, quality.IsolationLabel))
+			row(body, "God tests", integer(len(quality.GodTests)))
+		}
+		row(body, "Structures without a link", integer(quality.NbProdClasses-quality.NbTestedClasses))
 	})
 }
 

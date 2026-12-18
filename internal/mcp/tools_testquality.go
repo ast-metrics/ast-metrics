@@ -10,7 +10,7 @@ import (
 
 func getTestQualityTool() mcp.Tool {
 	return mcp.NewTool("get_test_quality",
-		mcp.WithDescription("Get test quality metrics: global isolation score, traceability percentage, god tests (over-coupled tests), orphan classes (untested production classes), and isolation histogram."),
+		mcp.WithDescription("Get test quality metrics: global isolation score, traceability percentage, god tests (over-coupled tests), structures without static links to tests (classes and top-level functions), and isolation histogram."),
 		mcp.WithBoolean("force_refresh", mcp.Description("Force re-analysis ignoring cache")),
 		mcp.WithToolAnnotation(mcp.ToolAnnotation{
 			Title:        "Get Test Quality",
