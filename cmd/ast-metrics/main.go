@@ -1075,6 +1075,25 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 				},
 			},
 			{
+				Name:      "impact",
+				Usage:     "Trace dependents and tests of source files, or of the current Git change",
+				ArgsUsage: "[file...]",
+				Flags: []ucli.Flag{
+					&ucli.StringFlag{Name: "root", Value: ".", Usage: "Project directory for input paths and repository discovery"},
+					&ucli.StringFlag{Name: "base", Usage: "Compare with the merge base of this revision and HEAD (default HEAD)"},
+					&ucli.StringFlag{Name: "format", Value: "text", Usage: "Output format: text or json"},
+					&ucli.IntFlag{Name: "max-depth", Usage: "Maximum number of dependency steps (0: unlimited)"},
+					&ucli.IntFlag{Name: "limit", Value: 10, Usage: "Maximum entries per section in text output (0: all)"},
+				},
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					cmd := command.ImpactCommand{
+						Root: c.String("root"), Files: c.Args().Slice(), Base: c.String("base"),
+						Format: c.String("format"), MaxDepth: c.Int("max-depth"), Limit: c.Int("limit"),
+					}
+					return cmd.Execute(os.Stdout)
+				},
+			},
+			{
 				Name:      "who-uses",
 				Usage:     "List the files that depend on a library, directly or through other files, and the communities they belong to",
 				ArgsUsage: "<library> [path...]",
