@@ -76,7 +76,10 @@ function setupHistory(){
       navigate(a.hash);
     };
   }
-  window.addEventListener('hashchange',display);
+  window.addEventListener('hashchange',()=>{
+    display();
+    if(!watch.hidden) tabs.scrollIntoView({block:'nearest'});
+  });
   window.addEventListener('resize',draw);
   display();
 }

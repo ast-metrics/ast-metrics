@@ -77,8 +77,8 @@
 </div>
 </div>
 <div class="score-table">
-{{range .Rows}}
-<div class="score-row" {{with .Before}}data-old="{{.Cognitive}}" data-old-cc="{{.Cyclomatic}}"{{end}} {{with .After}}data-now="{{.Cognitive}}" data-now-cc="{{.Cyclomatic}}"{{end}}>
+{{range $index,$row:=.Rows}}
+<div class="score-row" data-file="{{.File}}" data-index="{{$index}}" {{with .Before}}data-old="{{.Cognitive}}" data-old-cc="{{.Cyclomatic}}"{{end}} {{with .After}}data-now="{{.Cognitive}}" data-now-cc="{{.Cyclomatic}}"{{end}}>
 <div><code class="score-name">{{.Name}}</code><code class="score-path">{{.File}}:{{if .After}}{{.After.Line}}{{else}}{{.Before.Line}} (base){{end}}</code><button class="explain" hidden aria-expanded="false">Explain score</button></div>
 <div class="bars" hidden aria-hidden="true"><svg><rect height="10" rx="4"/></svg><svg><rect height="10" rx="4"/></svg></div>
 <div class="score-value">{{if .Before}}{{.Before.Cognitive}}{{else}}—{{end}} → {{if .After}}{{.After.Cognitive}}{{else}}—{{end}}</div>

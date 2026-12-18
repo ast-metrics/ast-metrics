@@ -1097,7 +1097,7 @@ Examples
   ast-metrics arch --since main --strict`,
 				ArgsUsage: "[path]",
 				Flags: []ucli.Flag{
-					&ucli.StringFlag{Name: "since", Usage: "Compare the working tree with this Git revision (text or JSON)", Category: "Architecture"},
+					&ucli.StringFlag{Name: "since", Usage: "Compare with a Git revision. Use -o changes.html to explore architecture, complexity and files often edited together", Category: "Architecture"},
 					&ucli.BoolFlag{Name: "strict", Usage: "Fail if --since finds a new cycle or a dependency against the layers", Category: "Architecture"},
 					&ucli.StringFlag{Name: "format", Usage: "Choose text, json, svg, mermaid, html or markdown (with --since)", Category: "Architecture"},
 					&ucli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Save to a .svg, .mmd, .html, .md, .json or .txt file", Category: "Architecture"},
