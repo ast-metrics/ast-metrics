@@ -133,6 +133,9 @@ func spelled(f arch.Fact) arch.Fact {
 		}
 		return out
 	}
+	for i, step := range f.ReturnSteps {
+		f.ReturnSteps[i].From, f.ReturnSteps[i].To = label(step.From), label(step.To)
+	}
 	f.From, f.To = label(f.From), label(f.To)
 	f.Path, f.Spread, f.Uses, f.UsedBy = all(f.Path), all(f.Spread), all(f.Uses), all(f.UsedBy)
 	return f

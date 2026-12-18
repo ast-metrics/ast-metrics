@@ -293,3 +293,21 @@ func TestPlanStartsWithTheBestBargain(t *testing.T) {
 		t.Fatalf("got %+v", steps)
 	}
 }
+
+func TestDiffCycleTracksEveryChangedLink(t *testing.T) {
+	before := build(map[string][]string{"a/a.go": nil, "b/b.go": nil, "c/c.go": {"a/a.go"}})
+	after := build(map[string][]string{"a/a.go": {"b/b.go"}, "b/b.go": {"c/c.go"}, "c/c.go": {"a/a.go"}})
+	for _, test := range []struct {
+		from, to *Model
+		changed  ReturnStep
+	}{
+		{before, after, ReturnStep{"b", "c", false, true}},
+		{after, before, ReturnStep{"b", "c", true, false}},
+	} {
+		got := Diff(test.from, test.to)[0].ReturnSteps
+		want := []ReturnStep{test.changed, {"c", "a", true, true}}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("return path = %v, want %v", got, want)
+		}
+	}
+}

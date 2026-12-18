@@ -136,6 +136,10 @@ With `--strict`, the file is written even when the architecture check fails.
 The command does not post anything.
 
 Open the HTML file offline to filter by component, file or change type.
+Select a change to compare the same components before and after the edit.
+A solid highlighted arrow marks an added import. A dashed one marks a removal.
+**Save SVG** downloads the selected comparison as a standalone diagram.
+Check component names and file paths before sharing it.
 Use **Copy PR summary** to copy the same Markdown as the CLI. A link to a
 change works for anyone with access to the same report file.
 
