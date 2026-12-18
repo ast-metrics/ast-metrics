@@ -388,6 +388,11 @@ func (v *Visitor) Visit(node *sitter.Node) {
 	// the whole file before descending.
 	if !v.collected {
 		v.collected = true
+		// Some languages put unit tests in production files. Inspect the
+		// root while the tree is live so the result can be cached by content.
+		if classifier, ok := v.ad.(interface{ IsTestSource(*sitter.Node) bool }); ok {
+			v.file.IsTest = classifier.IsTestSource(node)
+		}
 		v.logicalLines = make([]bool, len(v.lines))
 		v.structureOnly = StructureOnly.Load()
 		if !v.structureOnly {
