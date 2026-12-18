@@ -65,7 +65,7 @@ or with the install script (any platform, downloads an `./ast-metrics` binary in
 curl -fsSL https://install.ast-metrics.dev | sh
 ```
 
-Then analyze your project:
+Run an analysis to see the file count, elapsed time and up to three suggestions based on architecture, hotspots and tests. Add `--detailed` for the full metrics table.
 
 ```console
 ast-metrics analyze /path/to/your/code

@@ -39,6 +39,13 @@ func (v *RiskAnalyzer) DetectFileRisks(file *pb.File) []risk.RiskItem {
 // 175 changed, on drupal-core 55 of 558.
 const RiskHotspot = 0.7
 
+// IsRefactoringHotspot requires repeated changes so a single initial
+// commit cannot turn a new project into a refactoring recommendation.
+func IsRefactoringHotspot(file *pb.File) bool {
+	return !file.GetIsTest() && len(file.GetCommits().GetCommits()) >= 3 &&
+		file.GetStmts().GetAnalyze().GetRisk().GetScore() >= RiskHotspot
+}
+
 // Analyze scores every file by how far it sits from the corner where it is
 // both the most changed and the most complex file of the project, the way
 // churn-php does (https://github.com/bmitch/churn-php).
@@ -118,13 +125,7 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 			if f == nil || f.Stmts == nil || f.Stmts.Analyze == nil || f.Stmts.Analyze.Risk == nil {
 				continue
 			}
-			risk := f.Stmts.Analyze.Risk.Score
-			commits := 0
-			if f.Commits != nil {
-				commits = len(f.Commits.Commits)
-			}
-			// Suggest hotspots
-			if risk >= RiskHotspot && commits >= 3 {
+			if IsRefactoringHotspot(f) {
 				msg := "Refactor hotspot: " + f.Path
 				if !seen[msg] {
 					sugs = append(sugs, Suggestion{
@@ -157,7 +158,7 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 			}
 			// Suggest splitting when cyclomatic is high
 			if f.Stmts.Analyze.Complexity != nil && f.Stmts.Analyze.Complexity.Cyclomatic != nil {
-				if *f.Stmts.Analyze.Complexity.Cyclomatic > 50 && commits >= 3 {
+				if *f.Stmts.Analyze.Complexity.Cyclomatic > 50 && len(f.GetCommits().GetCommits()) >= 3 {
 					msg := "Split complex functions in " + f.Path
 					if !seen[msg] {
 						sugs = append(sugs, Suggestion{

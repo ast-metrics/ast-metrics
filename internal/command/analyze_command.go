@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
 	Activity "github.com/ast-metrics/ast-metrics/internal/analyzer/activity"
@@ -23,6 +24,7 @@ import (
 )
 
 type AnalyzeCommand struct {
+	Brief               bool
 	Configuration       *configuration.Configuration
 	outWriter           *bufio.Writer
 	runners             []engine.Engine
@@ -67,6 +69,7 @@ func (v *AnalyzeCommand) runArchitectureClassification(allResults []*pb.File, pr
 }
 
 func (v *AnalyzeCommand) Execute() error {
+	started := time.Now()
 
 	if v.alreadyExecuted {
 		v.moonSpinner = nil
@@ -251,14 +254,24 @@ func (v *AnalyzeCommand) Execute() error {
 	// an analysis always produces something readable. The dashboard replaces it
 	// when it is on.
 	if !v.isInteractive && v.Configuration.Reports.HasSummary() {
-		summary := report.NewSummaryReportGenerator(os.Stdout)
-		if _, err := summary.Generate(allResults, projectAggregated); err != nil {
-			cli.PrintError("Cannot print the summary: " + err.Error())
+		if v.Brief {
+			fmt.Print(report.Brief(allResults, projectAggregated, time.Since(started)))
+		} else {
+			summary := report.NewSummaryReportGenerator(os.Stdout)
+			if _, err := summary.Generate(allResults, projectAggregated); err != nil {
+				cli.PrintError("Cannot print the summary: " + err.Error())
+			}
 		}
-	}
-	if architectureSummary != "" && !v.isInteractive {
-		fmt.Println(architectureSummary)
-		fmt.Println()
+		if architectureSummary != "" {
+			fmt.Println("\n" + architectureSummary)
+		}
+		if v.Brief && projectAggregated.Combined.NbFiles > 0 {
+			if v.Configuration.Reports.Html == "" {
+				fmt.Println("\nUse --detailed for all metrics or --report-html=DIR to explore the report.")
+			} else {
+				fmt.Println("\nUse --detailed for all metrics.")
+			}
+		}
 	}
 
 	// Ask the user what to do next. Only the full-screen session does: plain
@@ -300,7 +313,7 @@ func (v *AnalyzeCommand) Execute() error {
 	v.alreadyExecuted = true
 
 	// End screen (non-interactive reports summary)
-	if !v.isInteractive {
+	if !v.isInteractive && len(generatedReports) > 0 {
 		endScreen := cli.NewScreenEnd(v.isInteractive, allResults, projectAggregated, *v.Configuration, generatedReports)
 		endScreen.Render()
 	}

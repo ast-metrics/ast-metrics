@@ -271,6 +271,11 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						Usage:    "Regular expression to exclude files from analysis",
 						Category: "File selection",
 					},
+					&ucli.BoolFlag{
+						Name:     "detailed",
+						Usage:    "Show the full metric breakdown instead of the short summary",
+						Category: "Report",
+					},
 					// Summary report, printed on stdout. It is the report you
 					// get when you ask for no other one.
 					&ucli.BoolFlag{
@@ -587,6 +592,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 
 					// Run command
 					command := command.NewAnalyzeCommand(config, outWriter, runners, isInteractive)
+					command.Brief = !c.Bool("detailed") && !c.Bool("ci")
 
 					// Watch mode
 					config.Watching = c.Bool("watch")
