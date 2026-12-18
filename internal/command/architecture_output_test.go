@@ -80,7 +80,7 @@ func TestArchitectureInvalidExportPreservesPreviousFile(t *testing.T) {
 	require.ErrorContains(t, cmd.Execute(), "--since")
 }
 
-func TestArchitectureStrictStillWritesJSON(t *testing.T) {
+func TestArchitectureStrictStillWritesReports(t *testing.T) {
 	dir := t.TempDir()
 	inRepository(t, dir, "init", "-q", "-b", "main")
 	writeIn(t, dir, "go.mod", "module example.com/shop\n")
@@ -97,4 +97,18 @@ func TestArchitectureStrictStillWritesJSON(t *testing.T) {
 	content, err := os.ReadFile(cmd.Output)
 	require.NoError(t, err)
 	require.True(t, json.Valid(content))
+	cmd.Output = filepath.Join(t.TempDir(), "change.md")
+	require.ErrorIs(t, cmd.Execute(), ErrArchitectureBroke)
+	content, err = os.ReadFile(cmd.Output)
+	require.NoError(t, err)
+	require.Contains(t, string(content), "payment → orders → payment")
+	require.Contains(t, string(content), "payment/pay.go")
+	require.Contains(t, string(content), "Now ` payment/pay.go ` → ` orders `")
+}
+
+func TestArchitectureMarkdown(t *testing.T) {
+	var out bytes.Buffer
+	cmd := NewArchitectureCommand(t.TempDir(), &out)
+	cmd.Format = "markdown"
+	require.ErrorContains(t, cmd.Execute(), "--since")
 }

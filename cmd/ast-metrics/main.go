@@ -1061,13 +1061,14 @@ Examples
   ast-metrics arch --output architecture.svg
   ast-metrics arch --output map.mmd
   ast-metrics arch --output explore.html
+  ast-metrics arch --since main -o changes.md
   ast-metrics arch --since main --strict`,
 				ArgsUsage: "[path]",
 				Flags: []ucli.Flag{
 					&ucli.StringFlag{Name: "since", Usage: "Compare the working tree with this Git revision (text or JSON)", Category: "Architecture"},
 					&ucli.BoolFlag{Name: "strict", Usage: "Fail if --since finds a new cycle or a dependency against the layers", Category: "Architecture"},
-					&ucli.StringFlag{Name: "format", Usage: "Choose text, json, svg, mermaid or html", Category: "Architecture"},
-					&ucli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Save to a .svg, .mmd, .html, .json or .txt file", Category: "Architecture"},
+					&ucli.StringFlag{Name: "format", Usage: "Choose text, json, svg, mermaid, html or markdown (with --since)", Category: "Architecture"},
+					&ucli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Save to a .svg, .mmd, .html, .md, .json or .txt file", Category: "Architecture"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 					if c.Args().Len() > 1 {

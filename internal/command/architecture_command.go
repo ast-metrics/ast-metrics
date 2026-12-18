@@ -48,7 +48,11 @@ func (c *ArchitectureCommand) render() error {
 		if err != nil {
 			return err
 		}
-		if c.Format == "json" {
+		if c.Format == "markdown" {
+			if _, err := io.WriteString(c.out, change.Markdown()); err != nil {
+				return err
+			}
+		} else if c.Format == "json" {
 			if err := c.json(change); err != nil {
 				return err
 			}
