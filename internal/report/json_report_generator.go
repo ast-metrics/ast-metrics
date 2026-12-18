@@ -3,7 +3,6 @@ package report
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"math"
 	"os"
 
@@ -47,7 +46,7 @@ func (j *JsonReportGenerator) Generate(files []*pb.File, projectAggregated analy
 	}
 
 	// This code writes the JSON report to a file
-	err = ioutil.WriteFile(j.ReportPath, jsonReport, os.ModePerm)
+	err = WriteFile(j.ReportPath, jsonReport, os.ModePerm)
 	if err != nil {
 		return nil, fmt.Errorf("can not save report to path %s err: %s", j.ReportPath, err.Error())
 	}

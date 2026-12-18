@@ -20,7 +20,7 @@ func TestSarifGenerator_EmptyPath(t *testing.T) {
 
 func TestSarifGenerator_GenerateWithOneViolation(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "report.sarif.json")
+	path := filepath.Join(dir, "build", "report.sarif.json")
 	gen := &SarifReportGenerator{ReportPath: path}
 
 	pa := analyzer.ProjectAggregated{

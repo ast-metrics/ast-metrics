@@ -30,7 +30,7 @@ func TestGenerate(t *testing.T) {
 		},
 		{
 			name:        "Test with non-writable report path",
-			reportPath:  "/nonexistent/report.md",
+			reportPath:  filepath.Join(t.TempDir(), "blocker", "report.md"),
 			expectError: true,
 		},
 	}
@@ -40,9 +40,11 @@ func TestGenerate(t *testing.T) {
 			// Use a temp directory for portable paths
 			reportPath := tt.reportPath
 			if tt.name == "Test with valid report path" {
-				dir, _ := ioutil.TempDir("", "report")
-				defer os.RemoveAll(dir)
-				reportPath = filepath.Join(dir, "report.md")
+				reportPath = filepath.Join(t.TempDir(), "build", "reports", "report.md")
+			} else if tt.expectError {
+				if err := os.WriteFile(filepath.Dir(reportPath), nil, 0644); err != nil {
+					t.Fatal(err)
+				}
 			}
 			generator := &MarkdownReportGenerator{ReportPath: reportPath}
 			files := []*pb.File{}
