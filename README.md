@@ -202,6 +202,18 @@ The file extension selects the format. Use `--format svg` or
 map uses the working tree. For a comparison, use
 `ast-metrics arch --since main --output changes.json`.
 
+### Show the architecture change in a pull request
+
+```bash
+ast-metrics arch --since main -o changes.md
+```
+
+Paste the Markdown into your PR. It lists up to eight changes, with new cycles
+first, the path back to the caller and example imports. Compare with the
+working tree, including uncommitted edits. Use the actual base ref in CI.
+With `--strict`, the file is written even when the architecture check fails.
+The command does not post anything.
+
 ## Lint your architecture
 
 ```bash
