@@ -563,3 +563,30 @@ func (a *TreeSitterAdapter) ExtractOperatorsOperands(src []byte, startLine, endL
 	}
 	return pythonOperandSpec.Extract(root, source, startLine, endLine)
 }
+
+func (a *TreeSitterAdapter) MethodCallsInBody(body *sitter.Node) []string {
+	// Only methods declared on a class bind the conventional self receiver.
+	fn := body.Parent()
+	if fn == nil {
+		return nil
+	}
+	params := fn.ChildByFieldName("parameters")
+	if params == nil || params.NamedChildCount() == 0 {
+		return nil
+	}
+	first := params.NamedChild(0)
+	if first.Kind() == "typed_parameter" {
+		first = first.NamedChild(0)
+	}
+	if first == nil || a.text(first) != "self" {
+		return nil
+	}
+	parent := fn.Parent()
+	if parent != nil && parent.Kind() == "decorated_definition" {
+		parent = parent.Parent()
+	}
+	if parent == nil || parent.Parent() == nil || parent.Parent().Kind() != "class_definition" {
+		return nil
+	}
+	return Treesitter.SelfCalls(body, a.src, "call", "attribute", "object", "attribute")
+}

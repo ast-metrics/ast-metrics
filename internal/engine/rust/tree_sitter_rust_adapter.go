@@ -664,3 +664,16 @@ func (a *TreeSitterAdapter) ExtractOperatorsOperands(src []byte, startLine, endL
 	}
 	return rustOperandSpec.Extract(root, source, startLine, endLine)
 }
+
+func (a *TreeSitterAdapter) MethodCallsInBody(body *sitter.Node) []string {
+	// Rust impl methods are attached to their type after the tree walk.
+	fn := body.Parent()
+	if fn == nil {
+		return nil
+	}
+	params := fn.ChildByFieldName("parameters")
+	if params == nil || firstChildOfType(params, "self_parameter") == nil {
+		return nil
+	}
+	return Treesitter.SelfCalls(body, a.src, "call_expression", "field_expression", "value", "field")
+}
