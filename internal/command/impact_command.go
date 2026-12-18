@@ -43,13 +43,18 @@ func (c ImpactCommand) Execute(out io.Writer) error {
 func (c ImpactCommand) text(r *architecture.Impact) string {
 	b := &impactText{limit: c.Limit}
 	c.writeSummary(b, r)
-	b.writePaths(c.Explain, "Tests to run", r.Tests)
+	// Keep the command visible before a long list of individual tests.
 	if line := goTestCommand(r.Root, r.Tests); line != "" {
 		fmt.Fprintf(b, "\nRun the affected Go packages\n  %s\n", line)
 	}
+	b.writePaths(c.Explain, "Tests to run", r.Tests)
 	if !c.TestsOnly {
 		b.writePaths(c.Explain, "Files that depend directly on the change", r.Direct)
 		b.writePaths(c.Explain, "Files that depend indirectly on the change", r.Indirect)
+	}
+	if len(r.Targets) > 1 && !c.TestsOnly {
+		b.WriteString("\nSource files checked\n")
+		b.writeFiles(r.Targets)
 	}
 	if len(r.Skipped) > 0 {
 		fmt.Fprintf(b, "\nSkipped %d %s (unsupported or excluded)\n", len(r.Skipped), plural(len(r.Skipped), "file"))
@@ -78,10 +83,9 @@ func (c ImpactCommand) writeSummary(b *impactText, r *architecture.Impact) {
 		}
 		return
 	case 1:
-		fmt.Fprintf(b, "Potential impact of %s\n", joinImpactNames(r.Targets, ""))
+		fmt.Fprintf(b, "Potential impact of %s\n", printablePath(r.Targets[0]))
 	default:
-		fmt.Fprintf(b, "Checking %d source files\n", len(r.Targets))
-		b.writeFiles(r.Targets)
+		fmt.Fprintf(b, "Potential impact of %d source files\n", len(r.Targets))
 	}
 	if r.Base != "" {
 		fmt.Fprintf(b, "Compared with %s (%s)\n", base, r.Base[:min(8, len(r.Base))])
@@ -93,18 +97,17 @@ func (c ImpactCommand) writeSummary(b *impactText, r *architecture.Impact) {
 }
 
 func (c ImpactCommand) writeOutcome(b *impactText, r *architecture.Impact) {
-	if c.TestsOnly && len(r.Tests) == 0 {
-		b.WriteString("No related tests found in the dependency graph.\n")
-		return
-	}
-	if len(r.Direct)+len(r.Indirect)+len(r.Tests) == 0 {
+	if !c.TestsOnly && len(r.Direct)+len(r.Indirect)+len(r.Tests) == 0 {
 		b.WriteString("No other files or tests appear to depend on this code.\n")
 		return
 	}
 	if len(r.Tests) > 0 {
-		b.WriteString("Suggested tests are based on dependencies. No tests were run.\n")
+		b.WriteString("Tests suggested from imports. No tests were run.\n")
 	} else {
 		b.WriteString("No related tests found in the dependency graph.\n")
+		if c.TestsOnly {
+			return
+		}
 	}
 	if c.Explain {
 		b.WriteString("Each arrow means “depends on”.\n")

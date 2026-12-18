@@ -27,7 +27,7 @@ func (b *impactText) visible(n int) int {
 func (b *impactText) writeFiles(files []string) {
 	n := b.visible(len(files))
 	for _, name := range files[:n] {
-		fmt.Fprintf(b, "  %s\n", joinImpactNames([]string{name}, ""))
+		fmt.Fprintf(b, "  %s\n", printablePath(name))
 	}
 	writeRemaining(b, len(files)-n)
 }
@@ -50,7 +50,7 @@ func (b *impactText) writePaths(explain bool, title string, entries []architectu
 		if explain {
 			path = item.Path
 		}
-		b.WriteString("  " + joinImpactNames(path, " → "))
+		b.WriteString("  " + dependencyChain(path))
 		if item.Snapshot == "base" {
 			b.WriteString(" (dependency found before the change)")
 		}
@@ -60,16 +60,20 @@ func (b *impactText) writePaths(explain bool, title string, entries []architectu
 }
 
 // Git filenames can contain line breaks and terminal control characters.
-func joinImpactNames(names []string, separator string) string {
-	labels := make([]string, len(names))
-	for i, name := range names {
-		labels[i] = name
-		for _, r := range name {
-			if !unicode.IsPrint(r) {
-				labels[i] = strconv.Quote(name)
-				break
-			}
+func printablePath(name string) string {
+	for _, r := range name {
+		if !unicode.IsPrint(r) {
+			return strconv.Quote(name)
 		}
 	}
-	return strings.Join(labels, separator)
+	return name
+}
+
+// The graph owns these paths. Keep its original names intact for JSON.
+func dependencyChain(names []string) string {
+	labels := make([]string, len(names))
+	for i, name := range names {
+		labels[i] = printablePath(name)
+	}
+	return strings.Join(labels, " → ")
 }

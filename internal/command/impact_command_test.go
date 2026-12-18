@@ -139,3 +139,15 @@ func TestGoTestSuggestionUsesOnlyLocalPackages(t *testing.T) {
 		require.Empty(t, goTestCommand(cwd, []architecture.ImpactPath{{File: file}}))
 	}
 }
+
+func TestImpactListsTestsBeforeSources(t *testing.T) {
+	r := architecture.Impact{Targets: []string{"a.go", "b.go"}, Tests: []architecture.ImpactPath{{File: "check_test.go"}}}
+	cmd := ImpactCommand{Limit: 1}
+	out := cmd.text(&r)
+	require.Contains(t, out, "a.go")
+	require.Less(t, strings.Index(out, "check_test.go"), strings.Index(out, "a.go"))
+	cmd.TestsOnly = true
+	out = cmd.text(&r)
+	require.NotContains(t, out, "a.go")
+	require.NotContains(t, out, "--limit 0")
+}
