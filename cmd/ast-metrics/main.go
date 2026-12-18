@@ -1110,6 +1110,8 @@ or any, incomplete analysis also returns a nonzero exit code.`,
 				Usage: "Find files and tests that may be affected by a change",
 				Description: `With no arguments, check staged, unstaged and untracked files against HEAD.
 Pass file paths to explore a change before you make it. Tests are never run.
+For Go, see which exported functions, methods and interfaces changed.
+Pass a file to list its declarations, or use --tests-only to skip this check.
 
 Examples
   ast-metrics impact
