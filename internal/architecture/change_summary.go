@@ -71,7 +71,7 @@ func inlineName(name string) string {
 
 func (c *Change) Markdown() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "## Architecture · %s\n\nCompared with %s (%s) · Dependencies against layers %d → %d\n", c.headline(), inlineName(c.Since), inlineName(c.Sha[:min(8, len(c.Sha))]), c.Before, c.After)
+	fmt.Fprintf(&b, "## Architecture · %s\n\nCompared with %s (%s) · Dependencies against the inferred layers %d → %d\n", c.headline(), inlineName(c.Since), inlineName(c.Sha[:min(8, len(c.Sha))]), c.Before, c.After)
 	if c.Copied > 0 {
 		fmt.Fprintf(&b, "\nExisting code repeated in this change · %s\n", count(c.Copied, "line", "lines"))
 	}

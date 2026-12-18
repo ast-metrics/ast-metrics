@@ -22,14 +22,14 @@ func (c ArchitectureCommand) format() (string, error) {
 		}
 	}
 	switch format {
-	case "text", "json":
+	case "text", "json", "html":
 	case "markdown":
 		if c.Since == "" {
 			return "", fmt.Errorf("Markdown summarizes changes. Try ast-metrics arch --since main -o changes.md")
 		}
-	case "svg", "mermaid", "html":
+	case "svg", "mermaid":
 		if c.Since != "" {
-			return "", fmt.Errorf("--since compares revisions in text, Markdown or JSON. Remove --since to export the current map")
+			return "", fmt.Errorf("--since compares revisions in text, HTML, Markdown or JSON. Remove --since to export the current map")
 		}
 	default:
 		return "", fmt.Errorf("unknown format %q. Use text, json, markdown, svg, mermaid or html", format)
