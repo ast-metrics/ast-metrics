@@ -330,7 +330,7 @@ func (c *ReviewCommand) render(result *review.Result) error {
 	}
 
 	if c.ReportMarkdown != "" {
-		if err := os.WriteFile(c.ReportMarkdown, []byte(result.Markdown(c.MaxFindings)), 0644); err != nil {
+		if err := report.WriteFile(c.ReportMarkdown, []byte(result.Markdown(c.MaxFindings)), 0644); err != nil {
 			return err
 		}
 	}
@@ -339,7 +339,7 @@ func (c *ReviewCommand) render(result *review.Result) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(c.ReportJson, []byte(out), 0644); err != nil {
+		if err := report.WriteFile(c.ReportJson, []byte(out), 0644); err != nil {
 			return err
 		}
 	}

@@ -3,7 +3,6 @@ package report
 import (
 	"bytes"
 	"io"
-	"os"
 	"time"
 
 	"github.com/bsm/openmetrics"
@@ -122,7 +121,7 @@ func (v *OpenMetricsReportGenerator) Generate(files []*pb.File, projectAggregate
 	if _, err := reg.WriteTo(&buf); err != nil {
 		panic(err)
 	}
-	file, err := os.Create(v.ReportPath)
+	file, err := createOutput(v.ReportPath)
 	if err != nil {
 		return nil, err
 	}

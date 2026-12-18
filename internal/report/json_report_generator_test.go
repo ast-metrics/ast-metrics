@@ -15,7 +15,7 @@ import (
 
 func TestGenerateJson(t *testing.T) {
 
-	reportPath := filepath.Join(t.TempDir(), "report.json")
+	reportPath := filepath.Join(t.TempDir(), "build", "report.json")
 	generator := &JsonReportGenerator{ReportPath: reportPath}
 
 	files := []*pb.File{
