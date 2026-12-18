@@ -94,6 +94,14 @@ func (c *ReviewCommand) Execute() error {
 	comparisonPoint := baseSha
 	if mergeBase, err := repository.MergeBase(baseSha, headSha); err == nil {
 		comparisonPoint = mergeBase
+		// Avoid parsing two identical trees. Reuse the normal result and
+		// report writers, including the empty arrays and methodology version.
+		if mergeBase == headSha && c.canSkipComparison(repository.Path) && repository.MatchesTree(mergeBase) {
+			result := review.Compare(nil, nil, "", "", review.DefaultOptions())
+			result.BaseRef, result.BaseSha, result.HeadSha = baseRef, comparisonPoint, headSha
+			result.Gate = result.EvaluateGate(c.FailOn)
+			return c.render(&result)
+		}
 	} else {
 		log.Debugf("merge-base unavailable, comparing directly with %s: %v", baseRef, err)
 	}
@@ -179,6 +187,24 @@ func (c *ReviewCommand) Execute() error {
 			result.Summary.High, result.Summary.Medium, result.Summary.Low)
 	}
 	return nil
+}
+
+// Invalid sources must still be rejected by configurationForBase. Configured
+// rules may use inputs outside the tree, so keep evaluating them as usual.
+func (c *ReviewCommand) canSkipComparison(root string) bool {
+	if c.Configuration.Requirements != nil {
+		return false
+	}
+	for _, source := range c.Configuration.SourcesToAnalyzePath {
+		rel, err := filepath.Rel(root, source)
+		if err != nil || strings.HasPrefix(rel, "..") {
+			return false
+		}
+		if _, err := os.Stat(source); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *ReviewCommand) resolveBase(repository *scm.GitRepository) (string, string, error) {
