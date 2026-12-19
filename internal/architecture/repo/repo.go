@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/ast-metrics/ast-metrics/codegraph"
 )
@@ -35,8 +36,13 @@ func Open(path string) (*Repo, error) {
 	if _, err := os.Stat(abs); err != nil {
 		return nil, err
 	}
-	top, err := run(abs, nil, "rev-parse", "--show-toplevel")
+	top, err := run(abs, []string{"LC_ALL=C"}, "rev-parse", "--show-toplevel")
 	if err != nil {
+		// The repository is there, git refuses to read it: common in a
+		// container, and not the same as having none.
+		if strings.Contains(err.Error(), "dubious ownership") {
+			return nil, err
+		}
 		return &Repo{Root: abs}, nil
 	}
 	r := &Repo{Root: strings.TrimSpace(top), Git: true}
@@ -123,6 +129,9 @@ func (r *Repo) Tree() (*codegraph.Graph, error) {
 				return nil
 			}
 			if d.IsDir() {
+				if p == r.Root {
+					return nil
+				}
 				if name := d.Name(); name != "." && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor") {
 					return filepath.SkipDir
 				}
@@ -163,7 +172,11 @@ func (r *Repo) At(sha, slot string) (*codegraph.Graph, error) {
 			}
 		}
 	}
-	tree := filepath.Join(r.common, "src-"+slot)
+	tree, release, err := r.hold(slot)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	files, blobs, err := r.layout(sha, tree)
 	if err != nil {
 		return nil, err
@@ -171,10 +184,57 @@ func (r *Repo) At(sha, slot string) (*codegraph.Graph, error) {
 	graph, err := codegraph.Parse(tree, files, codegraph.Options{TestHelpers: r.TestHelpers, CacheDir: r.cacheDir(), Contents: blobs})
 	if err == nil && kept != "" {
 		if data, err := json.Marshal(graph); err == nil && os.MkdirAll(filepath.Dir(kept), 0o755) == nil {
-			_ = os.WriteFile(kept, data, 0o644)
+			replace(kept, data)
 		}
 	}
 	return graph, err
+}
+
+// abandoned is how long a claim on a tree is believed. Reading a revision
+// takes seconds: past this, whoever held it was killed.
+const abandoned = 30 * time.Minute
+
+// hold claims the tree of a slot until release is called. Two readers of one
+// tree would each rewrite it under the other, and the wrong graph would be
+// kept for good under the name of a commit. When another call or another
+// process has the tree, this one reads from a tree of its own rather than
+// wait for it.
+func (r *Repo) hold(slot string) (string, func(), error) {
+	tree := filepath.Join(r.common, "src-"+slot)
+	if err := os.MkdirAll(r.common, 0o755); err != nil {
+		return "", nil, err
+	}
+	claim := tree + ".lock"
+	err := os.Mkdir(claim, 0o755)
+	if info, statErr := os.Stat(claim); err != nil && statErr == nil && time.Since(info.ModTime()) > abandoned {
+		_ = os.Remove(claim)
+		err = os.Mkdir(claim, 0o755)
+	}
+	if err == nil {
+		return tree, func() { _ = os.Remove(claim) }, nil
+	}
+	private, err := os.MkdirTemp(r.common, "src-"+slot+"-")
+	if err != nil {
+		return "", nil, err
+	}
+	return private, func() {
+		_ = os.RemoveAll(private)
+		_ = os.Remove(private + ".json")
+	}, nil
+}
+
+// replace writes a file in one step, so that no reader sees half of it. A
+// failed write is a graph computed again next time.
+func replace(name string, data []byte) {
+	f, err := os.CreateTemp(filepath.Dir(name), ".tmp-")
+	if err != nil {
+		return
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	if f.Close() == nil && err == nil {
+		_ = os.Rename(f.Name(), name)
+	}
 }
 
 // layout writes, under dir, the files of a revision that reading it takes:
