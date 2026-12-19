@@ -25,7 +25,7 @@ func TestReviewNamesTheBranchAndSavesByExtension(t *testing.T) {
 	config := configuration.NewConfiguration()
 	require.NoError(t, config.SetSourcesToAnalyzePath([]string{filepath.Join(dir, "src")}))
 	for name, want := range map[string]string{
-		"out.html": "<html", "out.md": "## AST Metrics", "out.json": `"decisionLine": 38`,
+		"out.html": "<code>HEAD</code>", "out.md": "## AST Metrics", "out.json": `"decisionLine": 38`,
 		"out.sarif": "sarif", "out.txt": "Look at line 38 first (if)",
 	} {
 		var out bytes.Buffer

@@ -103,6 +103,8 @@ func (c *ReviewCommand) save(result *review.Result) error {
 		if err != nil {
 			return fmt.Errorf("cannot build the change report: %w", err)
 		}
+		// The comparison point is a commit; the reader knows the branch by its name.
+		change.Since = result.BaseRef
 		var page strings.Builder
 		if err := change.WriteHTML(&page); err != nil {
 			return err

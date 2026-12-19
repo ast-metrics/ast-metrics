@@ -92,6 +92,7 @@ figure+figure figcaption span{color:var(--tone);font-weight:650}
 .legend span:last-child i{border-color:var(--tone)}
 [data-group=resolved] .legend span:last-child i{border-top-style:dashed}
 .evidence{margin-top:9px;gap:12px;flex-wrap:wrap}
+.commit{margin:-8px 26px 20px}
 .evidence code{background:#f1f5f9;border-radius:7px;padding:6px 10px}
 .hint{margin-top:18px;border-radius:11px;padding:15px 18px;background:#f0f9ff;color:#075985;font-size:14px}
 .hint strong{display:block;font-size:12px;margin-bottom:3px}
@@ -110,7 +111,7 @@ output{display:block;margin-bottom:7px}.meta{margin-bottom:18px}}
 .brand span,.meta span{display:none}nav{height:62px}#copy{font-size:12px;padding:10px;max-width:56%}
 main{padding-top:22px}.brand{font-size:16px;gap:6px}.meta{gap:6px;font-size:12px}
 .pair{display:block}figure+figure{border-left:0;border-top:1px solid var(--line)}
-.diagram{max-width:360px}.intro,.info{padding:17px}
+.diagram{max-width:360px}.intro,.info{padding:17px}.commit{margin:-4px 17px 16px}
 figcaption{padding:12px 16px 0}.legend{padding:10px 14px}
 .rail a{min-width:182px;gap:7px}.rail a:after{display:none}.symbol{width:31px;height:31px;padding:6px}
 input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{flex-wrap:wrap}.actions{gap:16px}.save{padding:5px 10px}
@@ -161,7 +162,7 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <article id="change-{{$i}}" data-group="{{.Group}}">
 <div class="intro row"><div><div class="tag">{{.Label}}</div><h2>{{.Title}}</h2></div>
 <div class="actions"><button hidden class="save">Save SVG</button><a href="#change-{{$i}}" aria-label="Link to {{.Label}} for {{.From}}">Link ↗</a></div></div>
-{{if .Commit}}<p class="evidence">Component or link changed in <code title="{{.Commit}}">{{printf "%.12s" .Commit}}</code></p>{{end}}
+{{if .Commit}}<p class="evidence commit">Component or link changed in <code title="{{.Commit}}">{{printf "%.12s" .Commit}}</code></p>{{end}}
 <div class="pair">
 {{range .Diagrams}}
 <figure>
