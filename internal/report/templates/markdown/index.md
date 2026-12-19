@@ -13,7 +13,7 @@ AST Metrics report
 
 | Language | LOC | Maintainability | Complexity per method | Average lines per method |
 | --- | --- | --- | --- | --- |
-{% for languageName,language in projectAggregated.ByProgrammingLanguage -%}
+{% for languageName,language in projectAggregated.ByProgrammingLanguage sorted -%}
 {%- set mi="🔴" -%}
 {%- if language.MaintainabilityIndex.Avg > 84 -%}
     {% set mi="🟢" %}
@@ -21,7 +21,7 @@ AST Metrics report
     {% set mi="🟡" -%}
 {%- endif -%}
 | **{{ languageName }}** | {{ language.Loc.Sum|stringifyNumber }} | {{ mi }} {{ language.MaintainabilityIndex.Avg | floatformat:0 }} | {{ language.CyclomaticComplexityPerMethod.Avg | floatformat:2 }} | {{ language.LocPerMethod.Avg | floatformat:0 }} |
-{%- endfor %}
+{% endfor %}
 
 > 💡 Help
 >
@@ -37,7 +37,7 @@ These components have a low maintainability index and have been recently modifie
 | File | Risk | Maintainability | Commits |
 | --- | --- | --- | --- |
 {%- set files = projectAggregated.Combined.ConcernedFiles|refactoringCandidates -%}
-{%- if files|length == 0 -%}
+{%- if files|length == 0 %}
 | No component with high risk found |
 {%- else -%}
     {%- for file in files %}
@@ -49,11 +49,11 @@ These components have a low maintainability index and have been recently modifie
 
 | Languages |Commits | Bus Factor | Top contributors |
 | --- | --- | --- | --- |
-{% for languageName,language in projectAggregated.ByProgrammingLanguage -%}
+{% for languageName,language in projectAggregated.ByProgrammingLanguage sorted -%}
 | **{{ languageName }}** | {{ language.CommitCountForPeriod }} | {{ language.BusFactor }} | {% for contributor in language.TopCommitters -%}
-{{ contributor.Name }} ({{ contributor.Count }}) {% if not loop.last %}, {% endif %} |
-{%- endfor %}
-{%- endfor %}
+{{ contributor.Name }} ({{ contributor.Count }}){% if not forloop.Last %}, {% endif %}
+{%- endfor %} |
+{% endfor %}
 
 > 
 > 💡 Help

@@ -70,15 +70,13 @@
                 <td class="px-4 py-1 text-xs text-left font-medium whitespace-nowrap">
                     <div class="truncate w-90" style="direction: rtl;">
                         <acronym title="{{ change.LatestVersion.ShortPath }}" class="text-xs font-bold text-gray-600 ">
-                            &#x200E{{ change.LatestVersion.ShortPath }}
+                            &#x200E;{{ change.LatestVersion.ShortPath }}
                         </acronym>
                     </div>
                 </td>
                 <td class="px-4 py-1 text-xs font-medium whitespace-nowrap text-center" width="60">
                     <span class="text-xs font-normal text-gray-600 ">
-                        {% for class in change.LatestVersion.Stmts.StmtClass %}
-                            {{ class.Stmts.Analyze.Maintainability.MaintainabilityIndex|floatformat:0 }}
-                        {% endfor %}
+                        {% if change.LatestVersion.Stmts.Analyze.Maintainability.MaintainabilityIndex %}{{ change.LatestVersion.Stmts.Analyze.Maintainability.MaintainabilityIndex|floatformat:0 }}{% else %}-{% endif %}
                     </span>
                 </td>
                 {% if detailled == true %}
