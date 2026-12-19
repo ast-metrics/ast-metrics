@@ -46,46 +46,55 @@ func (c *ArchitectureCommand) render() error {
 		return err
 	}
 	if c.Since != "" {
-		change, err := architecture.CheckBetween(c.Path, c.Since, c.To, c.Format == "html")
-		if err != nil {
-			return err
-		}
-		if c.Trace {
-			if err := change.Trace(c.Path); err != nil {
-				return err
-			}
-		}
-		if c.Format == "html" {
-			if err := change.WriteHTML(c.out); err != nil {
-				return err
-			}
-		} else if c.Format == "markdown" {
-			if _, err := io.WriteString(c.out, change.Markdown()); err != nil {
-				return err
-			}
-		} else if c.Format == "json" {
-			if err := c.json(change); err != nil {
-				return err
-			}
-		} else {
-			fmt.Fprint(c.out, change.Text())
-		}
-		if c.Strict && change.Broke() {
-			return ErrArchitectureBroke
-		}
-		return nil
+		return c.renderChange()
 	}
 	read, err := architecture.Read(c.Path, architecture.Options{})
 	if err != nil {
 		return err
 	}
-	if c.Format == "html" {
+	switch c.Format {
+	case "html":
 		_, err = io.WriteString(c.out, read.HTML)
 		return err
-	}
-	if c.Format == "json" {
+	case "json":
 		return c.json(map[string]any{"verdict": read.Lead, "insight": read.Insight, "size": read.Size, "smells": read.Smells, "rules": read.Rules, "staleInstructions": read.Stale, "rework": read.Rework, "outdatedRules": read.Drift})
 	}
+	c.text(read)
+	return nil
+}
+
+// renderChange says what changed since a revision.
+func (c *ArchitectureCommand) renderChange() error {
+	change, err := architecture.CheckBetween(c.Path, c.Since, c.To, c.Format == "html")
+	if err != nil {
+		return err
+	}
+	if c.Trace {
+		if err := change.Trace(c.Path); err != nil {
+			return err
+		}
+	}
+	switch c.Format {
+	case "html":
+		err = change.WriteHTML(c.out)
+	case "markdown":
+		_, err = io.WriteString(c.out, change.Markdown())
+	case "json":
+		err = c.json(change)
+	default:
+		_, err = io.WriteString(c.out, change.Text())
+	}
+	if err != nil {
+		return err
+	}
+	if c.Strict && change.Broke() {
+		return ErrArchitectureBroke
+	}
+	return nil
+}
+
+// text writes the architecture for a terminal.
+func (c *ArchitectureCommand) text(read *architecture.Report) {
 	fmt.Fprintf(c.out, "%s", read.Lead)
 	if read.Insight != "" {
 		fmt.Fprintf(c.out, " %s", read.Insight)
@@ -97,15 +106,8 @@ func (c *ArchitectureCommand) render() error {
 			fmt.Fprintf(c.out, "  %s: %s\n", smell.Kind, smell.Text)
 		}
 	}
-	if rw := read.Rework; rw != nil && rw.Assisted.Written+rw.Others.Written >= 300 {
-		share := func(c arch.Count) string { return fmt.Sprintf("%.1f%%", 100*float64(c.Rewritten)/float64(c.Written)) }
-		fmt.Fprint(c.out, "\nLines rewritten within two weeks of being written, over the last year\n")
-		if rw.Assisted.Written >= 300 && rw.Others.Written >= 300 {
-			fmt.Fprintf(c.out, "  %s of the %d written by commits that name a coding assistant\n  %s of the %d written by the others\n", share(rw.Assisted), rw.Assisted.Written, share(rw.Others), rw.Others.Written)
-		} else {
-			all := arch.Count{Written: rw.Assisted.Written + rw.Others.Written, Rewritten: rw.Assisted.Rewritten + rw.Others.Rewritten}
-			fmt.Fprintf(c.out, "  %s of the %d written\n", share(all), all.Written)
-		}
+	if read.Rework != nil {
+		c.rework(read.Rework.Assisted, read.Rework.Others)
 	}
 	if len(read.Stale) > 0 {
 		fmt.Fprint(c.out, "\nInstructions for coding assistants that name what is gone\n")
@@ -119,7 +121,22 @@ func (c *ArchitectureCommand) render() error {
 			fmt.Fprintf(c.out, "  %s\n", strings.ReplaceAll(change, "`", ""))
 		}
 	}
-	return nil
+}
+
+// rework says how much of the code was rewritten soon after it was written.
+// Under 300 lines, a share means nothing.
+func (c *ArchitectureCommand) rework(assisted, others arch.Count) {
+	all := arch.Count{Written: assisted.Written + others.Written, Rewritten: assisted.Rewritten + others.Rewritten}
+	if all.Written < 300 {
+		return
+	}
+	share := func(c arch.Count) string { return fmt.Sprintf("%.1f%%", 100*float64(c.Rewritten)/float64(c.Written)) }
+	fmt.Fprint(c.out, "\nLines rewritten within two weeks of being written, over the last year\n")
+	if assisted.Written < 300 || others.Written < 300 {
+		fmt.Fprintf(c.out, "  %s of the %d written\n", share(all), all.Written)
+		return
+	}
+	fmt.Fprintf(c.out, "  %s of the %d written by commits that name a coding assistant\n  %s of the %d written by the others\n", share(assisted), assisted.Written, share(others), others.Written)
 }
 
 func (c *ArchitectureCommand) json(v any) error {
