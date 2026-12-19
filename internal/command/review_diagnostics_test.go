@@ -37,6 +37,7 @@ func TestReviewSummarizesNewCycle(t *testing.T) {
 		summary, _, found := strings.Cut(report, "Regressions")
 		require.True(t, found)
 		assert.Contains(t, summary, "New dependency cycle: payment → orders → payment")
+		assert.Contains(t, report, "HIGH", "a new cycle blocks --fail-on high")
 		assert.NotContains(t, summary, "➖")
 	}
 }

@@ -32,6 +32,12 @@ function linkReviewViews(){
     add(line,hints.get(file),'Review hints');
     add(line,scores.get(file)?.hash,'Complexity');
   });
+  document.querySelectorAll('.finding-file[data-file]').forEach(group=>{
+    const host=group.firstElementChild, file=group.dataset.file;
+    add(host,changes.get(file),'Architecture');
+    add(host,scores.get(file)?.hash,'Complexity');
+    add(host,hints.get(file),'Review hints');
+  });
   document.querySelectorAll('.history-group').forEach(group=>{
     const host=group.querySelector('.origin'), file=group.dataset.source;
     add(host,changes.get(file),'Architecture');

@@ -105,6 +105,7 @@ func (c *ReviewCommand) save(result *review.Result) error {
 		}
 		// The comparison point is a commit; the reader knows the branch by its name.
 		change.Since = result.BaseRef
+		change.Findings = findingsPage(result)
 		var page strings.Builder
 		if err := change.WriteHTML(&page); err != nil {
 			return err

@@ -21,6 +21,8 @@ import (
 type Change struct {
 	Scores *complexity.Report `json:"-"`
 	Watch  *historyReview     `json:"-"`
+	// Findings are those of the review, when it is what asked for the page.
+	Findings *Findings `json:"-"`
 	// Since is the revision the code is compared with, and Sha its commit.
 	Since     string `json:"since"`
 	To        string `json:"to,omitempty"`

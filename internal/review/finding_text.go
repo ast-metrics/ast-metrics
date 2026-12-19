@@ -164,3 +164,6 @@ func (f Finding) nextStep() string {
 		return f.Suggestion
 	}
 }
+
+// Explained is the finding and its next step in the words of the text report.
+func (f Finding) Explained() (message, advice string) { return f.readableMessage(), f.nextStep() }

@@ -29,7 +29,8 @@ func counted(n int, noun string) string {
 	return fmt.Sprintf("%d %s", n, noun)
 }
 
-func (r *Result) headline() string {
+// Headline sums up the review in a few words.
+func (r *Result) Headline() string {
 	switch {
 	case r.Gate == "failed":
 		return "Review failed · " + counted(len(r.Regressions), "regression")
@@ -57,7 +58,8 @@ func (r *Result) spread() string {
 	return fmt.Sprintf(", in %d files", len(files))
 }
 
-func (r *Result) statsLine() string {
+// Stats says what was compared, and how many files changed.
+func (r *Result) Stats() string {
 	s := r.Summary
 	var parts []string
 	if r.BaseRef != "" {
@@ -130,8 +132,8 @@ func (r *Result) report(limit int, markdown bool) string {
 	if markdown {
 		b.WriteString("## AST Metrics · ")
 	}
-	b.WriteString(r.headline() + "\n")
-	for _, line := range []string{r.statsLine(), r.breakdown()} {
+	b.WriteString(r.Headline() + "\n")
+	for _, line := range []string{r.Stats(), r.breakdown()} {
 		if line == "" {
 			continue
 		}

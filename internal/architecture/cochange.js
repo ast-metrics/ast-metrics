@@ -5,8 +5,10 @@ function setupHistory(){
   const source=byId('source');
   for(const proof of watch.querySelectorAll('.proof')) shareHint(proof);
   tabs.hidden=false;
-  // Open on what changed when the architecture did not.
-  if(!location.hash && !report.querySelector('article') && byId('complexity')?.querySelector('.score-row')){
+  // A review opens on its findings. Otherwise, open on what changed when the
+  // architecture did not.
+  const findings=byId('findings');
+  if(!findings && !location.hash && !report.querySelector('article') && byId('complexity')?.querySelector('.score-row')){
     try { history.replaceState(null,'','#complexity'); } catch { /* sandboxed preview */ }
   }
   if(source){
@@ -56,9 +58,11 @@ function setupHistory(){
     const match=/^#watch(?:-(\d+)-(\d+))?$/.exec(location.hash);
     const scores=byId('complexity'), complexity=scores && /^#complexity(?:-\d+-(?:cognitive|cyclomatic))?$/.test(location.hash);
     if(scores) scores.hidden=!complexity;
-    report.hidden=!!match||!!complexity;
+    const review=findings && (!location.hash||location.hash==='#findings');
+    if(findings) findings.hidden=!review;
+    report.hidden=!!match||!!complexity||!!review;
     watch.hidden=!match;
-    const active=match?'#watch':complexity?'#complexity':'#architecture';
+    const active=match?'#watch':complexity?'#complexity':review?'#findings':'#architecture';
     tabs.querySelectorAll('a').forEach(a=>a.hash===active?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
     if(!match||!groups.length) return;
     const index=groups[Number(match[1])]?Number(match[1]):0;
@@ -74,7 +78,7 @@ function setupHistory(){
     try {history.pushState(null,'',hash)} catch {location.hash=hash}
     display();
   }
-  for(const a of document.querySelectorAll('#views a,.candidate')){
+  for(const a of document.querySelectorAll('#views a,.also a,.candidate')){
     a.onclick=e=>{
       if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
       e.preventDefault();

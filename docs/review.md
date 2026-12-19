@@ -6,7 +6,7 @@ ast-metrics review -o changes.html
 ast-metrics review --base main --limit 0 -o review.md
 ```
 
-`-o` saves to `.html`, `.md`, `.json`, `.sarif` or `.txt`. The HTML page is the one `ast-metrics arch --since` writes, for the whole repository. The summary still goes to the terminal.
+`-o` saves to `.html`, `.md`, `.json`, `.sarif` or `.txt`. The HTML page opens on every finding, which you can filter by severity, file or function. Its other tabs are those of `ast-metrics arch --since`, for the whole repository. The summary still goes to the terminal.
 
 The text shows five regressions, the worst of each file first. Use `--limit 0` to list them all (`--max-findings` still works). The JSON report also contains the improvements.
 
@@ -22,7 +22,7 @@ Severity measures what the change did, not what it found.
 | is 10 to 24 in a new function | medium |
 | is 25 or more in a new function | high |
 
-Increases that leave a function under 10 are not reported. A maintainability index under 65 is high when the change took the file there, or took 10 points off it. Violations of your own rules keep the severity of the rule.
+An import that closes a cycle between two components is high. Increases that leave a function under 10 are not reported. A maintainability index under 65 is high when the change took the file there, or took 10 points off it. Violations of your own rules keep the severity of the rule.
 
 ## When a file cannot be parsed
 
