@@ -358,15 +358,29 @@ func TestLinesTouches(t *testing.T) {
 	assert.True(t, Lines(nil).touches("c.go", 1, 2))
 }
 
-func TestParseErrorsDoNotGenerateMetricFindings(t *testing.T) {
+func TestParseErrorsAreHeldToTheChange(t *testing.T) {
 	bad := newFile("/head/b.go", "bad", newFunction("Broken", 50, 1))
 	bad.Errors = []string{"Parse error"}
 	a := newFile("/head/a.go", "bad")
 	a.Errors = bad.Errors
 	result := Compare([]*pb.File{bad, a}, nil, "/head", "/base", DefaultOptions())
 	assert.Equal(t, 2, result.Summary.FilesAdded)
-	assert.Empty(t, result.Regressions)
 	assert.Equal(t, []string{"a.go", "b.go"}, result.ParseErrors)
+	assert.NotEmpty(t, result.Regressions, "what was read of a new file is judged")
+	assert.Zero(t, result.Unreadable, "nothing says the change broke them")
+
+	// The base had the error too: compared as usual, and not listed.
+	before := newFile("/base/b.go", "old", newFunction("Broken", 5, 1))
+	before.Errors = bad.Errors
+	both := Compare([]*pb.File{bad}, []*pb.File{before}, "/head", "/base", DefaultOptions())
+	assert.Empty(t, both.ParseErrors)
+	assert.NotEmpty(t, both.Regressions)
+
+	// The change made it unreadable: nothing is compared.
+	before.Errors = nil
+	result = Compare([]*pb.File{bad, a}, []*pb.File{before, newFile("/base/a.go", "old")}, "/head", "/base", DefaultOptions())
+	assert.Empty(t, result.Regressions)
+	assert.Equal(t, 2, result.Unreadable)
 	for _, format := range []string{result.Text(1), result.Markdown(1)} {
 		assert.Contains(t, format, "incomplete")
 		assert.Contains(t, format, "a.go")

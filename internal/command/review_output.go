@@ -18,8 +18,8 @@ func (c *ReviewCommand) finish(result *review.Result) error {
 		return err
 	}
 
-	if level := strings.ToLower(strings.TrimSpace(c.FailOn)); result.Gate == "incomplete" && level != "" && level != "never" {
-		return fmt.Errorf("review incomplete because of syntax errors. Files affected: %d", len(result.ParseErrors))
+	if level := strings.ToLower(strings.TrimSpace(c.FailOn)); result.Gate == "incomplete" && result.Unreadable > 0 && level != "" && level != "never" {
+		return fmt.Errorf("review incomplete: %d modified files can no longer be parsed", result.Unreadable)
 	}
 	if result.Gate == "failed" {
 		return fmt.Errorf("quality gate failed with --fail-on %s (%d high, %d medium, %d low)", c.FailOn,

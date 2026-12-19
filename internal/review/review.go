@@ -69,6 +69,9 @@ type Result struct {
 	Improvements       []Finding `json:"improvements"`
 	Gate               string    `json:"gate"`
 	ParseErrors        []string  `json:"parseErrors,omitempty"`
+	// Unreadable counts the files the parser read before the change and no
+	// longer reads: the only parse errors the change can be held to.
+	Unreadable int `json:"-"`
 	// Footprint is what the change does to the communities of the code,
 	// nil when they could not be read.
 	Footprint *analyzer.CommunityFootprint `json:"footprint,omitempty"`
@@ -185,11 +188,16 @@ func CompareChange(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, 
 			result.Summary.FilesAdded++
 		}
 
-		// A recovered syntax tree can make functions appear to have vanished
-		// or become simpler. Do not compare its metrics with the base.
-		if len(head.Errors) > 0 {
+		// A grammar lags behind its language, so an error can sit in valid
+		// code. When the base had one too, both trees were recovered the same
+		// way and compare as usual. When the change brought it, functions can
+		// seem to have vanished or become simpler: nothing is compared.
+		if len(head.Errors) > 0 && (!exists || len(base.Errors) == 0) {
 			result.ParseErrors = append(result.ParseErrors, path)
-			continue
+			if exists {
+				result.Unreadable++
+				continue
+			}
 		}
 		if !exists {
 			result.Regressions = append(result.Regressions, findingsForNewFile(head, path, written, opts)...)

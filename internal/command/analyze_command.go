@@ -396,7 +396,7 @@ func unitLabel(labels map[string]string, unit string) string {
 func reportAnalysisErrors(files []*pb.File) {
 
 	if len(files) > 0 {
-		cli.PrintWarning(fmt.Sprintf("%d files could not be analyzed. Use the --verbose option to get details", len(files)))
+		cli.PrintWarning(fmt.Sprintf("%d files contain syntax the parser does not recognize, so their metrics are partial. Use the --verbose option to list them", len(files)))
 		if log.GetLevel() == log.DebugLevel {
 			for _, file := range files {
 				cli.PrintError("File " + file.Path)

@@ -21,8 +21,8 @@ reflect extra syntax or module layouts. It does not measure accuracy.
 - **Parsing.** The [recovery test](../internal/engine/conformance/recovery_test.go)
   writes a broken file in each language, then replaces it with valid examples.
   The parser must flag the broken version and clear the error after repair.
-  Review marks a change incomplete when an added or modified file has a parse
-  error. A blocking regression takes precedence. A grammar can reject valid
+  Review lists an added or modified file that gained a parse
+  error ([details](review.md)). A grammar can reject valid
   syntax or recover without detecting every error. Check with the language's
   own tools before treating a parser warning as a compiler error.
 - **Complexity.** The [cyclomatic](../internal/engine/conformance/cyclomatic_conformance_test.go)
