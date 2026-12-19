@@ -206,3 +206,44 @@ func TestTheRootHasAName(t *testing.T) {
 		}
 	}
 }
+
+// The base branch moves on while the change is written: what it gained or lost
+// since is not what the change did.
+func TestWhatLandedOnTheBaseIsNotBlamedOnTheBranch(t *testing.T) {
+	root := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatal(string(out))
+		}
+	}
+	git("init", "-q", "-b", "main")
+	write(t, root, "a/a.ts", "import {b} from '../b/b'; export const a = b")
+	write(t, root, "b/b.ts", "import {a} from '../a/a'; export const b = a")
+	write(t, root, "c/c.ts", "export const c = 1")
+	git("add", ".")
+	git("commit", "-qm", "base")
+	git("switch", "-qc", "feature")
+	write(t, root, "c/c.ts", "export const c = 2")
+	git("commit", "-qam", "feature")
+	git("switch", "-q", "main")
+	write(t, root, "b/b.ts", "export const b = 1")
+	git("commit", "-qam", "break the cycle")
+	git("switch", "-q", "feature")
+	change, err := Check(root, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if change.Broke() || len(change.Facts) != 0 || !change.Moved {
+		t.Fatalf("%+v", change)
+	}
+	exact, err := CheckBetween(root, "main", "feature", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exact.Cycles != 1 {
+		t.Fatalf("two named revisions are compared as they are: %+v", exact)
+	}
+}

@@ -15,6 +15,7 @@ nav{height:74px}
 svg{display:block;flex-shrink:0}
 main{padding:34px 0 56px}
 h1,h2,p,figure{margin:0}
+.also{margin-top:8px}.also a{color:#be123c;font-weight:600}
 h1{font-size:clamp(28px,3vw,39px);line-height:1.2;letter-spacing:-.05em}
 h2{font-size:clamp(18px,2vw,24px);letter-spacing:-.04em;line-height:1.25}
 .meta,.legend{flex-wrap:wrap;font-size:13px;color:var(--muted)}
@@ -135,9 +136,10 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <header><nav><div class="brand"><img src="{{logo}}" alt="AST Metrics" width="116" height="58"><span>Code review</span></div>
 <button hidden id="copy">Copy architecture summary</button></nav></header>
 <main>
-<h1>Change review</h1>
+<h1>{{.Headline}}</h1>
+{{with .Scores}}{{if .Harder}}<p class="also"><a href="#complexity">{{count .Harder "function" "functions"}} gained complexity</a></p>{{end}}{{end}}
 <div class="meta"><code>{{.Since}}</code> {{.ShortSHA}} → {{if .To}}<code>{{.To}}</code> {{printf "%.8s" .TargetSHA}}{{else}}<code>Working tree</code>{{end}}<span>Dependencies against layers &nbsp; <b>{{.Before}} → {{.After}}</b></span></div>
-{{if .Watch}}<div id="views" class="views" hidden><a href="#architecture">Architecture <b>{{len .Items}}</b></a>{{if .Scores}}<a href="#complexity">Complexity</a>{{end}}<a href="#watch">Review hints <b>{{.Watch.Matches}}</b></a></div>{{end}}
+{{if .Watch}}<div id="views" class="views" hidden><a href="#architecture">Architecture <b>{{len .Items}}</b></a>{{if .Scores}}<a href="#complexity">Complexity <b>{{len .Scores.Rows}}</b></a>{{end}}<a href="#watch">Review hints <b>{{.Watch.Matches}}</b></a></div>{{end}}
 <section id="architecture">
 {{if .Items}}
 <div class="workspace">
@@ -212,11 +214,12 @@ copy.onclick=async()=>{
     markdown.select();
     copy.textContent='Summary selected';
   }
+  setTimeout(()=>{copy.textContent='Copy architecture summary'},2200);
 };
 const cards=Array.from(document.querySelectorAll('article'));
 if(cards.length){
   const search=byId('search'), group=byId('group'), result=byId('result');
-  const contents=cards.map(card=>card.textContent.toLowerCase());
+  const contents=cards.map(card=>[card.querySelector('h2'),...card.querySelectorAll('code,title')].map(el=>el.textContent).join('\n').toLowerCase());
   byId('controls').hidden=false;
   for(const opt of Array.from(group.options).slice(1)){
     if(!cards.some(card=>card.dataset.group===opt.value)) opt.remove();

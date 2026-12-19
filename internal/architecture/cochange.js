@@ -5,6 +5,10 @@ function setupHistory(){
   const source=byId('source');
   for(const proof of watch.querySelectorAll('.proof')) shareHint(proof);
   tabs.hidden=false;
+  // Open on what changed when the architecture did not.
+  if(!location.hash && !report.querySelector('article') && byId('complexity')?.querySelector('.score-row')){
+    try { history.replaceState(null,'','#complexity'); } catch { /* sandboxed preview */ }
+  }
   if(source){
     source.hidden=false;
     source.onchange=()=>navigate('#watch-'+source.value+'-0');

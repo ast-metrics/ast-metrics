@@ -25,6 +25,9 @@ type Change struct {
 	To        string `json:"to,omitempty"`
 	TargetSHA string `json:"targetSha,omitempty"`
 	Sha       string `json:"sha"`
+	// Moved tells that Since went on after the branch left it: the comparison
+	// starts at the fork, which Sha names.
+	Moved bool `json:"-"`
 	// Before and After count the dependencies that run against the layers.
 	Before int `json:"againstBefore"`
 	After  int `json:"againstAfter"`
@@ -52,7 +55,8 @@ func CheckForReport(path, since string) (*Change, error) {
 	return CheckBetween(path, since, "", true)
 }
 
-// CheckBetween compares exact revisions. An empty target selects local files.
+// CheckBetween compares two exact revisions. An empty target selects the local
+// files, compared with the point where they left since.
 func CheckBetween(path, since, to string, withHistory bool) (*Change, error) {
 	r, err := repo.Open(path)
 	if err != nil {
@@ -68,11 +72,20 @@ func CheckBetween(path, since, to string, withHistory bool) (*Change, error) {
 	if err != nil {
 		return nil, err
 	}
+	change := &Change{Since: since, To: to}
 	target := ""
 	if to != "" {
 		target, err = r.Resolve(to)
 		if err != nil {
 			return nil, err
+		}
+	}
+	// What landed on the base after the branch left it is not this change's
+	// doing. Two named revisions are compared as they are, and so are two
+	// histories with nothing in common.
+	if to == "" {
+		if fork, err := r.MergeBase(sha, "HEAD"); err == nil {
+			change.Moved, sha = fork != sha, fork
 		}
 	}
 	before, err := r.At(sha, "check")
@@ -96,7 +109,7 @@ func CheckBetween(path, since, to string, withHistory bool) (*Change, error) {
 		view := m.Map("", budget)
 		return len(render.Against(view, view.Layers()))
 	}
-	change := &Change{Since: since, To: to, TargetSHA: target, Sha: sha, Before: against(base), After: against(head)}
+	change.TargetSHA, change.Sha, change.Before, change.After = target, sha, against(base), against(head)
 	for _, fact := range arch.Diff(base, head) {
 		// What happens between the files of one directory is the inside of
 		// a component, not the shape of the project.
@@ -255,7 +268,11 @@ func (c *Change) Text() string {
 	if c.To != "" {
 		fmt.Fprintf(&b, "Architecture from %s to %s (%s)\n  %s\n", c.Since, c.To, c.TargetSHA[:min(8, len(c.TargetSHA))], c.Verdict)
 	} else {
-		fmt.Fprintf(&b, "Architecture since %s\n  %s\n", c.Since, c.Verdict)
+		from := c.Since
+		if c.Moved {
+			from += " (from " + c.Sha[:min(8, len(c.Sha))] + ", where the branch left it)"
+		}
+		fmt.Fprintf(&b, "Architecture since %s\n  %s\n", from, c.Verdict)
 	}
 	if c.Before != c.After || c.After > 0 {
 		fmt.Fprintf(&b, "  Dependencies against the layers: %d before, %d now.\n", c.Before, c.After)

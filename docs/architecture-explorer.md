@@ -50,7 +50,7 @@ ast-metrics arch --since main -o changes.md
 ast-metrics arch --since main -o changes.html
 ```
 
-Paste the Markdown into your PR. It lists up to eight changes, with new cycles
+The comparison starts where your branch left `main`, so what landed there since is not counted as yours. Paste the Markdown into your PR. It lists up to eight changes, with new cycles
 first, the path back to the caller and example imports. Compare with the
 working tree, including uncommitted edits. Use the actual base ref in CI.
 With `--strict`, the file is written even when the architecture check fails.
