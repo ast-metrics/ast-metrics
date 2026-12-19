@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture"
@@ -15,6 +16,8 @@ import (
 type PlanCommand struct {
 	Root, Format, Output string
 	Limit                int
+	// Explain adds how the priorities are computed.
+	Explain bool
 }
 
 func (c PlanCommand) Execute(out io.Writer) error {
@@ -26,7 +29,10 @@ func (c PlanCommand) Execute(out io.Writer) error {
 		}
 	}
 	if format != "text" && format != "markdown" && format != "json" {
-		return fmt.Errorf("choose --format text, markdown or json, or use a .txt, .md or .json file")
+		if c.Format == "" {
+			return fmt.Errorf("cannot save the plan to %q. Use a file ending in .txt, .md or .json", c.Output)
+		}
+		return fmt.Errorf("unknown format %q. Use --format text, markdown or json", c.Format)
 	}
 	cfg, err := projectSettings("")
 	if err != nil {
@@ -52,12 +58,38 @@ func (c PlanCommand) Execute(out io.Writer) error {
 		}
 	} else {
 		writePlan(&b, p, format == "markdown")
+		if c.Explain {
+			writePriorities(&b, format == "markdown")
+		} else if len(p.Items) > 0 && format == "text" {
+			next, err := filepath.Rel(here, filepath.Join(p.Root, filepath.FromSlash(p.Items[0].File)))
+			if err != nil {
+				next = p.Items[0].File
+			}
+			fmt.Fprintf(&b, "\nBefore you edit, see what depends on the first one\n  ast-metrics impact %s\n\nUse --explain to see how priorities are computed.\n", shellWord(filepath.ToSlash(next)))
+		}
 	}
 	if c.Output == "" || c.Output == "-" {
 		_, err = io.WriteString(out, b.String())
 		return err
 	}
-	return os.WriteFile(c.Output, []byte(b.String()), 0644)
+	if err := os.WriteFile(c.Output, []byte(b.String()), 0644); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "Saved %s\n", c.Output)
+	return err
+}
+
+var plainWord = regexp.MustCompile(`^[\w./@%+=:,][\w./@%+=:,-]*$`)
+
+// shellWord writes a path so that a shell reads it as one word.
+func shellWord(s string) string {
+	if plainWord.MatchString(s) {
+		return s
+	}
+	if strings.HasPrefix(s, "-") {
+		s = "./" + s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func writePlan(b *strings.Builder, p *architecture.Plan, md bool) {
@@ -116,6 +148,13 @@ func writePlan(b *strings.Builder, p *architecture.Plan, md bool) {
 			}
 			fmt.Fprintln(b)
 		}
+	}
+}
+
+func writePriorities(b *strings.Builder, md bool) {
+	heading := ""
+	if md {
+		heading = "## "
 	}
 	fmt.Fprintf(b, "\n%sHow priorities work\n\n", heading)
 	fmt.Fprintln(b, "Add cognitive complexity (up to 25), decision points (10), commits (20) and importing source files (15). Add 10 for a cycle, 6 for no direct test imports and 5 for one author making at least 80% of 5 or more commits.")

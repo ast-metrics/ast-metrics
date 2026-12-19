@@ -2,6 +2,7 @@ package architecture
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -41,7 +42,7 @@ type PackageImport struct {
 	Directory string `json:"directory"`
 }
 
-// FileImpact accepts explicit files relative to dir. Without files it reads
+// FileImpact accepts explicit files or directories relative to dir. Without files it reads
 // the Git diff, including staged, unstaged and untracked source files.
 func FileImpact(dir string, names []string, base string, depth int, testsOnly bool) (*Impact, error) {
 	if depth < 0 {
@@ -60,11 +61,15 @@ func FileImpact(dir string, names []string, base string, depth int, testsOnly bo
 	if err != nil {
 		return nil, err
 	}
+	targets, err = filesUnder(r.Root, targets, head, len(names) > 0)
+	if err != nil {
+		return nil, err
+	}
 	result := traceImpact(head, previous, targets, depth)
 	result.Base = sha
 	result.Root = r.Root
 	if len(names) > 0 && len(result.Skipped) > 0 {
-		return nil, fmt.Errorf("cannot analyze %q. Check the path relative to %q and make sure the file is supported and not ignored by Git", result.Skipped[0], dir)
+		return nil, fmt.Errorf("cannot analyze %q. Make sure the language is supported and the file is not ignored by Git", result.Skipped[0])
 	}
 	if !testsOnly && len(result.Targets) > 0 {
 		result.GoExports, result.GoExportsSkipped = goAPI.scan(result, r, head, previous)
@@ -89,6 +94,35 @@ func impactTargets(r *repo.Repo, dir string, names []string, base string) ([]str
 		targets = append(targets, path)
 	}
 	return targets, "", nil
+}
+
+// filesUnder replaces each directory named by the source files it holds. Its
+// tests are left out of the targets, so that they are suggested like any other.
+func filesUnder(root string, targets []string, head *codegraph.Graph, named bool) ([]string, error) {
+	if !named {
+		return targets, nil
+	}
+	var out []string
+	for _, target := range targets {
+		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(target)))
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("%s does not exist", target)
+		}
+		if err != nil || !info.IsDir() {
+			out = append(out, target)
+			continue
+		}
+		before := len(out)
+		for _, file := range head.Files {
+			if !file.Test && (target == "." || strings.HasPrefix(file.Path, target+"/")) {
+				out = append(out, file.Path)
+			}
+		}
+		if len(out) == before {
+			return nil, fmt.Errorf("no supported source file in %s", target)
+		}
+	}
+	return out, nil
 }
 
 func impactPath(r *repo.Repo, dir, name string) (string, error) {

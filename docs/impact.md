@@ -5,12 +5,13 @@
 ```bash
 ast-metrics plan
 ast-metrics plan --limit 5 -o plan.md
+ast-metrics plan --explain
 ast-metrics plan --format json
 ```
 
 The default shortlist includes up to three suggestions. Start with the highlighted branch or the import inside a cycle. Run `ast-metrics impact <file>` to find tests before editing.
 
-Candidates have a function with cognitive complexity ≥ 5 or cyclomatic complexity ≥ 6, or an import inside a component cycle. Each cyclic group gets one suggestion. Scores favor complex code that changes frequently, has many importers, lacks visible direct test imports or relies heavily on one author. The report explains the weights. Import links can be package-wide in Go and cannot establish coverage. History uses non-merge commits from the last year when available. Effort is a relative estimate, independent of the priority score.
+Candidates have a function with cognitive complexity ≥ 5 or cyclomatic complexity ≥ 6, or an import inside a component cycle. Each cyclic group gets one suggestion. Scores favor complex code that changes frequently, has many importers, lacks visible direct test imports or relies heavily on one author. Use `--explain` to see the weights. Import links can be package-wide in Go and cannot establish coverage. History uses non-merge commits from the last year when available. Effort is a relative estimate, independent of the priority score.
 
 ## Trace the impact of a change
 
@@ -18,12 +19,13 @@ See the [language examples and limits](impact-languages.md) for how tests are se
 
 ```sh
 ast-metrics impact src/store.go
+ast-metrics impact src/billing
 ast-metrics impact
 ast-metrics impact --base origin/main --format json
 ```
 
-Pass one or more files relative to `--root` (default `.`) to inspect the current
-source graph. Without arguments, `impact` checks the whole Git working tree
+Pass files or directories relative to `--root` (default `.`) to inspect the current
+source graph. For a directory, its own tests are among the suggestions. Without arguments, `impact` checks the whole Git working tree
 against HEAD, including staged changes and untracked files that Git does not
 ignore. Use `--base` to include changes since the common ancestor with a branch.
 

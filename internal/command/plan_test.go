@@ -15,7 +15,7 @@ func TestPlanFormats(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	c := PlanCommand{Root: dir, Limit: 3, Format: "json"}
+	c := PlanCommand{Root: dir, Limit: 3, Format: "json", Explain: true}
 	if err := c.Execute(&b); err != nil || !json.Valid(b.Bytes()) {
 		t.Fatal(err, b.String())
 	}

@@ -15,8 +15,9 @@ import (
 )
 
 type Plan struct {
-	Files      int `json:"files"`
-	Candidates int `json:"candidates"`
+	Root       string `json:"-"`
+	Files      int    `json:"files"`
+	Candidates int    `json:"candidates"`
 	// Unmeasured are the files whose functions could not be read.
 	Unmeasured []string       `json:"unmeasured,omitempty"`
 	History    bool           `json:"hasRecentHistory"`
@@ -153,7 +154,7 @@ func RefactoringPlan(dir string, limit int, skip func(string) bool) (*Plan, erro
 			}
 		}
 	}
-	p := &Plan{History: len(history) > 0, Items: []Intervention{}}
+	p := &Plan{Root: r.Root, History: len(history) > 0, Items: []Intervention{}}
 	// Bound the number of source buffers and syntax trees in memory.
 	type job struct {
 		file string
