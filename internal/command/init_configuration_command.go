@@ -21,7 +21,6 @@ func (v *InitConfigurationCommand) Execute() error {
 
 	err := loader.CreateDefaultFile()
 	if err != nil {
-		cli.PrintError(err.Error())
 		return err
 	}
 

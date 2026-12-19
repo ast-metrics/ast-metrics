@@ -62,6 +62,7 @@ func Brief(files []*pb.File, project analyzer.ProjectAggregated, elapsed time.Du
 		for i, priority := range priorities[:min(3, len(priorities))] {
 			fmt.Fprintf(&out, "  %d. %s\n", i+1, priority)
 		}
+		out.WriteString("  To choose a function to refactor, run ast-metrics plan.\n")
 	}
 	return out.String()
 }

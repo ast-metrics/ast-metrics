@@ -211,8 +211,7 @@ func (v *AnalyzeCommand) Execute() error {
 			architectureSummary = summary
 		case v.Configuration.ArchitecturePage || v.Configuration.ArchitectureRules != "":
 			// It was asked for: not having it is a failure.
-			cli.PrintError("Cannot read the architecture: " + err.Error())
-			return err
+			return fmt.Errorf("cannot read the architecture: %w", err)
 		default:
 			// It comes with every analysis: a project it cannot read (no
 			// source it knows, for one) is analyzed without it.
@@ -226,8 +225,7 @@ func (v *AnalyzeCommand) Execute() error {
 		for _, reporter := range reporters {
 			reports, err := reporter.Generate(allResults, projectAggregated)
 			if err != nil {
-				cli.PrintError("Cannot generate report: " + err.Error())
-				return err
+				return fmt.Errorf("cannot generate the report: %w", err)
 			}
 			generatedReports = append(generatedReports, reports...)
 		}
@@ -378,7 +376,6 @@ func (v *AnalyzeCommand) ExecuteRunnerAnalysis(config *configuration.Configurati
 
 	parsed, err := engine.ParseFiles(config, v.runners)
 	if err != nil {
-		cli.PrintError(err.Error())
 		return nil, err
 	}
 

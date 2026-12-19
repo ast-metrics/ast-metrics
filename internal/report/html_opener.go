@@ -58,25 +58,14 @@ func OpenHtmlReport(reportPath string) error {
 	return nil
 }
 
-// GetOpenInstructions returns platform-specific instructions for opening the HTML report
+// GetOpenInstructions says how to open the HTML report, whatever the system.
 func GetOpenInstructions(reportPath string) string {
-	absPath, err := filepath.Abs(reportPath)
-	if err != nil {
-		absPath = reportPath
+	// open takes the directory: index.html is what it looks for.
+	dir := strings.TrimSuffix(filepath.ToSlash(reportPath), "/index.html")
+	if strings.ContainsAny(dir, " \t'\"$&;()*?#\\") {
+		dir = fmt.Sprintf("%q", dir)
 	}
-
-	fileURL := localReportURL(absPath)
-
-	switch runtime.GOOS {
-	case "windows":
-		return fmt.Sprintf("💡 To open the report: ast-metrics open %q", absPath)
-	case "darwin":
-		return fmt.Sprintf("💡 To open the report: open %s", fileURL)
-	case "linux":
-		return fmt.Sprintf("💡 To open the report: xdg-open %s", fileURL)
-	default:
-		return fmt.Sprintf("💡 To open the report: %s", absPath)
-	}
+	return "💡 To open the report: ast-metrics open " + dir
 }
 
 // Paths containing spaces, # or ? must reach the browser as a single file URL.
