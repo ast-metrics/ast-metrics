@@ -49,7 +49,10 @@ func (x *Intervention) rank() bool {
 		x.Points += 5
 	}
 	x.Action = "Split one decision out of the function and rerun its tests."
-	if x.DecisionLine > 0 {
+	if x.DecisionLine > 0 && x.DecisionPoints*4 < x.Cognitive {
+		// No single branch carries the score: flattening one would not show.
+		x.Action = fmt.Sprintf("No single branch explains this score. Extract a block into its own function, starting near line %d, the costliest branch (%d of %d points).", x.DecisionLine, x.DecisionPoints, x.Cognitive)
+	} else if x.DecisionLine > 0 {
 		x.Action = fmt.Sprintf("Review the branch at line %d. It adds %d cognitive points. Can a guard clause simplify it?", x.DecisionLine, x.DecisionPoints)
 	}
 	if x.CycleTarget != "" {

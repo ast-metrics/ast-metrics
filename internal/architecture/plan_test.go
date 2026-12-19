@@ -1,11 +1,20 @@
 package architecture
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestPlanPriorities(t *testing.T) {
 	x := Intervention{Cognitive: 40, Cyclomatic: 15, Commits: 5, TopShare: 80, Importers: 3, Tests: 1}
 	if !x.rank() || x.Points != 48 || x.Effort != "medium" {
 		t.Fatal(x)
+	}
+	for points, want := range map[int]string{5: "No single branch", 20: "Can a guard clause"} {
+		x := Intervention{Cognitive: 40, Tests: 1, DecisionLine: 7, DecisionPoints: points}
+		if !x.rank() || !strings.Contains(x.Action, want) {
+			t.Fatalf("%d points of 40: %q", points, x.Action)
+		}
 	}
 	if (&Intervention{Commits: 60}).rank() {
 		t.Fatal("activity alone should not trigger a recommendation")
