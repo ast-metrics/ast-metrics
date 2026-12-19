@@ -20,3 +20,15 @@ func TestGoDoesNotAttributeAShadowedSelectorToTheReceiver(t *testing.T) {
 	})
 	expect(t, graph, map[string][]string{"cart/cart.go": nil})
 }
+
+func TestGoFollowsMethodsOfLocalVariables(t *testing.T) {
+	for _, body := range []string{"c := &Cart{}; return c.total()", "var c Cart; return c.total()", "c := new(Cart); return c.total()", "var c = Cart{}; return c.total()"} {
+		graph := imports(t, map[string]string{
+			"go.mod":        "module example.com/shop\n\ngo 1.22\n",
+			"cart/cart.go":  "package cart\ntype Cart struct{}\nfunc Sum() int {" + body + "}\n",
+			"cart/total.go": "package cart\nfunc(c *Cart) total() int {return 1}\n",
+			"cart/other.go": "package cart\nfunc(c *Cart) clear(){}\n",
+		})
+		expect(t, graph, map[string][]string{"cart/cart.go": {"cart/total.go"}})
+	}
+}
