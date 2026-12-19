@@ -8,7 +8,6 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -66,8 +65,7 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 	}
 
 	// The packages: the files of a directory that say the same name.
-	type key struct{ dir, name string }
-	packages := map[key]*goPackage{}
+	packages := map[goKey]*goPackage{}
 	of := map[string]*goFile{}
 	// Resolve test references against production declarations, never the reverse.
 	for i, rel := range paths[:production] {
@@ -76,7 +74,7 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 			continue
 		}
 		of[rel] = f
-		k := key{path.Dir(rel), f.name}
+		k := goKey{path.Dir(rel), f.name}
 		p := packages[k]
 		if p == nil {
 			p = &goPackage{declares: map[string][]string{}, methods: map[string][]goMethods{}, returns: map[string][]string{}}
@@ -93,47 +91,8 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 			p.returns[name] = append(p.returns[name], types...)
 		}
 	}
-	// What a name brings to a file: the files that declare it, and those
-	// that hold a method the file calls of the type it is, or of the types
-	// it returns. A method is called by its name: the files of a type
-	// whose methods the file never names are left out. With methodsOnly, the
-	// files that declare are left out too.
-	reach := func(f *goFile, p *goPackage, name string, into map[string]bool, methodsOnly bool) bool {
-		files := p.declares[name]
-		if len(files) == 0 {
-			return false
-		}
-		// From the name to everything the file can reach through it: what
-		// it returns, and what the methods the file calls return.
-		reached, todo := map[string]bool{name: true}, []string{name}
-		for len(todo) > 0 {
-			at := todo[len(todo)-1]
-			todo = todo[:len(todo)-1]
-			if !methodsOnly {
-				for _, file := range p.declares[at] {
-					into[file] = true
-				}
-			}
-			next := append([]string{}, p.returns[at]...)
-			for _, held := range p.methods[at] {
-				for method := range held.names {
-					if f.selects[method] {
-						into[held.file] = true
-						next = append(next, p.returns[at+"."+method]...)
-					}
-				}
-			}
-			for _, to := range next {
-				if !reached[to] {
-					reached[to] = true
-					todo = append(todo, to)
-				}
-			}
-		}
-		return true
-	}
 	bring := func(f *goFile, p *goPackage, name string, into map[string]bool) bool {
-		return reach(f, p, name, into, false)
+		return p.reach(f, name, into, false)
 	}
 
 	modules := &goModules{root: root, found: map[string]string{}}
@@ -165,7 +124,7 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 			others[path.Dir(to)] = append(others[path.Dir(to)], to)
 		}
 		for target, files := range others {
-			p := packages[key{target, of[files[0]].name}]
+			p := packages[goKey{target, of[files[0]].name}]
 			locals := f.localNames(target, of[files[0]].name, modules.importPath(target))
 			needed := map[string]bool{}
 			placed := false
@@ -191,7 +150,7 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 			}
 		}
 		// Its own package: the names it uses and does not declare.
-		if own := packages[key{dir, f.name}]; own != nil {
+		if own := packages[goKey{dir, f.name}]; own != nil {
 			// A receiver type declared in this file is already resolved by
 			// go/parser. Its methods may still live in another file.
 			for ref := range f.localMethods {
@@ -218,59 +177,11 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 		graph.Imports[rel] = targets
 	}
 
-	// A test calls methods on what a helper of another test file hands it, or
-	// on the fields of a struct declared there, and never writes their type.
-	// The helper does: among the types it names, the methods the test calls.
-	testAt := map[string]*goFile{}
-	for i, rel := range paths[production:] {
-		if f := read[production+i]; f != nil {
-			testAt[rel] = f
-		}
-	}
-	found := map[string][]string{}
-	for _, rel := range paths[production:] {
-		f := testAt[rel]
-		if f == nil {
-			continue
-		}
-		dir := path.Dir(rel)
-		kept := map[string]bool{}
-		for _, at := range testHelpersOf(graph, rel, testAt) {
-			helper := testAt[at]
-			if own := packages[key{dir, helper.name}]; own != nil {
-				for name := range helper.unresolved {
-					reach(f, own, name, kept, true)
-				}
-			}
-			seen := map[key]bool{}
-			for _, to := range graph.Imports[at] {
-				target := of[to]
-				if target == nil {
-					continue
-				}
-				k := key{path.Dir(to), target.name}
-				if seen[k] || k == (key{dir, helper.name}) {
-					continue
-				}
-				seen[k] = true
-				for _, local := range helper.localNames(k.dir, k.name, modules.importPath(k.dir)) {
-					for name := range helper.uses[local] {
-						reach(f, packages[k], name, kept, true)
-					}
-				}
-			}
-		}
-		for to := range kept {
-			found[rel] = append(found[rel], to)
-		}
-	}
-	// Written last: the edges read above are those of each file alone.
-	for rel, more := range found {
-		edges := append(append([]string{}, graph.Imports[rel]...), more...)
-		sort.Strings(edges)
-		graph.Imports[rel] = slices.Compact(edges)
-	}
+	linkWhatHelpersReturn(graph, paths[production:], read[production:], packages, of, modules)
 }
+
+// goKey names a package: files of one directory that say the same name.
+type goKey struct{ dir, name string }
 
 type goPackage struct {
 	files []string
@@ -571,4 +482,44 @@ func (g *Graph) markGoPackageImport(rel, target string) {
 		g.GoPackageImports[rel] = map[string]bool{}
 	}
 	g.GoPackageImports[rel][target] = true
+}
+
+// reach collects what a name brings to a file: the files that declare it, and those
+// that hold a method the file calls of the type it is, or of the types
+// it returns. A method is called by its name: the files of a type
+// whose methods the file never names are left out. With methodsOnly, the
+// files that declare are left out too.
+func (p *goPackage) reach(f *goFile, name string, into map[string]bool, methodsOnly bool) bool {
+	files := p.declares[name]
+	if len(files) == 0 {
+		return false
+	}
+	// From the name to everything the file can reach through it: what
+	// it returns, and what the methods the file calls return.
+	reached, todo := map[string]bool{name: true}, []string{name}
+	for len(todo) > 0 {
+		at := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		if !methodsOnly {
+			for _, file := range p.declares[at] {
+				into[file] = true
+			}
+		}
+		next := append([]string{}, p.returns[at]...)
+		for _, held := range p.methods[at] {
+			for method := range held.names {
+				if f.selects[method] {
+					into[held.file] = true
+					next = append(next, p.returns[at+"."+method]...)
+				}
+			}
+		}
+		for _, to := range next {
+			if !reached[to] {
+				reached[to] = true
+				todo = append(todo, to)
+			}
+		}
+	}
+	return true
 }
