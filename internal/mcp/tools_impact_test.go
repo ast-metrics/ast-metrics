@@ -54,6 +54,13 @@ func TestImpactReviewRoundTrip(t *testing.T) {
 	impact := call("get_change_impact", map[string]any{"file": "pay/pay.go", "limit": 1}, false)
 	require.Equal(t, false, impact["testsExecuted"])
 	require.Contains(t, impact["tests"].(map[string]any)["items"].([]any)[0].(map[string]any)["path"], "pay/pay_test.go")
+	// Sources below the root: paths still read from the root, as results write them.
+	nested := configuration.NewConfiguration()
+	require.NoError(t, nested.SetSourcesToAnalyzePath([]string{filepath.Join(dir, "pay")}))
+	whole := server
+	server = NewMCPServer("test", nested, nil)
+	call("get_change_impact", map[string]any{"file": "pay/pay.go"}, false)
+	server = whole
 	write("pay/pay.go", "package pay\nimport \"example.com/shop/orders\"\nfunc Pay(){orders.Create()}\n")
 	diff := call("get_change_impact", map[string]any{}, false)
 	require.Equal(t, float64(1), diff["targets"].(map[string]any)["total"])

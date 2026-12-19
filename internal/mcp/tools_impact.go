@@ -3,17 +3,19 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture"
+	"github.com/ast-metrics/ast-metrics/internal/architecture/repo"
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
 func changeImpactTool() mcp.Tool {
 	return mcp.NewTool("get_change_impact",
 		mcp.WithDescription("Find tests and dependent files before editing one file, or review the current Git diff. Each path points from a dependent to a target. Results are static suggestions. No tests run. Call again after editing to see current results."),
-		mcp.WithString("file", mcp.Description("One source path relative to the configured project. Omit to inspect the diff.")),
+		mcp.WithString("file", mcp.Description("One source path, from the root of the repository as the results write it. Omit to inspect the diff.")),
 		mcp.WithString("base", mcp.Description("For a diff only. Defaults to HEAD. A branch uses its merge base with HEAD.")),
 		mcp.WithNumber("limit", mcp.Description("Results per section, from 1 to 50. Default 10.")),
 		mcp.WithToolAnnotation(mcp.ToolAnnotation{Title: "Find affected code and tests", ReadOnlyHint: mcp.ToBoolPtr(true)}))
@@ -23,12 +25,20 @@ func handleChangeImpact(svc *AnalysisService) func(context.Context, mcp.CallTool
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args := req.GetArguments()
 		var names []string
+		root := svc.root()
 		if raw, ok := args["file"]; ok {
 			file, valid := raw.(string)
 			if !valid || !filepath.IsLocal(file) || filepath.Clean(file) == "." || strings.ContainsRune(file, 0) {
 				return mcp.NewToolResultError("Choose a file inside the project, using a relative path."), nil
 			}
 			names = []string{file}
+			// Results are written from the root of the repository, which is
+			// not where the configured sources start.
+			if r, err := repo.Open(root); err == nil {
+				if _, err := os.Stat(filepath.Join(r.Root, file)); err == nil {
+					root = r.Root
+				}
+			}
 		}
 		base := ""
 		if raw, ok := args["base"]; ok {
@@ -49,7 +59,7 @@ func handleChangeImpact(svc *AnalysisService) func(context.Context, mcp.CallTool
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		impact, err := architecture.FileImpact(svc.root(), names, base, 0, false)
+		impact, err := architecture.FileImpact(root, names, base, 0, false)
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("Cannot calculate impact: %v", err)), nil
 		}
