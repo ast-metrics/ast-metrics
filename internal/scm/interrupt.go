@@ -17,11 +17,12 @@ var checkouts = struct {
 
 // RemoveWorktreesOnInterrupt removes the temporary worktrees before an
 // interruption ends the process. Otherwise git keeps listing them in the
-// user's repository. The function it returns restores the default behavior.
+// user's repository. A closed pipe counts as one: "review | head" ends that way.
+// The function it returns restores the default behavior.
 func RemoveWorktreesOnInterrupt() func() {
 	signals := make(chan os.Signal, 1)
 	done := make(chan struct{})
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGPIPE)
 	go func() {
 		select {
 		case <-signals:
