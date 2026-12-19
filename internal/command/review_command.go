@@ -289,34 +289,38 @@ func (c *ReviewCommand) followLinks() error {
 // configurationForBase maps the analyzed sources into the base worktree.
 // Returns nil when none of the source paths exist in the base version.
 func (c *ReviewCommand) configurationForBase(worktree string, repositoryRoot string) (*configuration.Configuration, error) {
-	baseConfig := *c.Configuration
-	baseConfig.FileDiscovery = nil
-
 	sources := []string{}
 	for _, source := range c.Configuration.SourcesToAnalyzePath {
 		rel, err := filepath.Rel(repositoryRoot, source)
 		if err != nil || strings.HasPrefix(rel, "..") {
 			return nil, fmt.Errorf("source %q is outside the git repository %q", source, repositoryRoot)
 		}
-		mapped := filepath.Join(worktree, rel)
-		if _, err := os.Stat(mapped); err != nil {
-			// the directory does not exist in the base version
-			continue
-		}
-		sources = append(sources, mapped)
+		sources = append(sources, filepath.Join(worktree, rel))
 	}
-	if len(sources) == 0 {
+	return configurationFor(c.Configuration, sources)
+}
+
+// configurationFor is the configuration of another version of the project, whose
+// sources are elsewhere. It is nil when none of them exists in that version.
+func configurationFor(current *configuration.Configuration, sources []string) (*configuration.Configuration, error) {
+	config := *current
+	config.FileDiscovery = nil
+	config.SourcesToAnalyzePath = nil
+	for _, source := range sources {
+		if _, err := os.Stat(source); err == nil {
+			config.SourcesToAnalyzePath = append(config.SourcesToAnalyzePath, source)
+		}
+	}
+	if len(config.SourcesToAnalyzePath) == 0 {
 		return nil, nil
 	}
-	baseConfig.SourcesToAnalyzePath = sources
-	// The scopes of the head configuration point at the working tree. The base
-	// version has its own project configuration files, in the worktree, and it
-	// is the one the base metrics must be produced with.
-	if err := baseConfig.ResolveScopes(); err != nil {
+	// The scopes of the head configuration point at the working tree. The other
+	// version has its own project configuration files, next to its sources, and
+	// it is the one its metrics must be produced with.
+	if err := config.ResolveScopes(); err != nil {
 		return nil, err
 	}
-
-	return &baseConfig, nil
+	return &config, nil
 }
 
 func (c *ReviewCommand) evaluateRequirements(files []*pb.File, config *configuration.Configuration) []requirement.RuleOutcome {

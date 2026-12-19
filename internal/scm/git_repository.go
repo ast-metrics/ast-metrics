@@ -162,30 +162,6 @@ func (git *GitRepository) ListAllCommitsSince(since string) ([]Commit, error) {
 	return commits, nil
 }
 
-func (git *GitRepository) Checkout(commit string) error {
-
-	if commit == "" {
-		return fmt.Errorf("commit is empty")
-	}
-
-	// avoid to checkout the same commit
-	currentBranch, err := git.GetCurrentBranch()
-	if err != nil {
-		return err
-	}
-	if currentBranch == commit {
-		return nil
-	}
-
-	cmd := exec.Command("git", "checkout", commit)
-	cmd.Dir = git.Path
-	err = cmd.Run()
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
 // ResolveRef resolves a branch, tag or commit expression to a full SHA.
 func (git *GitRepository) ResolveRef(ref string) (string, error) {
 	if ref == "" {
@@ -259,10 +235,6 @@ func (git *GitRepository) GetCurrentBranch() (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(string(out)), nil
-}
-
-func (git *GitRepository) RestoreFirstBranch() error {
-	return git.Checkout(git.InitialBranch)
 }
 
 // CommonDir is the Git metadata directory shared by all worktrees.
