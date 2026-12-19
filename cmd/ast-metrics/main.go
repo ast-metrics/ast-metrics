@@ -1004,6 +1004,7 @@ uses the configured sources or the current directory.
 Examples
   ast-metrics review --base HEAD
   ast-metrics review --base main src/
+  ast-metrics review -o changes.html
   ast-metrics review --fail-on high --report-markdown review.md
 
 By default, findings do not fail the command. With --fail-on high, medium
@@ -1013,7 +1014,8 @@ or any, incomplete analysis also returns a nonzero exit code.`,
 					&ucli.StringFlag{Name: "base", Usage: "Git branch or commit to compare against (default: origin/main, origin/master, main or master)", Category: "Review"},
 					&ucli.StringFlag{Name: "format", Usage: "Output format: text, markdown or json", Value: "text", Category: "Review"},
 					&ucli.StringFlag{Name: "fail-on", Usage: "Exit with an error at this severity or higher (high, medium, any or never)", Value: "never", Category: "Review"},
-					&ucli.IntFlag{Name: "max-findings", Usage: "Regressions to show in text and Markdown (0 for all)", Value: 5, Category: "Review"},
+					&ucli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Save to a .html, .md, .json, .sarif or .txt file. The HTML page compares the architecture and the functions", Category: "Report"},
+					&ucli.IntFlag{Name: "limit", Aliases: []string{"max-findings"}, Usage: "Regressions to show in text and Markdown (0 for all)", Value: 5, Category: "Review"},
 					&ucli.StringFlag{Name: "report-markdown", Usage: "Write the Markdown report to the given file", Category: "Report"},
 					&ucli.StringFlag{Name: "report-json", Usage: "Write the full JSON report to the given file", Category: "Report"},
 					&ucli.StringFlag{Name: "report-sarif", Usage: "Write regressions as SARIF 2.1.0 to the given file", Category: "Report"},
@@ -1073,7 +1075,8 @@ or any, incomplete analysis also returns a nonzero exit code.`,
 					cmd.BaseRef = c.String("base")
 					cmd.Format = c.String("format")
 					cmd.FailOn = c.String("fail-on")
-					cmd.MaxFindings = c.Int("max-findings")
+					cmd.MaxFindings = c.Int("limit")
+					cmd.Output = c.String("output")
 					cmd.ReportMarkdown = c.String("report-markdown")
 					cmd.ReportJson = c.String("report-json")
 					cmd.ReportSarif = c.String("report-sarif")

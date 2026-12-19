@@ -1,6 +1,28 @@
-# Review: syntax errors, cache and diagnostics
+# Review: output, severity, syntax errors and cache
 
-Use `--max-findings 0` to list every regression. The JSON report also contains the improvements.
+```sh
+ast-metrics review
+ast-metrics review -o changes.html
+ast-metrics review --base main --limit 0 -o review.md
+```
+
+`-o` saves to `.html`, `.md`, `.json`, `.sarif` or `.txt`. The HTML page is the one `ast-metrics arch --since` writes, for the whole repository. The summary still goes to the terminal.
+
+The text shows five regressions, the worst of each file first. Use `--limit 0` to list them all (`--max-findings` still works). The JSON report also contains the improvements.
+
+## How severe is it
+
+Severity measures what the change did, not what it found.
+
+| Cyclomatic complexity of a function | Severity |
+|---|---|
+| goes up by 1 or 2 | low |
+| goes up by 3 to 9 | medium |
+| goes up by 10 or more, or by 3 or more and reaches 25 | high |
+| is 10 to 24 in a new function | medium |
+| is 25 or more in a new function | high |
+
+Increases that leave a function under 10 are not reported. A maintainability index under 65 is high when the change took the file there, or took 10 points off it. Violations of your own rules keep the severity of the rule.
 
 ## When a file cannot be parsed
 

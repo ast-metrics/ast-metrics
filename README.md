@@ -81,7 +81,7 @@ You get up to three places to start, right in your terminal. Add `--detailed` fo
 ast-metrics review
 ```
 
-It compares your branch with its base and reports only new or worsened findings: a new overly complex function, a coupling regression, a class that lost maintainability. Legacy code stays quiet. Unlike AI code reviewers, it is deterministic and free: same code, same verdict, no per-seat pricing. Add `--fail-on=high` when you want it to block the merge, or `--base HEAD` to look only at what you have not committed yet.
+It compares your branch with its base and reports only new or worsened findings: a new overly complex function, a coupling regression, a class that lost maintainability. Legacy code stays quiet. Unlike AI code reviewers, it is deterministic and free: same code, same verdict, no per-seat pricing. The worst damage comes first, with the line to look at. Add `--fail-on=high` when you want it to block the merge, or `--base HEAD` to look only at what you have not committed yet.
 
 ➡️ [Reviewing your changes](https://ast-metrics.dev/getting-started/review-changes/) · [Syntax errors and the local cache](docs/review.md)
 
@@ -109,7 +109,7 @@ It compares your branch with its base and reports only new or worsened findings:
 ```bash
 ast-metrics plan                              # what to refactor first, and why
 ast-metrics impact src/store.go               # what depends on this file, which tests to run
-ast-metrics arch --since main -o changes.html # what your branch did to the architecture
+ast-metrics review -o changes.html            # a page that shows what your branch did
 ```
 
 The last one writes a page you can open offline and send to a reviewer. It shows the import that closes a cycle, the functions that got harder to follow, and the files that usually change along with the ones you touched.

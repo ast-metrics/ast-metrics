@@ -63,6 +63,10 @@ func measure(name string, src []byte) functions {
 	return scores
 }
 
+// Measure scores the functions of a file by name, Class::method for a method.
+// A name declared twice has a nil score. Nil when the file cannot be parsed.
+func Measure(name string, src []byte) map[string]*Score { return measure(name, src) }
+
 // each visits the scored functions of a file. False when it cannot be parsed.
 func each(name string, src []byte, visit func(key string, score *Score)) bool {
 	ad := adapter(name, src)

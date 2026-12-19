@@ -12,7 +12,7 @@ func (r *Result) writeParseErrors(b *strings.Builder, limit int, markdown bool) 
 	b.WriteString("\nCheck the syntax in these files, then run review again. Their metrics were skipped.\n\n")
 	for i, path := range r.ParseErrors {
 		if limit > 0 && i >= limit {
-			fmt.Fprintf(b, "- ... and %d more (use --max-findings 0 to see all)\n", len(r.ParseErrors)-limit)
+			fmt.Fprintf(b, "- ... and %d more (use --limit 0 to see all)\n", len(r.ParseErrors)-limit)
 			break
 		}
 		if markdown {
@@ -36,12 +36,25 @@ func (r *Result) headline() string {
 	case len(r.ParseErrors) > 0:
 		return "Review incomplete · " + counted(len(r.ParseErrors), "file") + " could not be parsed"
 	case len(r.Regressions) > 0:
-		return counted(len(r.Regressions), "regression") + " to review"
+		return counted(len(r.Regressions), "regression") + " to review" + r.spread()
 	case r.Summary.FilesChanged+r.Summary.FilesAdded+r.Summary.FilesDeleted == 0 && len(r.Improvements) == 0:
 		return "No changes found in the files reviewed"
 	default:
 		return "No new or worsened issues found"
 	}
+}
+
+// spread tells over how many files the regressions are, when it says more than
+// their count.
+func (r *Result) spread() string {
+	files := map[string]bool{}
+	for _, f := range r.Regressions {
+		files[f.File] = true
+	}
+	if len(files) < 2 || len(files) == len(r.Regressions) {
+		return ""
+	}
+	return fmt.Sprintf(", in %d files", len(files))
 }
 
 func (r *Result) statsLine() string {
@@ -79,10 +92,7 @@ func (r *Result) breakdown() string {
 }
 
 func (r *Result) writeCycles(b *strings.Builder, limit int, markdown bool) {
-	for i, f := range r.Regressions {
-		if limit > 0 && i >= limit {
-			break
-		}
+	for _, f := range shortlist(r.Regressions, limit) {
 		if len(f.CyclePath) == 0 {
 			continue
 		}

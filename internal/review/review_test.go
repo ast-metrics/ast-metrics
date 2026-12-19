@@ -288,8 +288,8 @@ func TestTextOutputCapsFindings(t *testing.T) {
 	result.Gate = "passed"
 
 	text := result.Text(2)
-	assert.Contains(t, text, "and 1 more")
-	assert.Equal(t, 2, strings.Count(text, "Move one branch"))
+	assert.Contains(t, text, "2 of 3 shown")
+	assert.Equal(t, 2, strings.Count(text, "[MEDIUM]"))
 }
 
 func TestJSONOutputIsComplete(t *testing.T) {
