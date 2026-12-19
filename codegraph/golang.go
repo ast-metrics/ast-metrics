@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -95,8 +96,9 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 	// What a name brings to a file: the files that declare it, and those
 	// that hold a method the file calls of the type it is, or of the types
 	// it returns. A method is called by its name: the files of a type
-	// whose methods the file never names are left out.
-	bring := func(f *goFile, p *goPackage, name string, into map[string]bool) bool {
+	// whose methods the file never names are left out. With methodsOnly, the
+	// files that declare are left out too.
+	reach := func(f *goFile, p *goPackage, name string, into map[string]bool, methodsOnly bool) bool {
 		files := p.declares[name]
 		if len(files) == 0 {
 			return false
@@ -107,8 +109,10 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 		for len(todo) > 0 {
 			at := todo[len(todo)-1]
 			todo = todo[:len(todo)-1]
-			for _, file := range p.declares[at] {
-				into[file] = true
+			if !methodsOnly {
+				for _, file := range p.declares[at] {
+					into[file] = true
+				}
 			}
 			next := append([]string{}, p.returns[at]...)
 			for _, held := range p.methods[at] {
@@ -127,6 +131,9 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 			}
 		}
 		return true
+	}
+	bring := func(f *goFile, p *goPackage, name string, into map[string]bool) bool {
+		return reach(f, p, name, into, false)
 	}
 
 	modules := &goModules{root: root, found: map[string]string{}}
@@ -209,6 +216,59 @@ func refineGo(root string, graph *Graph, testHelpers bool) {
 		}
 		sort.Strings(targets)
 		graph.Imports[rel] = targets
+	}
+
+	// A test calls methods on what a helper of another test file hands it, or
+	// on the fields of a struct declared there, and never writes their type.
+	// The helper does: among the types it names, the methods the test calls.
+	testAt := map[string]*goFile{}
+	for i, rel := range paths[production:] {
+		if f := read[production+i]; f != nil {
+			testAt[rel] = f
+		}
+	}
+	found := map[string][]string{}
+	for _, rel := range paths[production:] {
+		f := testAt[rel]
+		if f == nil {
+			continue
+		}
+		dir := path.Dir(rel)
+		kept := map[string]bool{}
+		for _, at := range testHelpersOf(graph, rel, testAt) {
+			helper := testAt[at]
+			if own := packages[key{dir, helper.name}]; own != nil {
+				for name := range helper.unresolved {
+					reach(f, own, name, kept, true)
+				}
+			}
+			seen := map[key]bool{}
+			for _, to := range graph.Imports[at] {
+				target := of[to]
+				if target == nil {
+					continue
+				}
+				k := key{path.Dir(to), target.name}
+				if seen[k] || k == (key{dir, helper.name}) {
+					continue
+				}
+				seen[k] = true
+				for _, local := range helper.localNames(k.dir, k.name, modules.importPath(k.dir)) {
+					for name := range helper.uses[local] {
+						reach(f, packages[k], name, kept, true)
+					}
+				}
+			}
+		}
+		for to := range kept {
+			found[rel] = append(found[rel], to)
+		}
+	}
+	// Written last: the edges read above are those of each file alone.
+	for rel, more := range found {
+		edges := append(append([]string{}, graph.Imports[rel]...), more...)
+		sort.Strings(edges)
+		graph.Imports[rel] = slices.Compact(edges)
 	}
 }
 

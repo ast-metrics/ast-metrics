@@ -32,3 +32,12 @@ func TestGoFollowsMethodsOfLocalVariables(t *testing.T) {
 		expect(t, graph, map[string][]string{"cart/cart.go": {"cart/total.go"}})
 	}
 }
+
+func TestGoDoesNotMistakeATypeParameterForAType(t *testing.T) {
+	graph := imports(t, map[string]string{
+		"go.mod":        "module example.com/shop\n\ngo 1.22\n",
+		"cart/gen.go":   "package cart\ntype T struct{}\nfunc F[T interface{ total() int }](c T) int {return c.total()}\n",
+		"cart/total.go": "package cart\nfunc(c T) total() int {return 1}\n",
+	})
+	expect(t, graph, map[string][]string{"cart/gen.go": nil})
+}

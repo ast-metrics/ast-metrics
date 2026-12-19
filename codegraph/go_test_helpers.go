@@ -38,3 +38,18 @@ func linkGoTests(graph *Graph, paths []string, files []*goFile) {
 		}
 	}
 }
+
+// testHelpersOf lists the other test files a test reaches by the names it uses.
+func testHelpersOf(graph *Graph, test string, tests map[string]*goFile) []string {
+	seen := map[string]bool{test: true}
+	todo := []string{test}
+	for i := 0; i < len(todo); i++ {
+		for _, to := range graph.Imports[todo[i]] {
+			if tests[to] != nil && !seen[to] {
+				seen[to] = true
+				todo = append(todo, to)
+			}
+		}
+	}
+	return todo[1:]
+}

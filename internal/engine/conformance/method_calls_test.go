@@ -50,7 +50,7 @@ func TestCallsOnCurrentObject(t *testing.T) {
 func TestSelfCallsStayInsideTheirMethod(t *testing.T) {
 	for lang, src := range map[string]string{
 		langPython: "class C:\n    def f(self):\n        def nested():\n            self.hidden()\n        self.client.fetch()\n        return self.reset\n",
-		langRust:   "struct C;\nimpl C { fn f(&self){ let nested = || self.hidden(); self.client.fetch(); let name = self.reset; } fn next(&self) { self.reset(); } }\n",
+		langRust:   "struct C;\nimpl C { fn f(&self){ fn nested(c: &C) { c.hidden(); } self.client.fetch(); let name = self.reset; } fn next(&self) { self.reset(); } }\n",
 	} {
 		t.Run(lang, func(t *testing.T) {
 			file, err := engine.CreateTestFileWithCode(runnerFor(lang), src)
@@ -59,6 +59,28 @@ func TestSelfCallsStayInsideTheirMethod(t *testing.T) {
 			fn := findFunction(file.Stmts, "f", map[*pb.Stmts]bool{})
 			require.NotNil(t, fn)
 			require.Empty(t, fn.MethodCalls)
+		})
+	}
+}
+
+// A closure keeps the object of the method that holds it.
+func TestSelfCallsInsideClosures(t *testing.T) {
+	for lang, src := range map[string]string{
+		langTS:     "class C {\n reset() {}\n f(xs: number[]) { xs.map(x => this.reset()); }\n}\n",
+		langPython: "class C:\n    def f(self, xs):\n        return map(lambda x: self.reset(), xs)\n",
+		langRust:   "struct C;\nimpl C { fn f(&self, xs: Vec<u8>) { xs.iter().for_each(|x| self.reset()); } }\n",
+	} {
+		t.Run(lang, func(t *testing.T) {
+			file, err := engine.CreateTestFileWithCode(runnerFor(lang), src)
+			require.NoError(t, err)
+			require.Empty(t, file.Errors)
+			fn := findFunction(file.Stmts, "f", map[*pb.Stmts]bool{})
+			require.NotNil(t, fn)
+			var got []string
+			for _, call := range fn.MethodCalls {
+				got = append(got, call.Name)
+			}
+			require.Contains(t, got, "this.reset")
 		})
 	}
 }

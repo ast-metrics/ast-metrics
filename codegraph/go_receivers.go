@@ -42,6 +42,10 @@ func (f *goFile) recordLocalMethod(sel *ast.SelectorExpr) {
 		return
 	}
 	receiver := typeName(typ)
+	// A type parameter can take the name of a type of the package.
+	if !namesType(typ) {
+		return
+	}
 	if !f.declares[receiver] {
 		return
 	}
@@ -65,4 +69,20 @@ func madeType(value ast.Expr) ast.Expr {
 		}
 	}
 	return nil
+}
+
+func namesType(expr ast.Expr) bool {
+	switch t := expr.(type) {
+	case *ast.IndexExpr:
+		return namesType(t.X)
+	case *ast.IndexListExpr:
+		return namesType(t.X)
+	case *ast.Ident:
+		if t.Obj == nil {
+			return true
+		}
+		_, ok := t.Obj.Decl.(*ast.TypeSpec)
+		return ok
+	}
+	return false
 }
