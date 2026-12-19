@@ -134,6 +134,11 @@ func TestGoTestSuggestionUsesOnlyLocalPackages(t *testing.T) {
 	require.NoError(t, err)
 	tests := []architecture.ImpactPath{{File: "api/show_test.go"}, {File: "api/list_test.go"}, {File: "root_test.go"}}
 	require.Equal(t, "go test ./api .", goTestCommand(cwd, tests))
+	var many []architecture.ImpactPath
+	for _, dir := range strings.Split("abcdefg", "") {
+		many = append(many, architecture.ImpactPath{File: dir + "/x_test.go"})
+	}
+	require.Equal(t, "go test ./...", goTestCommand(cwd, many))
 	writeIn(t, root, "other/go.mod", "module other")
 	for _, file := range []string{"a;echo/test_test.go", "../other/file_test.go", "other/file_test.go", "a/.../x_test.go", "api/test.py"} {
 		require.Empty(t, goTestCommand(cwd, []architecture.ImpactPath{{File: file}}))

@@ -32,7 +32,7 @@ func goTestCommand(root string, tests []architecture.ImpactPath) string {
 		if seen[dir] {
 			continue
 		}
-		if len(seen) >= 6 || !localGoPackage(root, dir) {
+		if !localGoPackage(root, dir) {
 			return ""
 		}
 		seen[dir] = true
@@ -40,6 +40,10 @@ func goTestCommand(root string, tests []architecture.ImpactPath) string {
 			dir = "./" + dir
 		}
 		args = append(args, dir)
+	}
+	// A longer list is not read: the whole module holds it.
+	if len(seen) > 6 {
+		return "go test ./..."
 	}
 	return strings.Join(args, " ")
 }

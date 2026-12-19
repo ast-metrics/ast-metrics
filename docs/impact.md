@@ -65,8 +65,8 @@ function bodies, so a change to an inferred return type can go unnoticed.
 Use the TypeScript compiler to check compatibility.
 
 Use `--tests-only` for a focused list of suggested tests. From a Go module root,
-`impact` also suggests a `go test` command for up to six affected packages
-within that module. The command includes packages beyond the display limit.
+`impact` also suggests a `go test` command for the affected packages
+within that module, and the whole module beyond six packages.
 
 Tests with shorter dependency paths come first. Among direct matches with
 the same number of uncertain imports, `impact` puts a nearby test with the
