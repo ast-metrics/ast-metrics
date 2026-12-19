@@ -2,8 +2,11 @@ package architecture
 
 import (
 	"fmt"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
@@ -12,8 +15,10 @@ import (
 )
 
 type Plan struct {
-	Files      int            `json:"files"`
-	Candidates int            `json:"candidates"`
+	Files      int `json:"files"`
+	Candidates int `json:"candidates"`
+	// Unmeasured are the files whose functions could not be read.
+	Unmeasured []string       `json:"unmeasured,omitempty"`
 	History    bool           `json:"hasRecentHistory"`
 	Items      []Intervention `json:"items"`
 }
@@ -71,7 +76,13 @@ func (x *Intervention) rank() bool {
 	return true
 }
 
-func RefactoringPlan(dir string, limit int) (*Plan, error) {
+// generated is the mark code generators sign their output with.
+var generated = regexp.MustCompile(`(?m)^\s*(//|#|/?\*|--).*(Code generated .*DO NOT EDIT|@generated)`)
+
+// RefactoringPlan ranks the files under dir. The rest of the repository still
+// counts as importers and tests. skip, given
+// an absolute path, leaves out files the project excludes.
+func RefactoringPlan(dir string, limit int, skip func(string) bool) (*Plan, error) {
 	if limit < 1 {
 		return nil, fmt.Errorf("choose a positive number of suggestions with --limit")
 	}
@@ -97,8 +108,14 @@ func RefactoringPlan(dir string, limit int) (*Plan, error) {
 	}
 	paths := make([]string, 0, len(m.Files))
 	items := map[string]*Intervention{}
+	prefix, err := within(r.Root, dir)
+	if err != nil {
+		return nil, err
+	}
 	for _, f := range m.Files {
-		paths = append(paths, f.Path)
+		if (prefix == "." || strings.HasPrefix(f.Path, prefix+"/")) && (skip == nil || !skip(filepath.Join(r.Root, f.Path))) {
+			paths = append(paths, f.Path)
+		}
 		items[f.Path] = &Intervention{File: f.Path}
 	}
 	for _, f := range g.Files {
@@ -136,7 +153,7 @@ func RefactoringPlan(dir string, limit int) (*Plan, error) {
 			}
 		}
 	}
-	p := &Plan{Files: len(paths), History: len(history) > 0, Items: []Intervention{}}
+	p := &Plan{History: len(history) > 0, Items: []Intervention{}}
 	// Bound the number of source buffers and syntax trees in memory.
 	type job struct {
 		file string
@@ -144,6 +161,12 @@ func RefactoringPlan(dir string, limit int) (*Plan, error) {
 	}
 	jobs := make(chan job)
 	var wg sync.WaitGroup
+	var mu sync.Mutex
+	unmeasured := func(file string) {
+		mu.Lock()
+		p.Unmeasured = append(p.Unmeasured, file)
+		mu.Unlock()
+	}
 	for range min(len(paths), runtime.GOMAXPROCS(0), 4) {
 		wg.Go(func() {
 			for j := range jobs {
@@ -151,7 +174,11 @@ func RefactoringPlan(dir string, limit int) (*Plan, error) {
 				for _, n := range authors[j.file] {
 					x.TopShare = max(x.TopShare, 100*n/x.Commits)
 				}
-				if name, s := complexity.Focus(j.file, j.src); s != nil {
+				name, s, parsed := complexity.Focus(j.file, j.src)
+				if !parsed {
+					unmeasured(j.file)
+				}
+				if s != nil {
 					x.Function, x.Line, x.Cognitive, x.Cyclomatic = name, s.Line, s.Cognitive, s.Cyclomatic
 					for _, step := range s.Steps {
 						if int(step.Points) > x.DecisionPoints {
@@ -162,26 +189,29 @@ func RefactoringPlan(dir string, limit int) (*Plan, error) {
 			}
 		})
 	}
-	var readErr error
+	ours := map[string]bool{}
 	err = r.ReadWorkingFiles(paths, func(file string, src []byte, err error) {
 		if err != nil {
-			readErr = err
+			unmeasured(file)
 			return
 		}
+		if generated.Match(src[:min(len(src), 1024)]) {
+			return
+		}
+		ours[file] = true
 		jobs <- job{file, src}
 	})
 	close(jobs)
 	wg.Wait()
-	for _, x := range items {
-		if x.rank() {
-			p.Items = append(p.Items, *x)
-		}
-	}
 	if err != nil {
 		return nil, err
 	}
-	if readErr != nil {
-		return nil, readErr
+	sort.Strings(p.Unmeasured)
+	p.Files = len(ours) + len(p.Unmeasured)
+	for file := range ours {
+		if x := items[file]; x.rank() {
+			p.Items = append(p.Items, *x)
+		}
 	}
 	sort.Slice(p.Items, func(i, j int) bool {
 		a, b := p.Items[i], p.Items[j]
@@ -207,4 +237,20 @@ func RefactoringPlan(dir string, limit int) (*Plan, error) {
 	p.Candidates = len(p.Items)
 	p.Items = p.Items[:min(len(p.Items), limit)]
 	return p, nil
+}
+
+// within is the path of dir from root, both freed of symbolic links.
+func within(root, dir string) (string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	if abs, err = filepath.EvalSymlinks(abs); err != nil {
+		return "", err
+	}
+	if root, err = filepath.EvalSymlinks(root); err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(root, abs)
+	return filepath.ToSlash(rel), err
 }

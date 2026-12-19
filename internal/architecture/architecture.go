@@ -146,7 +146,7 @@ func changes(r *repo.Repo) []arch.Change {
 	if shallow, err := r.Git_("rev-parse", "--is-shallow-repository"); err != nil || strings.TrimSpace(shallow) == "true" {
 		return nil
 	}
-	out, err := r.Git_("log", fmt.Sprintf("--since=%d", time.Now().Add(-Year).Unix()), "--no-merges", "--name-only", "--format=%x01%aN%x00%aE%x00%B%x00")
+	out, err := r.Git_("log", fmt.Sprintf("--since=%d", time.Now().Add(-Year).Unix()), "--no-merges", "--name-only", "-z", "--format=%x01%aN%x00%aE%x00%B%x00")
 	if err != nil {
 		return nil
 	}
@@ -158,7 +158,7 @@ func changes(r *repo.Repo) []arch.Change {
 		}
 		change := arch.Change{Author: strings.TrimSpace(fields[0])}
 		change.Assisted = Assisted(change.Author, fields[1], fields[2])
-		for _, name := range strings.Split(fields[3], "\n") {
+		for _, name := range strings.FieldsFunc(fields[3], func(r rune) bool { return r == '\n' || r == 0 }) {
 			if name = strings.TrimSpace(name); name != "" {
 				change.Files = append(change.Files, name)
 			}

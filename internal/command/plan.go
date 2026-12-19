@@ -3,11 +3,13 @@ package command
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/ast-metrics/ast-metrics/internal/architecture"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/ast-metrics/ast-metrics/internal/architecture"
+	"github.com/ast-metrics/ast-metrics/internal/file"
 )
 
 type PlanCommand struct {
@@ -26,7 +28,18 @@ func (c PlanCommand) Execute(out io.Writer) error {
 	if format != "text" && format != "markdown" && format != "json" {
 		return fmt.Errorf("choose --format text, markdown or json, or use a .txt, .md or .json file")
 	}
-	p, err := architecture.RefactoringPlan(c.Root, c.Limit)
+	cfg, err := projectSettings("")
+	if err != nil {
+		return err
+	}
+	here, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	if real, err := filepath.EvalSymlinks(here); err == nil {
+		here = real
+	}
+	p, err := architecture.RefactoringPlan(c.Root, c.Limit, file.Excluder(cfg.ExcludePatterns, here))
 	if err != nil {
 		return err
 	}
@@ -71,6 +84,13 @@ func writePlan(b *strings.Builder, p *architecture.Plan, md bool) {
 	fmt.Fprintf(b, "%sRefactoring plan\n\nShowing %d of %d candidates across %d source files.\n", title, len(p.Items), p.Candidates, p.Files)
 	if !p.History {
 		fmt.Fprintln(b, "No recent Git history available. Activity and author concentration are excluded.")
+	}
+	if n := len(p.Unmeasured); n > 0 {
+		fmt.Fprintf(b, "%d files could not be read or parsed, and their functions are not ranked: %s", n, code(p.Unmeasured[0]))
+		if n > 1 {
+			fmt.Fprintf(b, " and %d more", n-1)
+		}
+		fmt.Fprintln(b, ".")
 	}
 	if len(p.Items) == 0 {
 		fmt.Fprintln(b, "No component cycle or measured function reached the selection threshold (5 cognitive or 6 cyclomatic).")

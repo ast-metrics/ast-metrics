@@ -1128,10 +1128,12 @@ Examples
 				Name:  "plan",
 				Usage: "Choose where to refactor first and see why",
 				Description: `Rank functions and imports involved in cycles. Effort estimates are relative.
-Run from the project root.
+Run from the project root. Pass a directory to rank only the files below it.
+Files excluded in your configuration are left out.
 
 Examples
   ast-metrics plan
+  ast-metrics plan src/billing
   ast-metrics plan --limit 5 -o plan.md
   ast-metrics plan --format json`,
 				ArgsUsage: "[directory]",
