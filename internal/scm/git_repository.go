@@ -218,12 +218,19 @@ func (git *GitRepository) AddWorktree(commit string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	checkouts.Lock()
+	defer checkouts.Unlock()
+	if checkouts.interrupted {
+		os.RemoveAll(dir)
+		return "", fmt.Errorf("interrupted")
+	}
 	cmd := exec.Command("git", "worktree", "add", "--detach", "--force", dir, commit)
 	cmd.Dir = git.Path
 	if out, err := cmd.CombinedOutput(); err != nil {
-		os.RemoveAll(dir)
+		_ = git.RemoveWorktree(dir)
 		return "", fmt.Errorf("cannot create git worktree for %q: %s", commit, strings.TrimSpace(string(out)))
 	}
+	checkouts.open[dir] = git
 	return dir, nil
 }
 

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/ast-metrics/ast-metrics/codegraph"
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
@@ -124,6 +125,7 @@ func (c *ReviewCommand) Execute() error {
 	config.FileDiscovery = nil
 	c.Configuration = &config
 
+	defer scm.RemoveWorktreesOnInterrupt()()
 	headFiles, worktree, err := c.prepareComparison(&repository, comparisonPoint)
 	if err != nil {
 		return err
@@ -337,11 +339,51 @@ func reviewCacheDir(repository *scm.GitRepository) string {
 	if err != nil || !filepath.IsAbs(common) || build == "" {
 		return ""
 	}
-	dir := filepath.Join(common, "ast-metrics-review", build)
+	root := filepath.Join(common, reviewCacheName)
+	dir := filepath.Join(root, build)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return ""
 	}
+	pruneReviewCache(root)
 	return dir
+}
+
+// reviewCacheName is the directory of the parsed files, beside git's own data.
+const reviewCacheName = "ast-metrics-review"
+
+const (
+	reviewCacheAge   = 30 * 24 * time.Hour
+	reviewCacheSweep = 24 * time.Hour
+)
+
+// pruneReviewCache drops, at most once a day, the entries written over a month
+// ago, by this build or another. One still in use is simply parsed again.
+func pruneReviewCache(root string) {
+	marker := filepath.Join(root, ".pruned")
+	if info, err := os.Stat(marker); err == nil && time.Since(info.ModTime()) < reviewCacheSweep {
+		return
+	}
+	if err := os.WriteFile(marker, nil, 0600); err != nil {
+		return
+	}
+	now := time.Now()
+	_ = os.Chtimes(marker, now, now)
+	builds, _ := os.ReadDir(root)
+	for _, build := range builds {
+		if !build.IsDir() {
+			continue
+		}
+		dir := filepath.Join(root, build.Name())
+		entries, _ := os.ReadDir(dir)
+		for _, entry := range entries {
+			if info, err := entry.Info(); err == nil && time.Since(info.ModTime()) > reviewCacheAge {
+				_ = os.Remove(filepath.Join(dir, entry.Name()))
+			}
+		}
+		if info, err := build.Info(); err == nil && time.Since(info.ModTime()) > reviewCacheAge {
+			_ = os.Remove(dir) // Only when empty.
+		}
+	}
 }
 
 func (c *ReviewCommand) analyzeBase(worktree, root string) ([]*pb.File, error) {
