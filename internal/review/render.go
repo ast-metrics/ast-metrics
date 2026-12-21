@@ -60,11 +60,20 @@ func (r *Result) spread() string {
 
 // Stats says what was compared, and how many files changed.
 func (r *Result) Stats() string {
+	if r.BaseRef == "" {
+		return r.FileCounts()
+	}
+	return strings.Join(append([]string{"Compared with " + r.BaseRef}, r.fileCounts()...), " · ")
+}
+
+// FileCounts says how many files were modified, added and deleted.
+func (r *Result) FileCounts() string {
+	return strings.Join(r.fileCounts(), " · ")
+}
+
+func (r *Result) fileCounts() []string {
 	s := r.Summary
 	var parts []string
-	if r.BaseRef != "" {
-		parts = append(parts, "Compared with "+r.BaseRef)
-	}
 	if s.FilesChanged > 0 {
 		parts = append(parts, fmt.Sprintf("%d modified", s.FilesChanged))
 	}
@@ -74,7 +83,7 @@ func (r *Result) Stats() string {
 	if s.FilesDeleted > 0 {
 		parts = append(parts, fmt.Sprintf("%d deleted", s.FilesDeleted))
 	}
-	return strings.Join(parts, " · ")
+	return parts
 }
 
 func (r *Result) breakdown() string {

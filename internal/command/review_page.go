@@ -11,7 +11,7 @@ import (
 // file with the worst problem first.
 func findingsPage(result *review.Result) *architecture.Findings {
 	page := &architecture.Findings{
-		Headline: result.Headline(), Stats: result.Stats(), Total: len(result.Regressions),
+		Headline: result.Headline(), Stats: result.FileCounts(), Total: len(result.Regressions),
 		High: result.Summary.High, Medium: result.Summary.Medium, Low: result.Summary.Low,
 		ParseErrors: result.ParseErrors,
 	}
