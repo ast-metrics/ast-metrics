@@ -247,3 +247,56 @@ func TestWhatLandedOnTheBaseIsNotBlamedOnTheBranch(t *testing.T) {
 		t.Fatalf("two named revisions are compared as they are: %+v", exact)
 	}
 }
+
+func TestTraceFollowsABranchThatMergedItsBase(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	t.Setenv("AST_METRICS_ARCHITECTURE_CACHE", "off")
+	root := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatal(string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "-b", "main")
+	write(t, root, "core/money.py", "def zero():\n    return 0\n")
+	write(t, root, "shop/cart.py", "def total():\n    return 1\n")
+	git("add", ".")
+	git("commit", "-qm", "start")
+	git("switch", "-qc", "feature")
+	write(t, root, "shop/cart.py", "from core import money\n\ndef total():\n    return money.zero()\n")
+	git("commit", "-qam", "cart uses money")
+	added := git("rev-parse", "HEAD")
+	git("switch", "-q", "main")
+	write(t, root, "docs/readme.py", "x = 1\n")
+	git("add", ".")
+	git("commit", "-qm", "unrelated")
+	git("switch", "-q", "feature")
+	git("merge", "-q", "--no-edit", "main")
+	write(t, root, "shop/tax.py", "def rate():\n    return 0\n")
+	git("add", ".")
+	git("commit", "-qm", "tax")
+
+	change, err := CheckBetween(root, git("merge-base", "main", "feature"), "feature", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := change.Trace(root); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, f := range change.Facts {
+		if f.From == "shop" && f.To == "core" {
+			found = f.Commit == added
+		}
+	}
+	if !found {
+		t.Fatalf("shop -> core not attributed to %s: %+v", added, change.Facts)
+	}
+}

@@ -30,8 +30,14 @@ func (c *Change) Trace(path string) error {
 	if len(commits) == 0 {
 		return invalid
 	}
+	// A branch that merged its base back in has no first-parent path from
+	// the merge base: replay from where the branch forked. A fact that came
+	// with the merged base is not in the comparison, so it is never claimed.
+	if _, err := r.Git_("merge-base", "--is-ancestor", c.Sha, c.TargetSHA); err != nil {
+		return invalid
+	}
 	parent, err := r.Resolve(commits[0] + "^1")
-	if err != nil || parent != c.Sha {
+	if err != nil {
 		return invalid
 	}
 	type key struct{ dir, from, to, kind string }
