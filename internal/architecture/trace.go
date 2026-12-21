@@ -77,7 +77,7 @@ func (c *Change) Trace(path string) error {
 				if f.Local {
 					continue
 				}
-				if i, ok := wanted[identity(spelled(f))]; ok {
+				if i, ok := wanted[identity(c.localFact(spelled(f)))]; ok {
 					c.Facts[i].Commit = sha
 				}
 			}

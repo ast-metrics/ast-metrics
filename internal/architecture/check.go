@@ -44,6 +44,9 @@ type Change struct {
 	// Copied how many they are.
 	Copies []arch.Paste `json:"copies,omitempty"`
 	Copied int          `json:"copiedLines,omitempty"`
+	// Scope is the directory of the repository the comparison was asked
+	// about, empty for its root. Every name is spelled from there.
+	Scope string `json:"scope,omitempty"`
 }
 
 // Check compares the working tree of the project a path belongs to with a
@@ -71,7 +74,7 @@ func CheckBetween(path, since, to string, withHistory bool) (*Change, error) {
 	if since == "" {
 		since = "HEAD"
 	}
-	change := &Change{Since: since, To: to}
+	change := &Change{Since: since, To: to, Scope: scopeOf(r, path)}
 	if err := change.resolve(r); err != nil {
 		return nil, err
 	}
@@ -88,6 +91,7 @@ func CheckBetween(path, since, to string, withHistory bool) (*Change, error) {
 		change.Scores = complexity.Compare(r, change.Sha, change.TargetSHA, before, after)
 		change.Watch = reviewHistory(r, change.Sha, change.TargetSHA, before, after)
 	}
+	change.localDetails()
 	return change, nil
 }
 
@@ -126,13 +130,13 @@ func (c *Change) compare(base, head *arch.Model) {
 	for _, fact := range arch.Diff(base, head) {
 		// What happens between the files of one directory is the inside of
 		// a component, not the shape of the project.
-		if fact.Local {
+		if fact.Local || wiring(fact) || !c.concerns(fact) {
 			continue
 		}
 		if fact.Kind == arch.Cycle {
 			c.Cycles++
 		}
-		c.Facts = append(c.Facts, spelled(fact))
+		c.Facts = append(c.Facts, c.localFact(spelled(fact)))
 	}
 	switch {
 	case c.Cycles > 0:

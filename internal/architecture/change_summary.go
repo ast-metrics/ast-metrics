@@ -54,8 +54,49 @@ func (c *Change) headline() string {
 	case len(c.Facts) == 0:
 		return "No component changes detected"
 	default:
+		return c.tally()
+	}
+}
+
+// tally counts the facts by kind, the most telling first.
+func (c *Change) tally() string {
+	kinds := []struct{ kind, one, many string }{
+		{arch.Dependency, "new dependency", "new dependencies"},
+		{arch.Component, "new component", "new components"},
+		{arch.Untangled, "cycle broken", "cycles broken"},
+		{arch.Dropped, "dependency removed", "dependencies removed"},
+		{arch.Disappeared, "component removed", "components removed"},
+	}
+	var parts []string
+	for _, k := range kinds {
+		n := 0
+		for _, f := range c.Facts {
+			if f.Kind == k.kind {
+				n++
+			}
+		}
+		if n > 0 {
+			parts = append(parts, count(n, k.one, k.many))
+		}
+	}
+	if len(parts) == 0 {
 		return "No new cycles detected"
 	}
+	parts[0] = strings.ToUpper(parts[0][:1]) + parts[0][1:]
+	return strings.Join(parts, ", ")
+}
+
+// BaseName is the name the base was given, unless it is its commit.
+func (c *Change) BaseName() string { return refName(c.Since, c.Sha) }
+
+// TargetName is the name the target was given, unless it is its commit.
+func (c *Change) TargetName() string { return refName(c.To, c.TargetSHA) }
+
+func refName(name, sha string) string {
+	if len(name) >= 4 && strings.HasPrefix(sha, strings.ToLower(name)) {
+		return ""
+	}
+	return name
 }
 
 // Keep repository-controlled names inside inline code even when a path
