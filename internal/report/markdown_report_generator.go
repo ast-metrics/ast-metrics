@@ -12,6 +12,7 @@ import (
 	"github.com/flosch/pongo2/v5"
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
@@ -27,12 +28,29 @@ var markdownFiltersOnce sync.Once
 type MarkdownReportGenerator struct {
 	// The path where the report will be generated
 	ReportPath string
+	// Translator renders the human-readable labels; nil means English.
+	Translator *i18n.Translator
 }
 
 func NewMarkdownReportGenerator(reportPath string) Reporter {
 	return &MarkdownReportGenerator{
 		ReportPath: reportPath,
 	}
+}
+
+// NewMarkdownReportGeneratorForLanguage builds a Markdown report in lang.
+func NewMarkdownReportGeneratorForLanguage(reportPath, lang string) Reporter {
+	return &MarkdownReportGenerator{
+		ReportPath: reportPath,
+		Translator: i18n.New(lang),
+	}
+}
+
+func (v *MarkdownReportGenerator) translator() *i18n.Translator {
+	if v.Translator == nil {
+		return i18n.Default()
+	}
+	return v.Translator
 }
 
 func (v *MarkdownReportGenerator) Generate(files []*pb.File, projectAggregated analyzer.ProjectAggregated) ([]GeneratedReport, error) {
@@ -78,7 +96,13 @@ func (v *MarkdownReportGenerator) Generate(files []*pb.File, projectAggregated a
 		return nil, err
 	}
 	// Render it, passing projectAggregated and files as context
-	out, err := tpl.Execute(pongo2.Context{"projectAggregated": projectAggregated, "files": files})
+	t := v.translator()
+	out, err := tpl.Execute(pongo2.Context{
+		"projectAggregated": projectAggregated,
+		"files":             files,
+		"lang":              t.Language(),
+		"tr":                func(key string) string { return t.T(key) },
+	})
 	if err != nil {
 		log.Error(err)
 		return nil, err
@@ -104,7 +128,7 @@ func (v *MarkdownReportGenerator) Generate(files []*pb.File, projectAggregated a
 		{
 			Path:        v.ReportPath,
 			Type:        "file",
-			Description: "The markdown report is useful for CI/CD pipelines, displaying the results in a human-readable format.",
+			Description: t.T("report.generated.markdown"),
 			Icon:        "📄",
 		},
 	}

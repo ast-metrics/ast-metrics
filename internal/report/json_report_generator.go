@@ -9,13 +9,15 @@ import (
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
 type JsonReportGenerator struct {
 	ReportPath string
 	// Functions adds a row per function to each file.
-	Functions bool
+	Functions  bool
+	Translator *i18n.Translator
 }
 
 // This factory creates a new JsonReportGenerator
@@ -24,6 +26,21 @@ func NewJsonReportGenerator(ReportPath string, functions bool) Reporter {
 		ReportPath: ReportPath,
 		Functions:  functions,
 	}
+}
+
+func NewJsonReportGeneratorForLanguage(ReportPath string, functions bool, lang string) Reporter {
+	return &JsonReportGenerator{
+		ReportPath: ReportPath,
+		Functions:  functions,
+		Translator: i18n.New(lang),
+	}
+}
+
+func (j *JsonReportGenerator) tr() *i18n.Translator {
+	if j.Translator == nil {
+		return i18n.Default()
+	}
+	return j.Translator
 }
 
 // Generate generates a JSON report
@@ -56,7 +73,7 @@ func (j *JsonReportGenerator) Generate(files []*pb.File, projectAggregated analy
 		{
 			Path:        j.ReportPath,
 			Type:        "file",
-			Description: "The JSON report allows scripts to parse the results programmatically.",
+			Description: j.tr().T("report.generated.json"),
 			Icon:        "📄",
 		},
 	}

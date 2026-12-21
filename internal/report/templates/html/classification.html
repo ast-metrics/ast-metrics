@@ -507,12 +507,11 @@
     
     {% if filteredPredictions|length == 0 %}
     <div class="page-hero animate-fade-in-up">
-        <p class="page-kicker mb-3">Architecture &middot; roles inferred from the code</p>
-        <h1 class="verdict-title">No role could be inferred here.</h1>
+        <p class="page-kicker mb-3">{{ tr("report.html.msg.architecture_roles_inferred_from_the_code")|safe }}</p>
+        <h1 class="verdict-title">{{ tr("report.html.msg.no_role_could_be_inferred_here")|safe }}</h1>
         <p class="verdict-lead mt-4">
-            This view needs a classifier model for the language being analyzed, and none is available yet.
-            Contributions are welcome: adding a model is enough to light this page up.
-            <a href="https://github.com/ast-metrics/ast-metrics/" class="text-blue-600 hover:underline font-medium">See the project on GitHub</a>.
+            {{ tr("report.html.msg.this_view_needs_a_classifier_model_for_the_langu")|safe }}
+            <a href="https://github.com/ast-metrics/ast-metrics/" class="text-blue-600 hover:underline font-medium">{{ tr("report.html.msg.see_the_project_on_github")|safe }}</a>.
         </p>
     </div>
     {% else %}
@@ -530,25 +529,23 @@
 <div class="page-hero animate-fade-in-up mb-6">
     <div class="flex flex-wrap items-start justify-between gap-8">
         <div class="min-w-0">
-            <p class="page-kicker mb-3">Architecture &middot; roles inferred from the code</p>
+            <p class="page-kicker mb-3">{{ tr("report.html.msg.architecture_roles_inferred_from_the_code")|safe }}</p>
             <h1 class="verdict-title max-w-3xl">
                 {{ totalComponents }} components, sorted by the role they play.
-                <span class="verdict-muted block">Read the shape, not the labels.</span>
+                <span class="verdict-muted block">{{ tr("report.html.msg.read_the_shape_not_the_labels")|safe }}</span>
             </h1>
             <p class="verdict-lead mt-4">
-                Each class is assigned a role from how it is written and what it depends on. The roles are
-                inferred statistically, so an individual label can be wrong: what matters is the balance
-                between layers, and the dependencies that cross them the wrong way.
+                {{ tr("report.html.msg.each_class_is_assigned_a_role_from_how_it_is_wri")|safe }}
             </p>
         </div>
         <div class="kpi-strip kpi-strip--divided shrink-0">
             <div>
                 <div class="kpi-value">{{ totalComponents }}</div>
-                <div class="kpi-label">components<br>classified</div>
+                <div class="kpi-label">{{ tr("report.html.msg.components")|safe }}<br>{{ tr("report.html.msg.classified")|safe }}</div>
             </div>
             <div>
                 <div class="kpi-value">{{ groupedByFamily|length }}</div>
-                <div class="kpi-label">architectural<br>families</div>
+                <div class="kpi-label">{{ tr("report.html.msg.architectural")|safe }}<br>{{ tr("report.html.msg.families")|safe }}</div>
             </div>
         </div>
     </div>
@@ -556,9 +553,9 @@
 
 <!-- View switcher -->
 <div class="flex justify-center mb-6">
-    <div class="seg" role="tablist" aria-label="Architecture view">
-        <button role="tab" class="architecture-tab seg-item active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
-        <button role="tab" class="architecture-tab seg-item" data-tab="details" onclick="switchTab('details')">Details by class</button>
+    <div class="seg" role="tablist" aria-label="{{ tr("report.html.msg.architecture_view")|safe }}">
+        <button role="tab" class="architecture-tab seg-item active" data-tab="overview" onclick="switchTab('overview')">{{ tr("report.html.msg.overview")|safe }}</button>
+        <button role="tab" class="architecture-tab seg-item" data-tab="details" onclick="switchTab('details')">{{ tr("report.html.msg.details_by_class")|safe }}</button>
     </div>
 </div>
 
@@ -576,20 +573,20 @@
     <div class="heatmap-controls">
         <label class="radio-label">
             <input type="radio" name="heatmapMode" value="loc" checked onclick="updateHeatmap('loc')">
-            <span>Lines of Code</span>
+            <span>{{ tr("report.html.msg.lines_of_code_2")|safe }}</span>
         </label>
          <label class="radio-label">
             <input type="radio" name="heatmapMode" value="complexity" onclick="updateHeatmap('complexity')">
-            <span>Complexity</span>
+            <span>{{ tr("report.html.msg.complexity")|safe }}</span>
         </label>
         <label class="radio-label">
             <input type="radio" name="heatmapMode" value="commits" onclick="updateHeatmap('commits')">
-            <span>Commits</span>
+            <span>{{ tr("report.html.msg.commits")|safe }}</span>
         </label>
     </div>
     <label class="arrow-toggle">
         <input type="checkbox" id="showArrows" onchange="toggleArrows()">
-        Show all arrows
+        {{ tr("report.html.msg.show_all_arrows")|safe }}
     </label>
     <!-- <button class="control-btn" onclick="exportToPNG()" title="Export as PNG">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -615,7 +612,7 @@
 <div class=" items-center gap-2 text-xs text-slate-500 mb-8 text-center">
     <span class="inline-block h-2.5 w-2.5 rounded-sm bg-slate-400"></span>
     <span>
-      1 square = 1 class, grouped by predicted role
+      {{ tr("report.html.msg.1_square_1_class_grouped_by_predicted_role")|safe }}
     </span>
   </div>
 

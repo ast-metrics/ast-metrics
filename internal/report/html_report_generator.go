@@ -21,6 +21,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/analyzer/classifier"
 	"github.com/ast-metrics/ast-metrics/internal/analyzer/requirement"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 	"github.com/ast-metrics/ast-metrics/internal/ui"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 	"github.com/flosch/pongo2/v5"
@@ -86,6 +87,15 @@ type HtmlReportGenerator struct {
 	// Trends holds, as JSON, what the code weighed at every moment of that
 	// history. Empty, the report has no page of trends.
 	Trends string
+	// Translator renders the report in its language; nil means English.
+	Translator *i18n.Translator
+}
+
+func (v *HtmlReportGenerator) translator() *i18n.Translator {
+	if v.Translator == nil {
+		return i18n.Default()
+	}
+	return v.Translator
 }
 
 // architectureMap is the file of the report that holds the map; the page of
@@ -95,6 +105,14 @@ const architectureMap = "architecture-map.html"
 func NewHtmlReportGenerator(reportPath string) Reporter {
 	return &HtmlReportGenerator{
 		ReportPath: reportPath,
+	}
+}
+
+// NewHtmlReportGeneratorForLanguage builds an HTML report in lang.
+func NewHtmlReportGeneratorForLanguage(reportPath, lang string) Reporter {
+	return &HtmlReportGenerator{
+		ReportPath: reportPath,
+		Translator: i18n.New(lang),
 	}
 }
 
@@ -229,7 +247,7 @@ func (v *HtmlReportGenerator) Generate(files []*pb.File, projectAggregated analy
 	}
 
 	// Write shared linter data file (one copy for all languages, dictionary-encoded)
-	linterJS := buildLinterDataJS(projectAggregated.Evaluation)
+	linterJS := buildLinterDataJSWithTranslator(projectAggregated.Evaluation, v.translator())
 	if err := os.WriteFile(fmt.Sprintf("%s/linters.js", dataDir), []byte(linterJS), 0644); err != nil {
 		return nil, err
 	}
@@ -248,6 +266,7 @@ func (v *HtmlReportGenerator) prepareScopeData(scope scopeDef, files []*pb.File)
 	// Build risks
 	cd.risksByPath = map[string][]riskItemForTpl{}
 	ra := analyzer.NewRiskAnalyzer()
+	tr := v.translator()
 	for _, f := range files {
 		if !scope.keeps(f) {
 			continue
@@ -256,7 +275,14 @@ func (v *HtmlReportGenerator) prepareScopeData(scope scopeDef, files []*pb.File)
 		if len(items) > 0 {
 			converted := make([]riskItemForTpl, 0, len(items))
 			for _, it := range items {
-				converted = append(converted, riskItemForTpl{ID: it.ID, Title: it.Title, Severity: it.Severity, Details: it.Details})
+				title, details := it.Title, it.Details
+				if it.TitleKey != "" {
+					title = tr.T(it.TitleKey)
+				}
+				if it.DetailsKey != "" {
+					details = tr.T(it.DetailsKey, it.DetailsParams)
+				}
+				converted = append(converted, riskItemForTpl{ID: it.ID, Title: title, Severity: it.Severity, Details: details})
 			}
 			cd.risksByPath[f.Path] = converted
 		}
@@ -419,7 +445,7 @@ func (v *HtmlReportGenerator) generatePages(baseTemplateDir string, scopeDefs []
 		{
 			Path:        v.ReportPath,
 			Type:        "html",
-			Description: "The HTML reports allow you to visualize the metrics of your project in a web browser.",
+			Description: v.translator().T("report.generated.html"),
 			Icon:        "📊",
 		},
 	}
@@ -646,6 +672,10 @@ func buildRisksJSON(risksByPath map[string][]riskItemForTpl, dict *StringDiction
 // representation of linter errors and successes.
 // Format: window.__AST_LINTERS__={d:{hash:string,...},e:[[ruleHash,sevHash,fileHash,msg],...],s:[[ruleHash,sevHash,fileHash,msg],...]}
 func buildLinterDataJS(eval *requirement.EvaluationResult) string {
+	return buildLinterDataJSWithTranslator(eval, i18n.Default())
+}
+
+func buildLinterDataJSWithTranslator(eval *requirement.EvaluationResult, tr *i18n.Translator) string {
 	dict := NewStringDictionary()
 	encodeOutcomes := func(outcomes []requirement.RuleOutcome) string {
 		if len(outcomes) == 0 {
@@ -660,7 +690,7 @@ func buildLinterDataJS(eval *requirement.EvaluationResult) string {
 			ruleHash := dict.Add(o.Rule)
 			sevHash := dict.Add(string(o.Severity))
 			fileHash := dict.Add(o.File)
-			msgBytes, _ := json.Marshal(o.Message)
+			msgBytes, _ := json.Marshal(localizeRuleMessage(tr, o.Message))
 			fmt.Fprintf(&b, "[%q,%q,%q,%s]", ruleHash, sevHash, fileHash, msgBytes)
 		}
 		b.WriteString("]")
@@ -1011,6 +1041,8 @@ func (v *HtmlReportGenerator) GenerateScopePage(template string, scope scopeDef,
 	dataScriptPath := fmt.Sprintf("data/data_%s.js", scope.DataKey)
 	linterScriptPath := "data/linters.js"
 
+	t := v.translator()
+
 	// The scope switcher needs every scope, with the current one flagged
 	scopesForTemplate := make([]scopeForTemplate, 0, len(scopes))
 	hasDirectoryScopes := false
@@ -1018,13 +1050,37 @@ func (v *HtmlReportGenerator) GenerateScopePage(template string, scope scopeDef,
 		if s.Kind == scopeKindDirectory {
 			hasDirectoryScopes = true
 		}
+		label := s.Label
+		if s.Kind == scopeKindAll {
+			label = t.T("report.scope.all_languages")
+		}
 		scopesForTemplate = append(scopesForTemplate, scopeForTemplate{
 			Kind:      s.Kind,
-			Label:     s.Label,
+			Label:     label,
 			Suffix:    s.Suffix,
 			FileCount: s.FileCount,
 			IsActive:  s.Suffix == scope.Suffix,
 		})
+	}
+	scopeLabel := scope.Label
+	if scope.Kind == scopeKindAll {
+		scopeLabel = t.T("report.scope.all_languages")
+	}
+
+	issueLabels := map[string]string{}
+	issueTips := map[string]string{}
+	for _, kind := range issueOrder {
+		issueLabels[kind] = t.T("report.community.issue." + kind + ".label")
+		issueTips[kind] = t.T("report.community.issue." + kind + ".tip")
+	}
+	findingLabels := map[string]string{}
+	findingTips := map[string]string{}
+	for _, kind := range []string{
+		"cycle", "shared", "shared-leak", "split", "spread", "layered", "bridge",
+		"exposed", "history-crossed", "history-loose", "ownership-split", "ownership-scattered",
+	} {
+		findingLabels[kind] = t.T("report.community.finding." + kind + ".label")
+		findingTips[kind] = t.T("report.community.finding." + kind + ".tip")
 	}
 
 	out, err := tpl.Execute(pongo2.Context{
@@ -1039,14 +1095,33 @@ func (v *HtmlReportGenerator) GenerateScopePage(template string, scope scopeDef,
 		"linterScriptPath":       linterScriptPath,
 		"classificationFamilies": classifier.ClassificationFamilies,
 		"scopeSuffix":            scope.Suffix,
-		"scopeLabel":             scope.Label,
+		"scopeLabel":             scopeLabel,
 		"scopeKind":              scope.Kind,
-		"scopes":                 scopesForTemplate,
-		"hasDirectoryScopes":     hasDirectoryScopes,
-		"hasArchitecture":        v.Architecture != "",
-		"hasTrends":              v.Trends != "",
-		"trendsJSON":             v.Trends,
-		"architectureMap":        architectureMap,
+		"issueLabels":            issueLabels,
+		"issueTips":              issueTips,
+		"findingLabels":          findingLabels,
+		"findingTips":            findingTips,
+		"communityMapSVG":        communityMapSVGForLanguage(scope.View.Community, t),
+		"communityBlocksSVG":     communityBlocksSVGForLanguage(scope.View.Community, t),
+		"communityLayersJSON":    communityMapLayersJSONForLanguage(scope.View.Community, scope.View.ConcernedFiles, t),
+		"lang":                   t.Language(),
+		"i18nJSON":               t.ExportJSON("report.html.js."),
+		"tr": func(key string, args ...any) string {
+			if len(args) == 0 {
+				return t.T(key)
+			}
+			params := make(map[string]any, len(args))
+			for i, arg := range args {
+				params[fmt.Sprint(i+1)] = arg
+			}
+			return t.T(key, params)
+		},
+		"scopes":             scopesForTemplate,
+		"hasDirectoryScopes": hasDirectoryScopes,
+		"hasArchitecture":    v.Architecture != "",
+		"hasTrends":          v.Trends != "",
+		"trendsJSON":         v.Trends,
+		"architectureMap":    architectureMap,
 	})
 	if err != nil {
 		log.Error(err)

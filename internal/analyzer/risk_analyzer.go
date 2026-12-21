@@ -5,11 +5,13 @@ import (
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer/risk"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
 type RiskAnalyzer struct {
-	detectors []risk.Detector
+	detectors  []risk.Detector
+	translator *i18n.Translator
 }
 
 func NewRiskAnalyzer() *RiskAnalyzer {
@@ -19,6 +21,20 @@ func NewRiskAnalyzer() *RiskAnalyzer {
 		&risk.TooManyResponsibilityDetector{},
 		&risk.TooManyEfferentCouplingDetector{},
 	}}
+}
+
+// WithTranslator sets the language of the suggestion prose. It returns the
+// analyzer so it can be chained.
+func (v *RiskAnalyzer) WithTranslator(tr *i18n.Translator) *RiskAnalyzer {
+	v.translator = tr
+	return v
+}
+
+func (v *RiskAnalyzer) tr() *i18n.Translator {
+	if v.translator == nil {
+		return i18n.Default()
+	}
+	return v.translator
 }
 
 // Detects risks for a single file using simple detectors.
@@ -111,6 +127,7 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 	}
 
 	// Build suggestions for Combined and per language
+	tr := v.tr()
 	build := func(agg Aggregated) []Suggestion {
 		sugs := make([]Suggestion, 0)
 		seen := make(map[string]bool)
@@ -128,10 +145,10 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 				msg := "Refactor hotspot: " + f.Path
 				if !seen[msg] {
 					sugs = append(sugs, Suggestion{
-						Summary:             "Refactor hotspot",
+						Summary:             tr.T("report.suggestion.hotspot.summary"),
 						Location:            f.Path,
-						Why:                 "High combined risk and frequent changes (>= 3 commits)",
-						DetailedExplanation: "This file exhibits both complexity and change frequency. Focus refactoring on complex or frequently modified parts, add tests, and reduce cyclomatic complexity.",
+						Why:                 tr.T("report.suggestion.hotspot.why"),
+						DetailedExplanation: tr.T("report.suggestion.hotspot.detail"),
 					})
 					seen[msg] = true
 				}
@@ -146,10 +163,10 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 					msg := "Improve maintainability of " + name
 					if !seen[msg] {
 						sugs = append(sugs, Suggestion{
-							Summary:             "Improve maintainability",
+							Summary:             tr.T("report.suggestion.maintainability.summary"),
 							Location:            name,
-							Why:                 "Maintainability Index below 65",
-							DetailedExplanation: "Refactor long methods, reduce nesting, and enhance cohesion. Consider splitting responsibilities and improving naming and tests.",
+							Why:                 tr.T("report.suggestion.maintainability.why"),
+							DetailedExplanation: tr.T("report.suggestion.maintainability.detail"),
 						})
 						seen[msg] = true
 					}
@@ -161,10 +178,10 @@ func (v *RiskAnalyzer) Analyze(project ProjectAggregated) {
 					msg := "Split complex functions in " + f.Path
 					if !seen[msg] {
 						sugs = append(sugs, Suggestion{
-							Summary:             "Split complex functions",
+							Summary:             tr.T("report.suggestion.complex.summary"),
 							Location:            f.Path,
-							Why:                 "Cyclomatic complexity > 50 with frequent changes (>= 3 commits)",
-							DetailedExplanation: "Identify the most complex functions and extract smaller, well-named functions. Aim to reduce decision points and increase readability.",
+							Why:                 tr.T("report.suggestion.complex.why"),
+							DetailedExplanation: tr.T("report.suggestion.complex.detail"),
 						})
 						seen[msg] = true
 					}

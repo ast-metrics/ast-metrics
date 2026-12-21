@@ -15,8 +15,8 @@
 
         <!-- Header -->
         <div class="flex items-center justify-between px-5 pt-5 pb-3">
-            <h2 class="card-title text-base">Files</h2>
-            <button @click="toggle()" aria-label="Close the file explorer"
+            <h2 class="card-title text-base">{{ tr("report.html.msg.files")|safe }}</h2>
+            <button @click="toggle()" aria-label="{{ tr("report.html.msg.close_the_file_explorer")|safe }}"
                     class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-600 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -31,8 +31,8 @@
                      class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
-                <input type="search" x-model.debounce.200ms="query" aria-label="Search a file"
-                       placeholder="Search a file"
+                <input type="search" x-model.debounce.200ms="query" aria-label="{{ tr("report.html.msg.search_a_file")|safe }}"
+                       placeholder="{{ tr("report.html.msg.search_a_file")|safe }}"
                        class="w-full bg-slate-50 border border-slate-200 rounded-full pl-10 pr-3 py-2 text-sm
                               placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500
                               focus:border-transparent focus:bg-white transition-colors">
@@ -41,12 +41,12 @@
 
         <!-- Scope: everything, or only files carrying a risk -->
         <div class="px-5 pb-3">
-            <div class="seg w-full" role="tablist" aria-label="Filter files">
+            <div class="seg w-full" role="tablist" aria-label="{{ tr("report.html.msg.filter_files")|safe }}">
                 <button role="tab" class="seg-item flex-1 text-center" :class="onlyAtRisk ? '' : 'seg-item--active'"
-                        :aria-selected="onlyAtRisk ? 'false' : 'true'" @click="onlyAtRisk = false">All</button>
+                        :aria-selected="onlyAtRisk ? 'false' : 'true'" @click="onlyAtRisk = false">{{ tr("report.html.msg.all")|safe }}</button>
                 <button role="tab" class="seg-item flex-1 text-center" :class="onlyAtRisk ? 'seg-item--active' : ''"
                         :aria-selected="onlyAtRisk ? 'true' : 'false'" @click="onlyAtRisk = true">
-                    At risk <span class="text-slate-600 font-normal" x-text="atRiskCount"></span>
+                    {{ tr("report.html.msg.at_risk")|safe }} <span class="text-slate-600 font-normal" x-text="atRiskCount"></span>
                 </button>
             </div>
         </div>
@@ -83,30 +83,30 @@
                         <span class="font-mono text-xs truncate" x-text="n.name" :title="n.path"></span>
                         <span x-show="n.file && n.file.isTest"
                               class="shrink-0 px-1 py-px rounded text-[10px] font-medium leading-tight"
-                              :class="n.file && selectedPath === n.file.path ? 'bg-white/20 text-white' : 'bg-violet-50 text-violet-600'">test</span>
+                              :class="n.file && selectedPath === n.file.path ? 'bg-white/20 text-white' : 'bg-violet-50 text-violet-600'">{{ tr("report.html.msg.test")|safe }}</span>
                     </button>
                 </div>
             </template>
 
             <p x-show="!visibleNodes.length" class="text-xs text-slate-500 text-center py-8">
-                <span x-show="query">No file matches <span class="font-medium" x-text="query"></span>.</span>
-                <span x-show="!query && onlyAtRisk">No file carries a risk.</span>
+                <span x-show="query">{{ tr("report.html.msg.no_file_matches")|safe }} <span class="font-medium" x-text="query"></span>.</span>
+                <span x-show="!query && onlyAtRisk">{{ tr("report.html.msg.no_file_carries_a_risk")|safe }}</span>
             </p>
         </div>
 
         <!-- Legend -->
         <div class="px-5 py-3 border-t border-slate-100 flex items-center gap-4 text-[11px] text-slate-500">
-            <span class="flex items-center gap-1.5"><span class="dot sev-good"></span> clean</span>
-            <span class="flex items-center gap-1.5"><span class="dot sev-warn"></span> some risks</span>
-            <span class="flex items-center gap-1.5"><span class="dot sev-bad"></span> many risks</span>
+            <span class="flex items-center gap-1.5"><span class="dot sev-good"></span> {{ tr("report.html.msg.clean")|safe }}</span>
+            <span class="flex items-center gap-1.5"><span class="dot sev-warn"></span> {{ tr("report.html.msg.some_risks")|safe }}</span>
+            <span class="flex items-center gap-1.5"><span class="dot sev-bad"></span> {{ tr("report.html.msg.many_risks")|safe }}</span>
         </div>
     </div>
 
     <!-- FAB toggle -->
     <button x-show="!open" x-transition @click="toggle()"
             class="fixed bottom-6 right-6 z-50 w-12 h-12 bg-slate-800 hover:bg-slate-900 text-white rounded-full shadow-lg flex items-center justify-center transition-colors"
-            title="Browse files (Ctrl+B)"
-            aria-label="Browse files">
+            title="{{ tr("report.html.msg.browse_files_ctrl_b")|safe }}"
+            aria-label="{{ tr("report.html.msg.browse_files")|safe }}">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
         </svg>

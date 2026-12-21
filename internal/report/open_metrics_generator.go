@@ -6,21 +6,37 @@ import (
 	"os"
 	"time"
 
-	"github.com/bsm/openmetrics"
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 	pb "github.com/ast-metrics/ast-metrics/pb"
+	"github.com/bsm/openmetrics"
 )
 
 type OpenMetricsReportGenerator struct {
 	// The path where the report will be generated
 	ReportPath string
+	Translator *i18n.Translator
 }
 
 func NewOpenMetricsReportGenerator(reportPath string) Reporter {
 	return &OpenMetricsReportGenerator{
 		ReportPath: reportPath,
 	}
+}
+
+func NewOpenMetricsReportGeneratorForLanguage(reportPath, lang string) Reporter {
+	return &OpenMetricsReportGenerator{
+		ReportPath: reportPath,
+		Translator: i18n.New(lang),
+	}
+}
+
+func (v *OpenMetricsReportGenerator) tr() *i18n.Translator {
+	if v.Translator == nil {
+		return i18n.Default()
+	}
+	return v.Translator
 }
 
 func (v *OpenMetricsReportGenerator) Generate(files []*pb.File, projectAggregated analyzer.ProjectAggregated) ([]GeneratedReport, error) {
@@ -138,7 +154,7 @@ func (v *OpenMetricsReportGenerator) Generate(files []*pb.File, projectAggregate
 		{
 			Path:        v.ReportPath,
 			Type:        "file",
-			Description: "The openmetrics report allows to monitor the project with prometheus, or with specific tools that can read openmetrics format (like Gitlab CI).",
+			Description: v.tr().T("report.generated.openmetrics"),
 			Icon:        "📄",
 		},
 	}

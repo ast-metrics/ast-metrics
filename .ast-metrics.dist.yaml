@@ -1,5 +1,7 @@
 sources:
   - ./internal
+# Language of the human-readable reports: en (default) or zh-CN.
+# language: en
 exclude: []
 reports:
   html: ./build/report

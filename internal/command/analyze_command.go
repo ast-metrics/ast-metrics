@@ -150,6 +150,7 @@ func (v *AnalyzeCommand) Execute() error {
 
 	// Start aggregating results
 	aggregator := analyzer.NewAggregator(allResults, v.gitSummaries)
+	aggregator.WithTranslator(v.Configuration.Translator())
 	aggregator.WithAggregateAnalyzer(Activity.NewBusFactor())
 	// Per-directory views of the HTML report: one scope per analyzed path
 	aggregator.WithAnalyzedPaths(v.Configuration.SourcesToAnalyzePath)
@@ -251,7 +252,7 @@ func (v *AnalyzeCommand) Execute() error {
 	// an analysis always produces something readable. The dashboard replaces it
 	// when it is on.
 	if !v.isInteractive && v.Configuration.Reports.HasSummary() {
-		summary := report.NewSummaryReportGenerator(os.Stdout)
+		summary := report.NewSummaryReportGeneratorForLanguage(os.Stdout, v.Configuration.Language)
 		if _, err := summary.Generate(allResults, projectAggregated); err != nil {
 			cli.PrintError("Cannot print the summary: " + err.Error())
 		}

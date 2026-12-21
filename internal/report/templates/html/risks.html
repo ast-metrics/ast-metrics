@@ -1,11 +1,11 @@
 {% extends "layout.html" %}
 
 {% block title %}
-    Suggestions
+    {{ tr("report.html.risks.title")|safe }}
 {% endblock %}
 
 {% block pageTitle %}
-    AST Metrics - Suggestions
+    {{ tr("report.html.risks.page_title")|safe }}
 {% endblock %}
 
 {% block content %}
@@ -23,64 +23,60 @@
     <div class="flex flex-wrap items-start justify-between gap-8">
         <div class="min-w-0">
             <p class="page-kicker mb-3">
-                {{ currentView.ConcernedFiles|length }} files
+                {{ currentView.ConcernedFiles|length }} {{ tr("report.html.js.index.files")|safe }}
                 {% if scopeKind != "all" %} · {{ scopeLabel }}{% endif %}
             </p>
             {% if nbObservations > 0 %}
             <h1 class="verdict-title">
-                {{ nbObservations }} observation{% if nbObservations > 1 %}s{% endif %} came out of the measurements.<br>
-                <span class="verdict-muted">{{ nbEntries }} components are listed below, densest files first.</span>
+                {{ nbObservations }} {% if nbObservations == 1 %}{{ tr("report.html.risks.observation_one")|safe }}{% else %}{{ tr("report.html.risks.observation_many")|safe }}{% endif %} {{ tr("report.html.risks.came_out")|safe }}<br>
+                <span class="verdict-muted">{{ nbEntries }} {% if nbEntries == 1 %}{{ tr("report.html.risks.component_one")|safe }}{% else %}{{ tr("report.html.risks.component_many")|safe }}{% endif %}</span>
             </h1>
             <p class="verdict-lead mt-4">
-                Each observation names a place in the code and the measurement that singled it out:
-                a coupling ratio, a cohesion figure, a boundary crossing. Nothing here is a verdict on
-                the code, and the order is not a queue of work.
+                {{ tr("report.html.msg.each_observation_names_a_place_in_the_code_and_t")|safe }}
             </p>
             {% else %}
             <h1 class="verdict-title">
-                Nothing crossed the measured thresholds.<br>
-                <span class="verdict-muted">{{ nbEntries }} components are still listed below, densest files first.</span>
+                {{ tr("report.html.msg.nothing_crossed_the_measured_thresholds")|safe }}<br>
+                <span class="verdict-muted">{{ nbEntries }} {{ tr("report.html.risks.component_still")|safe }}</span>
             </h1>
             <p class="verdict-lead mt-4">
-                Coupling, cohesion and module boundaries all stayed within the thresholds the heuristics
-                look at. The table below still describes where the code is dense, so you can see the shape
-                of the project.
+                {{ tr("report.html.msg.coupling_cohesion_and_module_boundaries_all_stay")|safe }}
             </p>
             {% endif %}
         </div>
         <div class="kpi-strip kpi-strip--divided shrink-0">
             <div>
                 <div class="kpi-value">{{ nbEntries }}</div>
-                <div class="kpi-label">components listed</div>
+                <div class="kpi-label">{{ tr("report.html.msg.components_listed")|safe }}</div>
             </div>
             {% if nbCoupling > 0 %}
             <div>
                 <div class="kpi-value">{{ nbCoupling }}</div>
-                <div class="kpi-label">on coupling</div>
+                <div class="kpi-label">{{ tr("report.html.msg.on_coupling")|safe }}</div>
             </div>
             {% endif %}
             {% if nbPurity > 0 %}
             <div>
                 <div class="kpi-value">{{ nbPurity }}</div>
-                <div class="kpi-label">on mixed concerns</div>
+                <div class="kpi-label">{{ tr("report.html.msg.on_mixed_concerns")|safe }}</div>
             </div>
             {% endif %}
             {% if nbBoundary > 0 %}
             <div>
                 <div class="kpi-value">{{ nbBoundary }}</div>
-                <div class="kpi-label">on shared classes</div>
+                <div class="kpi-label">{{ tr("report.html.msg.on_shared_classes")|safe }}</div>
             </div>
             {% endif %}
             {% if nbOther > 0 %}
             <div>
                 <div class="kpi-value">{{ nbOther }}</div>
-                <div class="kpi-label">on single files</div>
+                <div class="kpi-label">{{ tr("report.html.msg.on_single_files")|safe }}</div>
             </div>
             {% endif %}
             {% if nbObservations == 0 %}
             <div>
                 <div class="kpi-value">0</div>
-                <div class="kpi-label">observations</div>
+                <div class="kpi-label">{{ tr("report.html.msg.observations_3")|safe }}</div>
             </div>
             {% endif %}
         </div>
@@ -94,16 +90,15 @@
 <div class="space-y-6">
 
     <!-- What the measurements singled out -->
-    {% include "partials/suggestions.html" with suggestions=currentView.Suggestions title="What the measurements singled out" subtitle="Places where a measured threshold was crossed, with the figure behind it." emptyText="No measured threshold was crossed." %}
+    {% include "partials/suggestions.html" with suggestions=currentView.Suggestions %}
 
     <!-- Where the code is dense -->
     <div class="soft-card animate-fade-in-up stagger-2">
         <div class="flex items-start justify-between gap-4 mb-4">
             <div>
-                <h2 class="card-title">Where the code is dense</h2>
+                <h2 class="card-title">{{ tr("report.html.msg.where_the_code_is_dense")|safe }}</h2>
                 <p class="card-sub">
-                    Grouped by file, files that accumulate the most complexity and change history first.
-                    Click any column header to sort on it instead.
+                    {{ tr("report.html.msg.grouped_by_file_files_that_accumulate_the_most_c")|safe }}
                 </p>
             </div>
         </div>

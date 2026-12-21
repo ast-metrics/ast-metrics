@@ -11,6 +11,7 @@ import (
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
 	requirement "github.com/ast-metrics/ast-metrics/internal/analyzer/requirement"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
@@ -24,7 +25,7 @@ type sarifLog struct {
 }
 
 type sarifRun struct {
-	Tool    sarifTool     `json:"tool"`
+	Tool sarifTool `json:"tool"`
 	// Written even when empty: without it a run reads as one that computed no
 	// result, not as one that found nothing, and the alerts stay open.
 	Results []sarifResult `json:"results"`
@@ -90,11 +91,23 @@ type sarifRegion struct {
 type SarifReportGenerator struct {
 	ReportPath string
 	// MaxLevel caps the SARIF level of every result and rule. Empty means no cap.
-	MaxLevel string
+	MaxLevel   string
+	Translator *i18n.Translator
 }
 
 func NewSarifReportGenerator(reportPath string, maxLevel string) Reporter {
 	return &SarifReportGenerator{ReportPath: reportPath, MaxLevel: maxLevel}
+}
+
+func NewSarifReportGeneratorForLanguage(reportPath, maxLevel, lang string) Reporter {
+	return &SarifReportGenerator{ReportPath: reportPath, MaxLevel: maxLevel, Translator: i18n.New(lang)}
+}
+
+func (g *SarifReportGenerator) tr() *i18n.Translator {
+	if g.Translator == nil {
+		return i18n.Default()
+	}
+	return g.Translator
 }
 
 func (g *SarifReportGenerator) Generate(files []*pb.File, projectAggregated analyzer.ProjectAggregated) ([]GeneratedReport, error) {
@@ -116,7 +129,7 @@ func (g *SarifReportGenerator) Generate(files []*pb.File, projectAggregated anal
 		{
 			Path:        g.ReportPath,
 			Type:        "file",
-			Description: "SARIF report of requirement violations",
+			Description: g.tr().T("report.generated.sarif"),
 			Icon:        "📄",
 		},
 	}
@@ -144,7 +157,7 @@ func writeSarifFile(reportPath string, outcomes []requirement.RuleOutcome, maxLe
 		Version: "2.1.0",
 		Runs: []sarifRun{
 			{
-				Tool: sarifTool{Driver: sarifDriver{Name: "ast-metrics", InformationURI: "https://github.com/ast-metrics/ast-metrics"}},
+				Tool:    sarifTool{Driver: sarifDriver{Name: "ast-metrics", InformationURI: "https://github.com/ast-metrics/ast-metrics"}},
 				Results: make([]sarifResult, 0, len(outcomes)),
 			},
 		},

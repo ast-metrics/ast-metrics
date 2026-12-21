@@ -21,11 +21,10 @@ AST Metrics - Explorer
           <path stroke-linecap="round" stroke-linejoin="round"
             d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.564 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
         </svg>
-        <h1 class="verdict-title" style="font-size: 1.5rem;">Pick a file to read it.</h1>
+        <h1 class="verdict-title" style="font-size: 1.5rem;">{{ tr("report.html.msg.pick_a_file_to_read_it")|safe }}</h1>
         <p class="verdict-lead mt-3 mx-auto" style="max-width: 46ch;">
-          Choose any file in the <strong>Files</strong> explorer to see how easy it is to maintain, what it talks to and
-          what lives inside it. Press <span class="whitespace-nowrap"><code class="ident">Ctrl</code> + <code
-              class="ident">B</code></span> if the file panel is closed.
+          {{ tr("report.html.msg.choose_any_file_in_the")|safe }} <strong>{{ tr("report.html.msg.files")|safe }}</strong> {{ tr("report.html.msg.explorer_to_see_how_easy_it_is_to_maintain_what_")|safe }} <span class="whitespace-nowrap"><code class="ident">{{ tr("report.html.msg.ctrl")|safe }}</code> + <code
+              class="ident">B</code></span> {{ tr("report.html.msg.if_the_file_panel_is_closed")|safe }}
         </p>
       </div>
     </template>
@@ -49,7 +48,7 @@ AST Metrics - Explorer
                 <path
                   d="M12.75 6.75a.75.75 0 0 0-1.5 0v6a.75.75 0 0 0 1.5 0zM12 16.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z" />
               </svg>
-              Reading guide
+              {{ tr("report.html.msg.reading_guide")|safe }}
             </button>
           </div>
         </div>
@@ -64,9 +63,9 @@ AST Metrics - Explorer
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in-up stagger-2">
           <div class="stat-tile">
             <div class="stat-tile-label">
-              <span>Ease of maintenance
+              <span>{{ tr("report.html.msg.ease_of_maintenance")|safe }}
                 <span tabindex="0" class="text-gray-300 text-xs"
-                  data-tip="Maintainability index, from 0 to 128. It mixes size, complexity and comments. Above 85 the code reads without effort.">ⓘ</span>
+                  data-tip="{{ tr("report.html.msg.maintainability_index_from_0_to_128_it_mixes_siz")|safe }}">ⓘ</span>
               </span>
               <span class="dot" :class="'sev-' + miLevel"></span>
             </div>
@@ -79,9 +78,9 @@ AST Metrics - Explorer
 
           <div class="stat-tile">
             <div class="stat-tile-label">
-              <span>Decision paths
+              <span>{{ tr("report.html.msg.decision_paths")|safe }}
                 <span tabindex="0" class="text-gray-300 text-xs"
-                  data-tip="Cyclomatic complexity: how many independent routes run through the code. Every route is one more case to test.">ⓘ</span>
+                  data-tip="{{ tr("report.html.msg.cyclomatic_complexity_how_many_independent_route")|safe }}">ⓘ</span>
               </span>
               <span class="dot" :class="'sev-' + cycloLevel"></span>
             </div>
@@ -96,9 +95,9 @@ AST Metrics - Explorer
 
           <div class="stat-tile">
             <div class="stat-tile-label">
-              <span>Responsibilities
+              <span>{{ tr("report.html.msg.responsibilities")|safe }}
                 <span tabindex="0" class="text-gray-300 text-xs"
-                  data-tip="LCOM4: how many groups of methods never touch the same data. Two groups in one class usually means two classes.">ⓘ</span>
+                  data-tip="{{ tr("report.html.msg.lcom4_how_many_groups_of_methods_never_touch_the")|safe }}">ⓘ</span>
               </span>
               <span class="dot" :class="'sev-' + lcomLevel"></span>
             </div>
@@ -106,14 +105,14 @@ AST Metrics - Explorer
             <div class="meter">
               <div class="meter-fill" :class="'sev-' + lcomLevel" :style="`width: ${lcomPct}%`"></div>
             </div>
-            <div class="stat-tile-target">ideal 1 group</div>
+            <div class="stat-tile-target">{{ tr("report.html.msg.ideal_1_group")|safe }}</div>
           </div>
 
           <div class="stat-tile">
             <div class="stat-tile-label">
-              <span>Lines of code
+              <span>{{ tr("report.html.msg.lines_of_code")|safe }}
                 <span tabindex="0" class="text-gray-300 text-xs"
-                  data-tip="Logical lines: statements only, blank lines and comments excluded.">ⓘ</span>
+                  data-tip="{{ tr("report.html.msg.logical_lines_statements_only_blank_lines_and_co_2")|safe }}">ⓘ</span>
               </span>
               <span class="dot" :class="'sev-' + llocLevel"></span>
             </div>
@@ -133,22 +132,19 @@ AST Metrics - Explorer
           <!-- Neighborhood -->
           <div class="soft-card">
             <div class="mb-4">
-              <h2 class="card-title">Neighborhood</h2>
+              <h2 class="card-title">{{ tr("report.html.msg.neighborhood")|safe }}</h2>
               <p class="card-sub" x-text="neighborhoodSub"></p>
             </div>
             <div x-show="hasDeps">
               <div id="file-deps-diagram" class="w-full" style="min-height: 320px;"></div>
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-[11px] text-gray-500">
-                <span class="flex items-center gap-1.5"><span class="dot" style="background:#3b82f6;"></span> This
-                  file</span>
-                <span class="flex items-center gap-1.5"><span class="dot" style="background:#0d9488;"></span> Files it
-                  uses</span>
-                <span class="flex items-center gap-1.5"><span class="dot" style="background:#7c3aed;"></span> Files that
-                  use it</span>
+                <span class="flex items-center gap-1.5"><span class="dot" style="background:#3b82f6;"></span> {{ tr("report.html.msg.this_file")|safe }}</span>
+                <span class="flex items-center gap-1.5"><span class="dot" style="background:#0d9488;"></span> {{ tr("report.html.msg.files_it_uses")|safe }}</span>
+                <span class="flex items-center gap-1.5"><span class="dot" style="background:#7c3aed;"></span> {{ tr("report.html.msg.files_that_use_it")|safe }}</span>
               </div>
             </div>
             <div x-show="!hasDeps" class="text-sm text-gray-500 text-center py-16">
-              No other analyzed file is linked to this one.
+              {{ tr("report.html.msg.no_other_analyzed_file_is_linked_to_this_one")|safe }}
             </div>
           </div>
 
@@ -156,15 +152,15 @@ AST Metrics - Explorer
           <div class="soft-card">
             <div class="flex items-start justify-between gap-4 mb-2">
               <div>
-                <h2 class="card-title">Contents</h2>
-                <p class="card-sub">What is declared in this file, class by class.</p>
+                <h2 class="card-title">{{ tr("report.html.msg.contents")|safe }}</h2>
+                <p class="card-sub">{{ tr("report.html.msg.what_is_declared_in_this_file_class_by_class")|safe }}</p>
               </div>
               <span class="text-xs text-gray-500 shrink-0 mt-1" x-text="contentsSummary"></span>
             </div>
 
             <div x-show="!contentGroups.length && !looseFunctions.length"
               class="text-sm text-gray-500 text-center py-16">
-              No class and no function declared here.
+              {{ tr("report.html.msg.no_class_and_no_function_declared_here")|safe }}
             </div>
 
             <template x-for="c in contentGroups" :key="c.key">
@@ -185,8 +181,7 @@ AST Metrics - Explorer
                     <span class="w-8 shrink-0 text-right font-mono text-sm font-semibold" :class="'text-' + m.level" x-text="m.cyclo"></span>
                   </div>
                 </template>
-                <div x-show="!c.methods.length" class="py-2 text-xs text-gray-500" style="padding-left: 1rem;">No
-                  method.</div>
+                <div x-show="!c.methods.length" class="py-2 text-xs text-gray-500" style="padding-left: 1rem;">{{ tr("report.html.msg.no_method")|safe }}</div>
               </div>
             </template>
 
@@ -205,7 +200,7 @@ AST Metrics - Explorer
             </template>
 
             <p class="text-[11px] text-gray-500 mt-4" x-show="contentGroups.length || looseFunctions.length">
-              The number on the right is the count of decision paths.
+              {{ tr("report.html.msg.the_number_on_the_right_is_the_count_of_decision")|safe }}
             </p>
           </div>
         </div>
@@ -214,24 +209,24 @@ AST Metrics - Explorer
         <div class="soft-card animate-fade-in-up stagger-4">
           <div class="flex items-start justify-between gap-4 mb-2">
             <div>
-              <h2 class="card-title">Detected risks <span class="font-normal text-gray-500"
+              <h2 class="card-title">{{ tr("report.html.msg.detected_risks")|safe }} <span class="font-normal text-gray-500"
                   x-text="'(' + risks.length + ')'"></span></h2>
-              <p class="card-sub">Rules broken in this file, worst first.</p>
+              <p class="card-sub">{{ tr("report.html.msg.rules_broken_in_this_file_worst_first")|safe }}</p>
             </div>
             <label class="inline-flex items-center gap-2 cursor-pointer shrink-0 mt-1 text-sm text-gray-500">
               <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                 x-model="filters.onlyHigh" />
-              High only
+              {{ tr("report.html.msg.high_only")|safe }}
             </label>
           </div>
 
           <div x-show="risks.length === 0" class="flex items-center gap-2 text-sm text-gray-500 py-8 justify-center">
-            <span class="dot sev-good"></span> No rule broken in this file.
+            <span class="dot sev-good"></span> {{ tr("report.html.msg.no_rule_broken_in_this_file")|safe }}
           </div>
 
           <div x-show="risks.length > 0 && visibleRisks().length === 0"
             class="text-sm text-gray-500 py-8 text-center">
-            Nothing above the high threshold. Untick <strong>High only</strong> to see the rest.
+            {{ tr("report.html.msg.nothing_above_the_high_threshold_untick")|safe }} <strong>{{ tr("report.html.msg.high_only")|safe }}</strong> {{ tr("report.html.msg.to_see_the_rest")|safe }}
           </div>
 
           <template x-for="r in visibleRisks()" :key="(r.id || '') + r.title">
@@ -245,7 +240,7 @@ AST Metrics - Explorer
                 </div>
                 <p class="text-sm text-gray-600 mt-1" x-text="r.details"></p>
                 <p class="text-xs text-gray-500 mt-1" x-show="r.hint">
-                  <span class="font-medium text-gray-500">Fix</span> <span x-text="r.hint"></span>
+                  <span class="font-medium text-gray-500">{{ tr("report.html.msg.fix")|safe }}</span> <span x-text="r.hint"></span>
                 </p>
               </div>
             </div>
@@ -261,9 +256,9 @@ AST Metrics - Explorer
     <div class="absolute inset-0 bg-black/40" @click="openGlossary=false"></div>
     <div class="relative soft-card w-full max-w-3xl p-8 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-6 pb-4 border-b border-gray-200">
-        <h2 class="card-title" style="font-size: 1.25rem;">Reading guide</h2>
+        <h2 class="card-title" style="font-size: 1.25rem;">{{ tr("report.html.msg.reading_guide")|safe }}</h2>
         <button class="text-gray-500 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100"
-          @click="openGlossary=false" aria-label="Close reading guide">
+          @click="openGlossary=false" aria-label="{{ tr("report.html.msg.close_reading_guide")|safe }}">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
             class="w-5 h-5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -272,34 +267,28 @@ AST Metrics - Explorer
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
         <div class="p-4 bg-gray-50 rounded-xl">
-          <div class="font-semibold text-gray-900 mb-2">Ease of maintenance</div>
-          <p class="text-gray-600 leading-relaxed">Maintainability index, 0 to 128. Higher is better: it mixes size,
-            complexity and comment density. Above 85 the file reads without effort.</p>
+          <div class="font-semibold text-gray-900 mb-2">{{ tr("report.html.msg.ease_of_maintenance")|safe }}</div>
+          <p class="text-gray-600 leading-relaxed">{{ tr("report.html.msg.maintainability_index_0_to_128_higher_is_better_")|safe }}</p>
         </div>
         <div class="p-4 bg-gray-50 rounded-xl">
-          <div class="font-semibold text-gray-900 mb-2">Decision paths</div>
-          <p class="text-gray-600 leading-relaxed">Cyclomatic complexity: the number of independent routes through the
-            code. Each one is another case to test. Under 5 per method stays comfortable.</p>
+          <div class="font-semibold text-gray-900 mb-2">{{ tr("report.html.msg.decision_paths")|safe }}</div>
+          <p class="text-gray-600 leading-relaxed">{{ tr("report.html.msg.cyclomatic_complexity_the_number_of_independent_")|safe }}</p>
         </div>
         <div class="p-4 bg-gray-50 rounded-xl">
-          <div class="font-semibold text-gray-900 mb-2">Responsibilities</div>
-          <p class="text-gray-600 leading-relaxed">LCOM4: groups of methods that never share data. One group means one
-            job. Several groups means several classes waiting to be extracted.</p>
+          <div class="font-semibold text-gray-900 mb-2">{{ tr("report.html.msg.responsibilities")|safe }}</div>
+          <p class="text-gray-600 leading-relaxed">{{ tr("report.html.msg.lcom4_groups_of_methods_that_never_share_data_on")|safe }}</p>
         </div>
         <div class="p-4 bg-gray-50 rounded-xl">
-          <div class="font-semibold text-gray-900 mb-2">Lines of code</div>
-          <p class="text-gray-600 leading-relaxed">Logical lines: statements only, blank lines and comments excluded.
-            It is the honest measure of how much there is to read.</p>
+          <div class="font-semibold text-gray-900 mb-2">{{ tr("report.html.msg.lines_of_code")|safe }}</div>
+          <p class="text-gray-600 leading-relaxed">{{ tr("report.html.msg.logical_lines_statements_only_blank_lines_and_co")|safe }}</p>
         </div>
         <div class="p-4 bg-gray-50 rounded-xl">
-          <div class="font-semibold text-gray-900 mb-2">Neighborhood</div>
-          <p class="text-gray-600 leading-relaxed">Files this one imports, and files that import it. Many incoming
-            arrows mean every change here ripples outwards.</p>
+          <div class="font-semibold text-gray-900 mb-2">{{ tr("report.html.msg.neighborhood")|safe }}</div>
+          <p class="text-gray-600 leading-relaxed">{{ tr("report.html.msg.files_this_one_imports_and_files_that_import_it_")|safe }}</p>
         </div>
         <div class="p-4 bg-gray-50 rounded-xl">
-          <div class="font-semibold text-gray-900 mb-2">Severity of a risk</div>
-          <p class="text-gray-600 leading-relaxed">How far the file is from the rule threshold, not how urgent it is.
-            Critical and high are worth a look; low is often noise.</p>
+          <div class="font-semibold text-gray-900 mb-2">{{ tr("report.html.msg.severity_of_a_risk")|safe }}</div>
+          <p class="text-gray-600 leading-relaxed">{{ tr("report.html.msg.how_far_the_file_is_from_the_rule_threshold_not_")|safe }}</p>
         </div>
       </div>
     </div>

@@ -81,60 +81,59 @@ AST Metrics - Bus Factor
             {% if hasHistory %}
             {% if busFactor <= 1 %}
             <span class="level-pill level-pill--bad mb-5">
-                <span class="dot sev-bad"></span> High risk
+                <span class="dot sev-bad"></span> {{ tr("report.html.msg.high_risk")|safe }}
             </span>
             <h1 class="verdict-title">
-                If one person stops, the project stops with them.<br>
-                <span class="verdict-muted">Half of the history is signed by a single contributor.</span>
+                {{ tr("report.html.msg.if_one_person_stops_the_project_stops_with_them")|safe }}<br>
+                <span class="verdict-muted">{{ tr("report.html.msg.half_of_the_history_is_signed_by_a_single_contri")|safe }}</span>
             </h1>
             {% elif busFactor == 2 %}
             <span class="level-pill level-pill--warn mb-5">
-                <span class="dot sev-warn"></span> Fragile
+                <span class="dot sev-warn"></span> {{ tr("report.html.msg.fragile")|safe }}
             </span>
             <h1 class="verdict-title">
-                Two people hold this project together.<br>
-                <span class="verdict-muted">If they both step away, the knowledge goes with them.</span>
+                {{ tr("report.html.msg.two_people_hold_this_project_together")|safe }}<br>
+                <span class="verdict-muted">{{ tr("report.html.msg.if_they_both_step_away_the_knowledge_goes_with_t")|safe }}</span>
             </h1>
             {% else %}
             <span class="level-pill level-pill--good mb-5">
-                <span class="dot sev-good"></span> Knowledge is shared
+                <span class="dot sev-good"></span> {{ tr("report.html.msg.knowledge_is_shared")|safe }}
             </span>
             <h1 class="verdict-title">
-                No single person owns this code.<br>
+                {{ tr("report.html.msg.no_single_person_owns_this_code")|safe }}<br>
                 <span class="verdict-muted">{{ busFactor }} contributors write half of the commits.</span>
             </h1>
             {% endif %}
             <p class="verdict-lead mt-4">
                 {% for committer in currentView.TopCommitters %}{% if forloop.First %}<strong>{{ committer.Name }}</strong>
-                signs <strong id="bf-lead-count" data-count="{{ committer.Count }}">{{ committer.Count }} commits</strong>
+                {{ tr("report.html.msg.signs")|safe }} <strong id="bf-lead-count" data-count="{{ committer.Count }}">{{ committer.Count }} commits</strong>
                 since the beginning of the project.{% endif %}{% endfor %}
                 <span id="bf-lead-folders"></span>
             </p>
             <div class="kpi-strip kpi-strip--divided mt-8">
                 <div>
-                    <div class="kpi-value" id="bf-kpi-contributors">&hellip;</div>
-                    <div class="kpi-label">contributors</div>
+                    <div class="kpi-value" id="bf-kpi-contributors">{{ tr("report.html.msg.text")|safe }}</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.contributors")|safe }}</div>
                 </div>
                 <div>
-                    <div class="kpi-value" id="bf-kpi-commits">&hellip;</div>
-                    <div class="kpi-label">commits in total</div>
+                    <div class="kpi-value" id="bf-kpi-commits">{{ tr("report.html.msg.text")|safe }}</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.commits_in_total")|safe }}</div>
                 </div>
                 <div>
-                    <div class="kpi-value" id="bf-kpi-folders">&hellip;</div>
-                    <div class="kpi-label">folders held by<br>a single person</div>
+                    <div class="kpi-value" id="bf-kpi-folders">{{ tr("report.html.msg.text")|safe }}</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.folders_held_by")|safe }}<br>{{ tr("report.html.msg.a_single_person")|safe }}</div>
                 </div>
             </div>
             {% else %}
             <span class="level-pill mb-5">
-                <span class="dot sev-none"></span> No git history
+                <span class="dot sev-none"></span> {{ tr("report.html.msg.no_git_history")|safe }}
             </span>
             <h1 class="verdict-title">
-                There is no commit history to read here.<br>
-                <span class="verdict-muted">Who knows what cannot be measured.</span>
+                {{ tr("report.html.msg.there_is_no_commit_history_to_read_here")|safe }}<br>
+                <span class="verdict-muted">{{ tr("report.html.msg.who_knows_what_cannot_be_measured")|safe }}</span>
             </h1>
             <p class="verdict-lead mt-4">
-                None of the analyzed files carries commits AST Metrics could read, so knowledge concentration
-                stays unknown for this selection.
+                {{ tr("report.html.msg.none_of_the_analyzed_files_carries_commits_ast_m")|safe }}
             </p>
             {% endif %}
         </div>
@@ -144,7 +143,7 @@ AST Metrics - Bus Factor
             <div class="bf-figure">{{ busFactor }}</div>
             <div class="page-kicker mt-2">key {% if busFactor == 1 %}person{% else %}people{% endif %}</div>
             <p class="text-xs text-slate-500 mt-3 max-w-[190px] ml-auto">
-                Number of developers who carry half of the commits.
+                {{ tr("report.html.msg.number_of_developers_who_carry_half_of_the_commi")|safe }}
             </p>
         </div>
         {% endif %}
@@ -155,8 +154,8 @@ AST Metrics - Bus Factor
 <!-- Who writes the code -->
 <div class="soft-card mt-6 animate-fade-in-up stagger-1">
     <div class="mb-4">
-        <h2 class="card-title">Who writes the code</h2>
-        <p class="card-sub">Share of commits since the beginning of the project.</p>
+        <h2 class="card-title">{{ tr("report.html.msg.who_writes_the_code")|safe }}</h2>
+        <p class="card-sub">{{ tr("report.html.msg.share_of_commits_since_the_beginning_of_the_proj")|safe }}</p>
     </div>
 
     <div class="share-bar">
@@ -192,7 +191,7 @@ AST Metrics - Bus Factor
 
     <div class="mt-6 pt-5 border-t border-slate-100">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 class="section-title">Commit rhythm</h3>
+            <h3 class="section-title">{{ tr("report.html.msg.commit_rhythm")|safe }}</h3>
             <p class="text-xs text-slate-500">
                 {{ currentView.CommitCountForPeriod|stringifyNumber }} commits in the last 12 months
             </p>
@@ -204,14 +203,14 @@ AST Metrics - Bus Factor
 <!-- Where to start sharing -->
 <div class="soft-card mt-6 animate-fade-in-up stagger-2">
     <div class="mb-2">
-        <h2 class="card-title">Where to start sharing</h2>
-        <p class="card-sub">The most active folders, held by a single person.</p>
+        <h2 class="card-title">{{ tr("report.html.msg.where_to_start_sharing")|safe }}</h2>
+        <p class="card-sub">{{ tr("report.html.msg.the_most_active_folders_held_by_a_single_person")|safe }}</p>
     </div>
     <div id="bf-single-list"></div>
     <p class="row-meta mt-3" id="bf-single-more"></p>
     <div id="bf-single-empty" class="insight insight--good hidden mt-3">
         <span class="dot sev-good"></span>
-        <span>Every folder with commits has at least <strong>two contributors</strong>.</span>
+        <span>{{ tr("report.html.msg.every_folder_with_commits_has_at_least")|safe }} <strong>{{ tr("report.html.msg.two_contributors")|safe }}</strong>.</span>
     </div>
 </div>
 
@@ -219,19 +218,19 @@ AST Metrics - Bus Factor
 <div class="soft-card mt-6 mb-10 animate-fade-in-up stagger-3">
     <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
         <div>
-            <h2 class="card-title">Knowledge per folder</h2>
-            <p class="card-sub">One chip per folder. Red = only one person knows it.</p>
+            <h2 class="card-title">{{ tr("report.html.msg.knowledge_per_folder")|safe }}</h2>
+            <p class="card-sub">{{ tr("report.html.msg.one_chip_per_folder_red_only_one_person_knows_it")|safe }}</p>
         </div>
         <div class="flex items-center gap-4 text-xs text-slate-500">
-            <span class="flex items-center gap-1.5"><span class="dot sev-bad"></span> 1 person</span>
-            <span class="flex items-center gap-1.5"><span class="dot sev-warn"></span> 2 people</span>
-            <span class="flex items-center gap-1.5"><span class="dot sev-good"></span> 3 or more</span>
+            <span class="flex items-center gap-1.5"><span class="dot sev-bad"></span> {{ tr("report.html.msg.1_person")|safe }}</span>
+            <span class="flex items-center gap-1.5"><span class="dot sev-warn"></span> {{ tr("report.html.msg.2_people")|safe }}</span>
+            <span class="flex items-center gap-1.5"><span class="dot sev-good"></span> {{ tr("report.html.msg.3_or_more")|safe }}</span>
         </div>
     </div>
     <div id="bf-folder-chips" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3"></div>
     <p class="row-meta mt-3" id="bf-folder-more"></p>
     <p id="bf-folder-empty" class="text-sm text-slate-500 hidden">
-        No folder carries commit data for this selection.
+        {{ tr("report.html.msg.no_folder_carries_commit_data_for_this_selection")|safe }}
     </p>
 </div>
 {% endif %}

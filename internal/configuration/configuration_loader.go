@@ -153,6 +153,10 @@ func (c *ConfigurationLoader) CreateDefaultFile() error {
 sources:
   - ./
 
+# Language of the human-readable reports: en (default) or zh-CN.
+# The --lang command line option takes precedence over this value.
+# language: en
+
 # Exclude patterns (list of regular expressions. When a file matches one of these patterns, it is not analyzed)
 exclude:
   - /vendor/

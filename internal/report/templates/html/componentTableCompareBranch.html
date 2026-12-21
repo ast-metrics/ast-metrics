@@ -4,29 +4,29 @@
             <th scope="col" class="py-2 px-4 text-sm font-normal text-left rtl:text-right text-gray-500 ">
                 <!-- Git status -->
             </th>
-            <th scope="col" class="py-2 px-4 text-sm font-normal text-left rtl:text-right text-gray-500 ">File</th>
+            <th scope="col" class="py-2 px-4 text-sm font-normal text-left rtl:text-right text-gray-500 ">{{ tr("report.html.msg.file")|safe }}</th>
             <th scope="col" class="py-2 px-4 text-sm font-normal text-left rtl:text-right text-gray-500 ">
-                <acronym title="Maintainability index is based on the complexity of operators, operands, and cyclomatic complexity.">
-                    Maint.
+                <acronym title="{{ tr("report.html.msg.maintainability_index_is_based_on_the_complexity")|safe }}">
+                    {{ tr("report.html.msg.maint")|safe }}
                 </acronym>
             </th>
             <th scope="col" class="py-2 px-4 text-sm font-normal text-left rtl:text-right text-gray-500 ">
-                <acronym title="Cyclomatic complexity is the number of decision points in a program">
-                    Cyclomatic
+                <acronym title="{{ tr("report.html.msg.cyclomatic_complexity_is_the_number_of_decision_")|safe }}">
+                    {{ tr("report.html.msg.cyclomatic")|safe }}
                 </acronym>
             </th>
             <th scope="col" class="py-2 px-4 text-sm font-normal text-left rtl:text-right text-gray-500 ">
-                <acronym title="Lines of code (LOC)">
-                    LOC
+                <acronym title="{{ tr("report.html.msg.lines_of_code_loc")|safe }}">
+                    {{ tr("report.html.msg.loc")|safe }}
                 </acronym>
             </th>
             <th scope="col" class="py-2 px-4 text-sm font-normal text-left rtl:text-right text-gray-500 ">
-                <acronym title="Efferent coupling: number of external dependencies">
+                <acronym title="{{ tr("report.html.msg.efferent_coupling_number_of_external_dependencie")|safe }}">
                     C<sub>e</sub>
                 </acronym>
             </th>
             <th scope="col" class="py-2 px-4 text-sm font-normal text-left rtl:text-right text-gray-500 ">
-                <acronym title="Afferent coupling: number of times the component is used by other components">
+                <acronym title="{{ tr("report.html.msg.afferent_coupling_number_of_times_the_component_")|safe }}">
                     C<sub>a</sub>
                 </acronym>
             </th>
@@ -39,7 +39,7 @@
         <tr>
             <td class="px-4 py-1 text-sm font-medium whitespace-nowrap" colspan="4">
                 <span class="text-sm font-normal text-gray-600 ">
-                    No significant changes detected. Code may have been change, but metrics are stable.
+                    {{ tr("report.html.msg.no_significant_changes_detected_code_may_have_be")|safe }}
                 </span>
             </td>
         </tr>

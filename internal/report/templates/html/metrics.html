@@ -40,47 +40,44 @@ document.addEventListener('alpine:init', () => {
                     {% if avgLocPerMethod <= 20 %}
                         {% if avgLocPerFile > 250 %}
                         Methods stay simple, files get long.<br>
-                        <span class="verdict-muted">The weight sits in how much each file holds.</span>
+                        <span class="verdict-muted">{{ tr("report.html.msg.the_weight_sits_in_how_much_each_file_holds")|safe }}</span>
                         {% else %}
                         The code stays small and simple.<br>
-                        <span class="verdict-muted">Nothing in the aggregates stands out.</span>
+                        <span class="verdict-muted">{{ tr("report.html.msg.nothing_in_the_aggregates_stands_out")|safe }}</span>
                         {% endif %}
                     {% else %}
                     Methods stay simple, but they run long.<br>
-                    <span class="verdict-muted">Few branches, many lines: mostly straight-line code.</span>
+                    <span class="verdict-muted">{{ tr("report.html.msg.few_branches_many_lines_mostly_straight_line_cod")|safe }}</span>
                     {% endif %}
                 {% else %}
                     {% if avgLocPerMethod <= 20 %}
                     Short methods, dense logic.<br>
-                    <span class="verdict-muted">Each one packs more branches than its size suggests.</span>
+                    <span class="verdict-muted">{{ tr("report.html.msg.each_one_packs_more_branches_than_its_size_sugge")|safe }}</span>
                     {% else %}
                     Methods are long and branch-heavy.<br>
-                    <span class="verdict-muted">Both size and control flow run past the usual limits.</span>
+                    <span class="verdict-muted">{{ tr("report.html.msg.both_size_and_control_flow_run_past_the_usual_li")|safe }}</span>
                     {% endif %}
                 {% endif %}
             </h1>
             <p class="verdict-lead mt-4">
-                On average a method holds <strong>{{ currentView.LocPerMethod.Avg|floatformat:0 }} lines</strong>
-                and <strong>{{ currentView.CyclomaticComplexityPerMethod.Avg|floatformat:1 }} decision paths</strong>,
-                while a file holds <strong>{{ currentView.Loc.Avg|floatformat:0 }} lines</strong>.
-                Maintainability averages <strong>{{ currentView.MaintainabilityIndex.Avg|floatformat:0 }}</strong>
-                against a target of 85, and a class covers
-                <strong>{{ currentView.Lcom4PerClass.Avg|floatformat:1 }}</strong> groups of unrelated methods
-                where 1 means one job per class.
+                {{ tr("report.html.msg.on_average_a_method_holds")|safe }} <strong>{{ currentView.LocPerMethod.Avg|floatformat:0 }} lines</strong>
+                {{ tr("report.html.msg.and")|safe }} <strong>{{ currentView.CyclomaticComplexityPerMethod.Avg|floatformat:1 }} decision paths</strong>{{ tr("report.html.msg.while_a_file_holds")|safe }} <strong>{{ currentView.Loc.Avg|floatformat:0 }} lines</strong>{{ tr("report.html.msg.maintainability_averages")|safe }} <strong>{{ currentView.MaintainabilityIndex.Avg|floatformat:0 }}</strong>
+                {{ tr("report.html.msg.against_a_target_of_85_and_a_class_covers")|safe }}
+                <strong>{{ currentView.Lcom4PerClass.Avg|floatformat:1 }}</strong> {{ tr("report.html.msg.groups_of_unrelated_methods_where_1_means_one_jo")|safe }}
             </p>
         </div>
         <div class="kpi-strip kpi-strip--divided shrink-0">
             <div>
                 <div class="kpi-value">{{ currentView.ConcernedFiles|length }}</div>
-                <div class="kpi-label">files</div>
+                <div class="kpi-label">{{ tr("report.html.msg.files_2")|safe }}</div>
             </div>
             <div>
                 <div class="kpi-value">{{ currentView.NbClasses }}</div>
-                <div class="kpi-label">classes<br>&amp; structs</div>
+                <div class="kpi-label">{{ tr("report.html.msg.classes_3")|safe }}<br>{{ tr("report.html.msg.structs")|safe }}</div>
             </div>
             <div>
                 <div class="kpi-value">{{ currentView.NbMethods }}</div>
-                <div class="kpi-label">methods<br>&amp; functions</div>
+                <div class="kpi-label">{{ tr("report.html.msg.methods_2")|safe }}<br>{{ tr("report.html.msg.functions")|safe }}</div>
             </div>
             <div>
                 <div class="kpi-value">{{ currentView.Loc.Sum|stringifyNumber }}</div>
@@ -92,7 +89,7 @@ document.addEventListener('alpine:init', () => {
 
 {% include "partials/language_tabs.html" with pageBase="metrics" %}
 
-<p class="section-title mb-3">How the codebase spreads out</p>
+<p class="section-title mb-3">{{ tr("report.html.msg.how_the_codebase_spreads_out")|safe }}</p>
 
 <!-- Distribution charts -->
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -101,10 +98,10 @@ document.addEventListener('alpine:init', () => {
     <div id="branching" style="scroll-margin-top:1.5rem" class="soft-card animate-fade-in-up stagger-1">
         <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-                <h2 class="card-title">Branching per method</h2>
-                <p class="card-sub">How many decision paths a method holds.</p>
+                <h2 class="card-title">{{ tr("report.html.msg.branching_per_method")|safe }}</h2>
+                <p class="card-sub">{{ tr("report.html.msg.how_many_decision_paths_a_method_holds")|safe }}</p>
             </div>
-            <button x-data @click="Object.assign($store.helpModal, { open: true, title: 'Cyclomatic Complexity', video: 'https://ast-metrics.dev/animations/Cyclomatic-complexity.webm', link: 'https://ast-metrics.dev/metrics/cyclomatic-complexity/' })" class="shrink-0 text-gray-300 hover:text-blue-500 transition-colors" title="Watch video explanation">
+            <button x-data @click="Object.assign($store.helpModal, { open: true, title: 'Cyclomatic Complexity', video: 'https://ast-metrics.dev/animations/Cyclomatic-complexity.webm', link: 'https://ast-metrics.dev/metrics/cyclomatic-complexity/' })" class="shrink-0 text-gray-300 hover:text-blue-500 transition-colors" title="{{ tr("report.html.msg.watch_video_explanation")|safe }}">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z" /></svg>
             </button>
         </div>
@@ -114,7 +111,7 @@ document.addEventListener('alpine:init', () => {
             {% include 'componentComparaisonBadge.html' with comparaisonMode='lowIsBetter' diff=currentView.Comparaison.AverageCyclomaticComplexityPerMethod round=2 %}
             {% endif %}
         </div>
-        <div class="stat-tile-target">average per method &middot; target under 5</div>
+        <div class="stat-tile-target">{{ tr("report.html.msg.average_per_method_target_under_5")|safe }}</div>
         <div class="card-graph mt-3">
             {{ currentView|barchartCyclomaticByMethodRepartition}}
         </div>
@@ -124,10 +121,10 @@ document.addEventListener('alpine:init', () => {
     <div id="cohesion" style="scroll-margin-top:1.5rem" class="soft-card animate-fade-in-up stagger-1">
         <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-                <h2 class="card-title">Focused classes</h2>
-                <p class="card-sub">Unrelated groups of methods per class (LCOM4).</p>
+                <h2 class="card-title">{{ tr("report.html.msg.focused_classes")|safe }}</h2>
+                <p class="card-sub">{{ tr("report.html.msg.unrelated_groups_of_methods_per_class_lcom4")|safe }}</p>
             </div>
-            <button x-data @click="Object.assign($store.helpModal, { open: true, title: 'Class Cohesion (LCOM4)', video: 'https://ast-metrics.dev/animations/lcom.webm', link: 'https://ast-metrics.dev/metrics/lcom4/' })" class="shrink-0 text-gray-300 hover:text-blue-500 transition-colors" title="Watch video explanation">
+            <button x-data @click="Object.assign($store.helpModal, { open: true, title: 'Class Cohesion (LCOM4)', video: 'https://ast-metrics.dev/animations/lcom.webm', link: 'https://ast-metrics.dev/metrics/lcom4/' })" class="shrink-0 text-gray-300 hover:text-blue-500 transition-colors" title="{{ tr("report.html.msg.watch_video_explanation")|safe }}">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z" /></svg>
             </button>
         </div>
@@ -139,7 +136,7 @@ document.addEventListener('alpine:init', () => {
             {% include 'componentComparaisonBadge.html' with comparaisonMode='lowIsBetter' diff=currentView.Comparaison.AverageLcom4 round=2 %}
             {% endif %}
         </div>
-        <div class="stat-tile-target">average per class &middot; 1 is ideal</div>
+        <div class="stat-tile-target">{{ tr("report.html.msg.average_per_class_1_is_ideal")|safe }}</div>
         <div class="card-graph mt-3">
             {{ currentView|barchartLcomRepartition}}
         </div>
@@ -148,8 +145,8 @@ document.addEventListener('alpine:init', () => {
     <!-- Maintainability -->
     <div id="maintainability" style="scroll-margin-top:1.5rem" class="soft-card animate-fade-in-up stagger-2">
         <div class="min-w-0">
-            <h2 class="card-title">Ease of maintenance</h2>
-            <p class="card-sub">Maintainability Index, from 0 to 128.</p>
+            <h2 class="card-title">{{ tr("report.html.msg.ease_of_maintenance")|safe }}</h2>
+            <p class="card-sub">{{ tr("report.html.msg.maintainability_index_from_0_to_128")|safe }}</p>
         </div>
         <div class="flex items-baseline gap-2 mt-3">
             {% set miClass="text-bad" %}
@@ -159,7 +156,7 @@ document.addEventListener('alpine:init', () => {
             {% include 'componentComparaisonBadge.html' with comparaisonMode='highIsBetter' diff=currentView.Comparaison.AverageMI round=2 %}
             {% endif %}
         </div>
-        <div class="stat-tile-target">average per class &middot; target &ge; 85</div>
+        <div class="stat-tile-target">{{ tr("report.html.msg.average_per_class_target_85")|safe }}</div>
         <div class="card-graph mt-3">
             {{ currentView|barchartMaintainabilityIndexRepartition}}
         </div>
@@ -168,8 +165,8 @@ document.addEventListener('alpine:init', () => {
     <!-- Method size -->
     <div id="method-size" style="scroll-margin-top:1.5rem" class="soft-card animate-fade-in-up stagger-2">
         <div class="min-w-0">
-            <h2 class="card-title">Method size</h2>
-            <p class="card-sub">Lines of code inside a single method.</p>
+            <h2 class="card-title">{{ tr("report.html.msg.method_size")|safe }}</h2>
+            <p class="card-sub">{{ tr("report.html.msg.lines_of_code_inside_a_single_method")|safe }}</p>
         </div>
         <div class="flex items-baseline gap-2 mt-3">
             <span class="stat-tile-value metric-value">{{ currentView.LocPerMethod.Avg | floatformat:0 }}</span>
@@ -177,48 +174,48 @@ document.addEventListener('alpine:init', () => {
             {% include 'componentComparaisonBadge.html' with comparaisonMode='lowIsBetter' diff=currentView.Comparaison.AverageLocPerMethod round=2 %}
             {% endif %}
         </div>
-        <div class="stat-tile-target">average per method &middot; ideally under 20</div>
+        <div class="stat-tile-target">{{ tr("report.html.msg.average_per_method_ideally_under_20")|safe }}</div>
         <div class="card-graph mt-3">
             {{ currentView|barchartLocPerMethodRepartition}}
         </div>
     </div>
 </div>
 
-<p class="section-title mb-3">Every aggregate, in detail</p>
+<p class="section-title mb-3">{{ tr("report.html.msg.every_aggregate_in_detail")|safe }}</p>
 
 <!-- Detailed aggregates -->
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
     <!-- Size & volume -->
     <div class="soft-card animate-fade-in-up stagger-3">
-        <h2 class="card-title">Size &amp; volume</h2>
-        <p class="card-sub mb-2">How much code there is, and how it splits between files and methods.</p>
+        <h2 class="card-title">{{ tr("report.html.msg.size_volume")|safe }}</h2>
+        <p class="card-sub mb-2">{{ tr("report.html.msg.how_much_code_there_is_and_how_it_splits_between")|safe }}</p>
         <div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Lines of code (LOC), total
-                    <span tabindex="0" data-tip="Physical lines, comments and blank lines included." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.lines_of_code_loc_total")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.physical_lines_comments_and_blank_lines_included")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.Loc.Sum|stringifyNumber }}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Logical lines (LLOC), total
-                    <span tabindex="0" data-tip="Statement lines only, the real amount of executable code." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.logical_lines_lloc_total")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.statement_lines_only_the_real_amount_of_executab_2")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.Lloc.Sum|stringifyNumber }}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Comment lines (CLOC), total
-                    <span tabindex="0" data-tip="Lines of comments." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.comment_lines_cloc_total")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.lines_of_comments")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.Cloc.Sum|stringifyNumber }}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1">Average LOC per file</span>
+                <span class="row-name flex-1">{{ tr("report.html.msg.average_loc_per_file")|safe }}</span>
                 <span class="row-value">{{ currentView.Loc.Avg|floatformat:0 }}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1">Average LOC per method</span>
+                <span class="row-name flex-1">{{ tr("report.html.msg.average_loc_per_method")|safe }}</span>
                 <span class="row-value">{{ currentView.LocPerMethod.Avg|floatformat:1 }}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1">Average LLOC per method</span>
+                <span class="row-name flex-1">{{ tr("report.html.msg.average_lloc_per_method")|safe }}</span>
                 <span class="row-value">{{ currentView.LlocPerMethod.Avg|floatformat:1 }}</span>
             </div>
         </div>
@@ -226,52 +223,52 @@ document.addEventListener('alpine:init', () => {
 
     <!-- Complexity + cohesion & coupling -->
     <div class="soft-card animate-fade-in-up stagger-3">
-        <h2 class="card-title">Complexity</h2>
-        <p class="card-sub mb-2">How much branching the code asks a reader to follow.</p>
+        <h2 class="card-title">{{ tr("report.html.msg.complexity")|safe }}</h2>
+        <p class="card-sub mb-2">{{ tr("report.html.msg.how_much_branching_the_code_asks_a_reader_to_fol")|safe }}</p>
         <div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Cyclomatic complexity per method
-                    <span tabindex="0" data-tip="Average number of independent execution paths per method. Below 5 methods stay easy to test." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.cyclomatic_complexity_per_method")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.average_number_of_independent_execution_paths_pe")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.CyclomaticComplexityPerMethod.Avg|floatformat:2 }}
                     {% if currentView.CyclomaticComplexityPerMethod.Max > 0 %}<span class="text-xs text-gray-500 font-sans font-normal">min {{ currentView.CyclomaticComplexityPerMethod.Min|floatformat:0 }} · max {{ currentView.CyclomaticComplexityPerMethod.Max|floatformat:0 }}</span>{% endif %}</span>
             </div>
             {% if currentView.CognitiveComplexityPerMethod.Counter > 0 %}
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Cognitive complexity per method
-                    <span tabindex="0" data-tip="How hard a method is to follow: every break in the flow counts, and counts more when it is nested. A method above 15 is worth splitting." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.cognitive_complexity_per_method")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.how_hard_a_method_is_to_follow_every_break_in_th")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.CognitiveComplexityPerMethod.Avg|floatformat:2 }}
                     <span class="text-xs text-gray-500 font-sans font-normal">min {{ currentView.CognitiveComplexityPerMethod.Min|floatformat:0 }} · max {{ currentView.CognitiveComplexityPerMethod.Max|floatformat:0 }}</span></span>
             </div>
             {% endif %}
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Cyclomatic complexity per class
-                    <span tabindex="0" data-tip="Average of the summed complexity of each class's methods." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.cyclomatic_complexity_per_class")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.average_of_the_summed_complexity_of_each_class_s")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.CyclomaticComplexityPerClass.Avg|floatformat:1 }}</span>
             </div>
         </div>
 
-        <h2 class="card-title mt-6">Cohesion &amp; coupling</h2>
-        <p class="card-sub mb-2">Whether each class does one job, and how tied together they are.</p>
+        <h2 class="card-title mt-6">{{ tr("report.html.msg.cohesion_coupling")|safe }}</h2>
+        <p class="card-sub mb-2">{{ tr("report.html.msg.whether_each_class_does_one_job_and_how_tied_tog")|safe }}</p>
         <div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">LCOM4 per class
-                    <span tabindex="0" data-tip="Number of unrelated responsibility groups per class. 1 means each class does one thing." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.lcom4_per_class")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.number_of_unrelated_responsibility_groups_per_cl")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.Lcom4PerClass.Avg|floatformat:2 }}
                     {% if currentView.Lcom4PerClass.Max > 0 %}<span class="text-xs text-gray-500 font-sans font-normal">min {{ currentView.Lcom4PerClass.Min|floatformat:0 }} · max {{ currentView.Lcom4PerClass.Max|floatformat:0 }}</span>{% endif %}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Afferent coupling (Ca)
-                    <span tabindex="0" data-tip="Average number of components that depend on a class. Shown as a dash when the language engine does not expose class-level dependencies." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.afferent_coupling_ca")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.average_number_of_components_that_depend_on_a_cl")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{% if currentView.AfferentCoupling.Counter > 0 %}{{ currentView.AfferentCoupling.Avg|floatformat:2 }}{% else %}-{% endif %}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Efferent coupling (Ce)
-                    <span tabindex="0" data-tip="Average number of components a class depends on. Shown as a dash when the language engine does not expose class-level dependencies." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.efferent_coupling_ce")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.average_number_of_components_a_class_depends_on_")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{% if currentView.EfferentCoupling.Counter > 0 %}{{ currentView.EfferentCoupling.Avg|floatformat:2 }}{% else %}-{% endif %}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Instability
-                    <span tabindex="0" data-tip="Ce / (Ce + Ca), from 0 (stable) to 1 (volatile), over the whole codebase." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.instability")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.ce_ce_ca_from_0_stable_to_1_volatile_over_the_wh")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{% if currentView.AfferentCoupling.Counter > 0 %}{{ currentView.Instability.Avg|floatformat:2 }}{% else %}-{% endif %}</span>
             </div>
         </div>
@@ -279,23 +276,23 @@ document.addEventListener('alpine:init', () => {
 
     <!-- Maintainability -->
     <div class="soft-card animate-fade-in-up stagger-4">
-        <h2 class="card-title">Maintainability</h2>
-        <p class="card-sub mb-2">How comfortable the code is to change, and how much comments help.</p>
+        <h2 class="card-title">{{ tr("report.html.msg.maintainability")|safe }}</h2>
+        <p class="card-sub mb-2">{{ tr("report.html.msg.how_comfortable_the_code_is_to_change_and_how_mu")|safe }}</p>
         <div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Maintainability Index
-                    <span tabindex="0" data-tip="Composite of size, complexity and Halstead volume (0-128). Above 85 the code is comfortable to work with." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.maintainability_index")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.composite_of_size_complexity_and_halstead_volume")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.MaintainabilityIndex.Avg|floatformat:1 }}
                     {% if currentView.MaintainabilityIndex.Max > 0 %}<span class="text-xs text-gray-500 font-sans font-normal">min {{ currentView.MaintainabilityIndex.Min|floatformat:0 }} · max {{ currentView.MaintainabilityIndex.Max|floatformat:0 }}</span>{% endif %}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Without comments
-                    <span tabindex="0" data-tip="Same index computed while ignoring comments. A large gap with the main index means readability relies heavily on comments." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.without_comments")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.same_index_computed_while_ignoring_comments_a_la")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.MaintainabilityIndexWithoutComments.Avg|floatformat:1 }}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Comment weight
-                    <span tabindex="0" data-tip="Contribution of comments to the Maintainability Index. Higher means comments help more." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.comment_weight")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.contribution_of_comments_to_the_maintainability_")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.MaintainabilityCommentWeight.Avg|floatformat:1 }}</span>
             </div>
         </div>
@@ -303,32 +300,32 @@ document.addEventListener('alpine:init', () => {
 
     <!-- Halstead -->
     <div class="soft-card animate-fade-in-up stagger-4">
-        <h2 class="card-title">Halstead measures</h2>
-        <p class="card-sub mb-2">Average per class, derived from the count of operators and operands. Relative indicators.</p>
+        <h2 class="card-title">{{ tr("report.html.msg.halstead_measures")|safe }}</h2>
+        <p class="card-sub mb-2">{{ tr("report.html.msg.average_per_class_derived_from_the_count_of_oper")|safe }}</p>
         <div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Volume
-                    <span tabindex="0" data-tip="Size of the implementation in bits: length times log2(vocabulary)." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.volume")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.size_of_the_implementation_in_bits_length_times_")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.HalsteadVolume.Avg|floatformat:0 }}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Difficulty
-                    <span tabindex="0" data-tip="How error-prone writing this code is, based on operator and operand reuse." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.difficulty")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.how_error_prone_writing_this_code_is_based_on_op")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.HalsteadDifficulty.Avg|floatformat:1 }}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Effort
-                    <span tabindex="0" data-tip="Mental effort to implement or understand: difficulty times volume." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.effort")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.mental_effort_to_implement_or_understand_difficu")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.HalsteadEffort.Avg|stringifyNumber }}</span>
             </div>
             <div class="data-row">
-                <span class="row-name flex-1 flex items-center gap-1.5">Time to program
-                    <span tabindex="0" data-tip="Theoretical implementation time per class: effort divided by 18 (Stroud number), in seconds." class="text-gray-300 text-xs">ⓘ</span></span>
+                <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.time_to_program")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.theoretical_implementation_time_per_class_effort")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                 <span class="row-value">{{ currentView.HalsteadTime.Avg|floatformat:0 }} s</span>
             </div>
         </div>
         <p class="card-sub mt-4 pt-3 border-t border-gray-100">
-            Per-class Halstead details (vocabulary, length, bugs) are available on the <a href="classes{{ scopeSuffix }}.html" class="text-blue-600 underline">Classes</a> page.
+            {{ tr("report.html.msg.per_class_halstead_details_vocabulary_length_bug")|safe }} <a href="classes{{ scopeSuffix }}.html" class="text-blue-600 underline">{{ tr("report.html.msg.classes")|safe }}</a> {{ tr("report.html.msg.page")|safe }}
         </p>
     </div>
 </div>
@@ -348,7 +345,7 @@ document.addEventListener('alpine:init', () => {
             x-effect="if (!$store.helpModal.open) { $refs.helpVideo?.pause(); $refs.helpVideo?.removeAttribute('src'); }"></video>
         <a :href="$store.helpModal.link" target="_blank" rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">
-            Read full documentation
+            {{ tr("report.html.msg.read_full_documentation")|safe }}
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
         </a>
     </div>

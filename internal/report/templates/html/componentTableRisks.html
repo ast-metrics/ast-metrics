@@ -3,33 +3,33 @@
         <thead>
             <tr class="border-b border-gray-200">
                 {% if detailled == true %}
-                    <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">Language</th>
+                    <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">{{ tr("report.html.msg.language")|safe }}</th>
                 {% endif %}
-                <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">Component</th>
+                <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">{{ tr("report.html.msg.component")|safe }}</th>
                 {% if detailled == true %}
-                    <th scope="col" title="Cyclomatic complexity: the number of branches the component can take."
+                    <th scope="col" title="{{ tr("report.html.msg.cyclomatic_complexity_the_number_of_branches_the")|safe }}"
                         class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-right">
-                        Decision points
+                        {{ tr("report.html.msg.decision_points")|safe }}
                     </th>
-                    <th scope="col" title="Halstead effort: an estimate of the mental effort needed to write the component, computed from its operators and operands."
+                    <th scope="col" title="{{ tr("report.html.msg.halstead_effort_an_estimate_of_the_mental_effort")|safe }}"
                         class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-right">
-                        Halstead effort
+                        {{ tr("report.html.msg.halstead_effort")|safe }}
                     </th>
-                    <th scope="col" title="Lines of code (LOC), comments and blank lines included."
+                    <th scope="col" title="{{ tr("report.html.msg.lines_of_code_loc_comments_and_blank_lines_inclu")|safe }}"
                         class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-right">
-                        Lines
+                        {{ tr("report.html.msg.lines")|safe }}
                     </th>
-                    <th scope="col" title="Efferent coupling (Ce): how many other components this one uses."
+                    <th scope="col" title="{{ tr("report.html.msg.efferent_coupling_ce_how_many_other_components_t")|safe }}"
                         class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-right">
-                        Depends on
+                        {{ tr("report.html.msg.depends_on")|safe }}
                     </th>
-                    <th scope="col" title="Afferent coupling (Ca): how many other components use this one."
+                    <th scope="col" title="{{ tr("report.html.msg.afferent_coupling_ca_how_many_other_components_u")|safe }}"
                         class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-right">
-                        Used by
+                        {{ tr("report.html.msg.used_by")|safe }}
                     </th>
-                    <th scope="col" title="Instability: Ce / (Ce + Ca). 0 means nothing here points outside, 1 means everything does."
+                    <th scope="col" title="{{ tr("report.html.msg.instability_ce_ce_ca_0_means_nothing_here_points")|safe }}"
                         class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-right">
-                        Instability
+                        {{ tr("report.html.msg.instability")|safe }}
                     </th>
                 {% endif %}
             </tr>
@@ -42,8 +42,8 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-12 h-12 text-green-300 mx-auto mb-3">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-4.902Z" />
                     </svg>
-                    <p class="text-sm font-medium text-gray-500">Nothing to list here</p>
-                    <p class="text-xs text-gray-500 mt-1">No component was measured in this scope.</p>
+                    <p class="text-sm font-medium text-gray-500">{{ tr("report.html.msg.nothing_to_list_here")|safe }}</p>
+                    <p class="text-xs text-gray-500 mt-1">{{ tr("report.html.msg.no_component_was_measured_in_this_scope")|safe }}</p>
                 </td>
             </tr>
             {% endif %}

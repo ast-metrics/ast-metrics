@@ -73,6 +73,49 @@ ast-metrics analyze /path/to/your/code
 
 You get a summary right in your terminal: maintainability, estimated bug probability, coupling, and the hotspots worth refactoring first. Add `--report-html=<dir>` when you want a full report, or `--tui` to explore the results in a full-screen dashboard. Nothing is written to disk unless you ask for it.
 
+### Report language
+
+Human-readable reports (terminal summary, Markdown and HTML) are rendered in English by default. Select Simplified Chinese with `--lang zh-CN` (or its alias `--language zh-CN`).
+
+English (default):
+
+```console
+ast-metrics analyze /path/to/your/code
+```
+
+Simplified Chinese中文:
+
+```console
+ast-metrics analyze /path/to/your/code --lang zh-CN
+```
+
+Generate reports and run the other human-readable commands in Chinese:
+
+指定` --lang zh-CN`输出中文报告：
+
+```console
+# Terminal summary + HTML report
+ast-metrics analyze . --lang zh-CN --report-html=./build/report-html
+
+# Terminal summary + Markdown, JSON, SARIF and OpenMetrics reports
+ast-metrics analyze . --lang zh-CN --report-markdown=./build/report.md --report-json=./build/report.json --report-sarif=./build/report.sarif --report-openmetrics=./build/report.prom
+
+# Pull request review, lint and CI
+ast-metrics review --lang zh-CN
+ast-metrics lint --lang zh-CN
+ast-metrics ci --lang zh-CN
+```
+
+You can also set the language in `.ast-metrics.yaml` instead of passing the flag every time:
+
+配置文件`.ast-metrics.yaml` 中配置：
+
+```yaml
+language: zh-CN
+```
+
+The command-line flag takes precedence over the configuration file. Machine-readable identifiers and field names (JSON, OpenMetrics, SARIF rule ids) stay unchanged.
+
 > Docker image, npm, pip, Composer, `.deb`/`.rpm` packages and manual downloads: see the [installation instructions](https://ast-metrics.dev/getting-started/install/).
 
 ## Review a pull request, without the noise

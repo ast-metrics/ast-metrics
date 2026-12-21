@@ -283,8 +283,8 @@
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
               d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" />
     </svg>
-    <p class="text-lg font-medium">No dependency data available</p>
-    <p class="text-sm mt-1">Dependencies are resolved from class imports and external references.</p>
+    <p class="text-lg font-medium">{{ tr("report.html.msg.no_dependency_data_available")|safe }}</p>
+    <p class="text-sm mt-1">{{ tr("report.html.msg.dependencies_are_resolved_from_class_imports_and")|safe }}</p>
 </div>
 
 <div id="dep-content" class="hidden">
@@ -293,26 +293,26 @@
     <div class="page-hero animate-fade-in-up mt-8">
         <div class="flex flex-wrap items-start justify-between gap-8">
             <div class="min-w-0">
-                <p class="page-kicker mb-3">HOW THE FILES DEPEND ON EACH OTHER{% if scopeKind != "all" %} &middot; {{ scopeLabel|upper }}{% endif %}</p>
-                <h1 class="verdict-title" id="dep-verdict-title">Reading the dependency graph&hellip;</h1>
+                <p class="page-kicker mb-3">{{ tr("report.html.dependencies.kicker")|safe }}{% if scopeKind != "all" %} &middot; {{ scopeLabel|upper }}{% endif %}</p>
+                <h1 class="verdict-title" id="dep-verdict-title">{{ tr("report.html.msg.reading_the_dependency_graph_3")|safe }}</h1>
                 <p class="verdict-lead mt-4" id="dep-verdict-lead"></p>
             </div>
             <div class="kpi-strip kpi-strip--divided shrink-0">
                 <div>
                     <div class="kpi-value" id="kpi-files">0</div>
-                    <div class="kpi-label">linked files</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.linked_files")|safe }}</div>
                 </div>
                 <div>
                     <div class="kpi-value" id="kpi-edges">0</div>
-                    <div class="kpi-label">links</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.links_2")|safe }}</div>
                 </div>
                 <div>
                     <div class="kpi-value" id="kpi-avg">0</div>
-                    <div class="kpi-label">links per file</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.links_per_file")|safe }}</div>
                 </div>
                 <div>
                     <div class="kpi-value" id="kpi-cycles">0</div>
-                    <div class="kpi-label">circular chains</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.circular_chains")|safe }}</div>
                 </div>
             </div>
         </div>
@@ -322,22 +322,22 @@
     <div class="soft-card mt-6 animate-fade-in-up stagger-1">
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
             <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-500">
-                <span class="flex items-center gap-2"><span class="dot" style="background:#0d9488"></span> Mostly uses others</span>
-                <span class="flex items-center gap-2"><span class="dot" style="background:#7c3aed"></span> Mostly used</span>
-                <span class="flex items-center gap-2"><span class="dot" style="background:#3b82f6"></span> Balanced</span>
-                <span id="dep-legend-cycle" class="hidden flex items-center gap-2"><span class="dot" style="background:#d97706"></span> Part of a cycle</span>
-                <span class="text-gray-500">size = number of links</span>
+                <span class="flex items-center gap-2"><span class="dot" style="background:#0d9488"></span> {{ tr("report.html.msg.mostly_uses_others")|safe }}</span>
+                <span class="flex items-center gap-2"><span class="dot" style="background:#7c3aed"></span> {{ tr("report.html.msg.mostly_used")|safe }}</span>
+                <span class="flex items-center gap-2"><span class="dot" style="background:#3b82f6"></span> {{ tr("report.html.msg.balanced")|safe }}</span>
+                <span id="dep-legend-cycle" class="hidden flex items-center gap-2"><span class="dot" style="background:#d97706"></span> {{ tr("report.html.msg.part_of_a_cycle")|safe }}</span>
+                <span class="text-gray-500">{{ tr("report.html.msg.size_number_of_links")|safe }}</span>
             </div>
             <div id="dep-view-toggle" class="dep-seg">
-                <label><input type="radio" name="dep-view" value="files"><span>By file</span></label>
-                <label id="dep-view-folder-label"><input type="radio" name="dep-view" value="folders"><span>By folder</span></label>
+                <label><input type="radio" name="dep-view" value="files"><span>{{ tr("report.html.msg.by_file")|safe }}</span></label>
+                <label id="dep-view-folder-label"><input type="radio" name="dep-view" value="folders"><span>{{ tr("report.html.msg.by_folder")|safe }}</span></label>
             </div>
         </div>
 
         <!-- Breadcrumb for drill-down -->
         <div id="dep-breadcrumb" class="hidden mb-3 flex items-center gap-2 text-sm text-gray-600">
-            <a href="#" id="dep-breadcrumb-root" class="text-blue-600 hover:underline font-medium">All folders</a>
-            <span class="text-gray-500">&rsaquo;</span>
+            <a href="#" id="dep-breadcrumb-root" class="text-blue-600 hover:underline font-medium">{{ tr("report.html.msg.all_folders")|safe }}</a>
+            <span class="text-gray-500">{{ tr("report.html.msg.text_2")|safe }}</span>
             <span id="dep-breadcrumb-current" class="font-medium text-gray-800"></span>
         </div>
 
@@ -350,22 +350,22 @@
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z" />
                 </svg>
-                <input type="text" id="dep-search-input" placeholder="Find a file&hellip;" autocomplete="off" spellcheck="false">
+                <input type="text" id="dep-search-input" placeholder="{{ tr("report.html.msg.find_a_file")|safe }}" autocomplete="off" spellcheck="false">
                 <div id="dep-search-results" class="dep-search-results"></div>
             </div>
 
             <!-- Zoom / fit / fullscreen -->
             <div class="dep-fab-group">
-                <button type="button" class="dep-fab" id="dep-zoom-in" title="Zoom in">
+                <button type="button" class="dep-fab" id="dep-zoom-in" title="{{ tr("report.html.msg.zoom_in")|safe }}">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
                 </button>
-                <button type="button" class="dep-fab" id="dep-zoom-out" title="Zoom out">
+                <button type="button" class="dep-fab" id="dep-zoom-out" title="{{ tr("report.html.msg.zoom_out")|safe }}">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"/></svg>
                 </button>
-                <button type="button" class="dep-fab" id="dep-zoom-fit" title="Fit to view">
+                <button type="button" class="dep-fab" id="dep-zoom-fit" title="{{ tr("report.html.msg.fit_to_view")|safe }}">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8V6a3 3 0 0 1 3-3h2M16 3h2a3 3 0 0 1 3 3v2M21 16v2a3 3 0 0 1-3 3h-2M8 21H6a3 3 0 0 1-3-3v-2"/></svg>
                 </button>
-                <button type="button" class="dep-fab" id="dep-fullscreen" title="Fullscreen">
+                <button type="button" class="dep-fab" id="dep-fullscreen" title="{{ tr("report.html.msg.fullscreen")|safe }}">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15m11.25 5.25-5.25-5.25m5.25 5.25v-4.5m0 4.5h-4.5"/></svg>
                 </button>
             </div>
@@ -377,20 +377,20 @@
                         <div class="row-name truncate" id="dep-panel-name"></div>
                         <div class="row-meta truncate" id="dep-panel-meta"></div>
                     </div>
-                    <button type="button" class="dep-panel-close" id="dep-panel-close" title="Close">
+                    <button type="button" class="dep-panel-close" id="dep-panel-close" title="{{ tr("report.html.msg.close")|safe }}">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:14px;height:14px"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
                     </button>
                 </div>
                 <div class="dep-panel-section">
-                    <div class="dep-panel-section-title" id="dep-panel-uses-title">Uses</div>
+                    <div class="dep-panel-section-title" id="dep-panel-uses-title">{{ tr("report.html.msg.uses")|safe }}</div>
                     <div class="dep-panel-list" id="dep-panel-uses"></div>
                 </div>
                 <div class="dep-panel-section">
-                    <div class="dep-panel-section-title" id="dep-panel-usedby-title">Used by</div>
+                    <div class="dep-panel-section-title" id="dep-panel-usedby-title">{{ tr("report.html.msg.used_by")|safe }}</div>
                     <div class="dep-panel-list" id="dep-panel-usedby"></div>
                 </div>
                 <div class="dep-panel-foot">
-                    <a href="#" class="dep-panel-open" id="dep-panel-open">Open in explorer</a>
+                    <a href="#" class="dep-panel-open" id="dep-panel-open">{{ tr("report.html.msg.open_in_explorer")|safe }}</a>
                 </div>
             </div>
 
@@ -404,7 +404,7 @@
                         <line x1="30" y1="30" x2="70" y2="25" stroke="#cbd5e1" stroke-width="1.5"/><line x1="30" y1="30" x2="50" y2="65" stroke="#cbd5e1" stroke-width="1.5"/><line x1="70" y1="25" x2="50" y2="65" stroke="#cbd5e1" stroke-width="1.5"/><line x1="50" y1="65" x2="80" y2="60" stroke="#cbd5e1" stroke-width="1.5"/><line x1="20" y1="70" x2="50" y2="65" stroke="#cbd5e1" stroke-width="1.5"/>
                     </svg>
                 </div>
-                <p class="mt-4 text-sm text-gray-500 font-medium">Laying out the dependency graph&hellip;</p>
+                <p class="mt-4 text-sm text-gray-500 font-medium">{{ tr("report.html.msg.laying_out_the_dependency_graph")|safe }}</p>
             </div>
         </div>
 
@@ -418,8 +418,8 @@
     <!-- Circular dependencies -->
     <div class="soft-card mt-6 animate-fade-in-up stagger-2">
         <div class="mb-3">
-            <h2 class="card-title">Circular dependencies</h2>
-            <p class="card-sub">Files that end up depending on themselves through others.</p>
+            <h2 class="card-title">{{ tr("report.html.msg.circular_dependencies")|safe }}</h2>
+            <p class="card-sub">{{ tr("report.html.msg.files_that_end_up_depending_on_themselves_throug")|safe }}</p>
         </div>
         <div id="dep-cycles-body"></div>
     </div>
@@ -428,15 +428,15 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
         <div class="soft-card animate-fade-in-up stagger-3">
             <div class="mb-3">
-                <h2 class="card-title">Handle with care</h2>
-                <p class="card-sub">Many files depend on these. A change here propagates. Hover a row to spot it in the graph.</p>
+                <h2 class="card-title">{{ tr("report.html.msg.handle_with_care")|safe }}</h2>
+                <p class="card-sub">{{ tr("report.html.msg.many_files_depend_on_these_a_change_here_propaga")|safe }}</p>
             </div>
             <div id="dep-afferent-list"></div>
         </div>
         <div class="soft-card animate-fade-in-up stagger-4">
             <div class="mb-3">
-                <h2 class="card-title">Heavily wired</h2>
-                <p class="card-sub">These files need many others to work.</p>
+                <h2 class="card-title">{{ tr("report.html.msg.heavily_wired")|safe }}</h2>
+                <p class="card-sub">{{ tr("report.html.msg.these_files_need_many_others_to_work")|safe }}</p>
             </div>
             <div id="dep-efferent-list"></div>
         </div>
@@ -521,7 +521,17 @@ document.addEventListener('DOMContentLoaded', function() {
             return '<code class="ident">' + esc(baseName(resolve(node.id))) + '</code>';
         }
         function plural(n, word) {
+            var forms = {
+                'file': ['report.html.js.dependencies.unit.file.one', 'report.html.js.dependencies.unit.file.many'],
+                'link': ['report.html.js.dependencies.unit.link.one', 'report.html.js.dependencies.unit.link.many'],
+                'circular chain': ['report.html.js.dependencies.unit.circular_chain.one', 'report.html.js.dependencies.unit.circular_chain.many']
+            };
+            var f = forms[word];
+            if (f) return n + ' ' + t(n === 1 ? f[0] : f[1]);
             return n + ' ' + word + (n === 1 ? '' : 's');
+        }
+        function isChinese() {
+            return String(((window.__AST_I18N__ || {}).lang || '')).toLowerCase().indexOf('zh') === 0;
         }
         function explorerUrl(id) {
             return 'explorer{{ scopeSuffix }}.html?file=' + encodeURIComponent(id);
@@ -529,16 +539,22 @@ document.addEventListener('DOMContentLoaded', function() {
         // Human fraction of the project touched by a change in one file.
         function fractionPhrase(ratio) {
             if (!(ratio > 0)) return '';
-            if (ratio >= 0.85) return 'almost the whole project';
+            if (ratio >= 0.85) return t('report.html.js.dependencies.fraction.almost');
             var d = Math.round(1 / ratio);
             var words = {
-                2: 'half the project', 3: 'a third of the project', 4: 'a quarter of the project',
-                5: 'a fifth of the project', 6: 'a sixth of the project', 7: 'a seventh of the project',
-                8: 'an eighth of the project', 9: 'a ninth of the project', 10: 'a tenth of the project'
+                2: t('report.html.js.dependencies.fraction.half'),
+                3: t('report.html.js.dependencies.fraction.third'),
+                4: t('report.html.js.dependencies.fraction.quarter'),
+                5: t('report.html.js.dependencies.fraction.fifth'),
+                6: t('report.html.js.dependencies.fraction.sixth'),
+                7: t('report.html.js.dependencies.fraction.seventh'),
+                8: t('report.html.js.dependencies.fraction.eighth'),
+                9: t('report.html.js.dependencies.fraction.ninth'),
+                10: t('report.html.js.dependencies.fraction.tenth')
             };
-            if (d <= 1) return 'the whole project';
-            if (words[d]) return 'about ' + words[d];
-            return 'less than a tenth of the project';
+            if (d <= 1) return t('report.html.js.dependencies.fraction.whole');
+            if (words[d]) return words[d];
+            return t('report.html.js.dependencies.fraction.less_tenth');
         }
 
         // ---- Circular dependencies (Tarjan, iterative) -----------------------
@@ -636,46 +652,52 @@ document.addEventListener('DOMContentLoaded', function() {
         var titleHtml, leadHtml;
 
         if (totalEdgesFile === 0) {
-            titleHtml = 'Nothing links these files together.'
-                + '<br><span class="verdict-muted">No dependency to untangle.</span>';
+            titleHtml = t('report.html.js.dependencies.title_no_links')
+                + '<br><span class="verdict-muted">' + t('report.html.js.dependencies.sub_no_dep') + '</span>';
             leadHtml = nodesFile.length > 0
-                ? 'AST Metrics found <strong>' + plural(nodesFile.length, 'file') + '</strong> but no reference from one to another. Imports may be dynamic, or these files simply stand alone.'
-                : 'No dependency could be resolved from imports or class references.';
+                ? t('report.html.js.dependencies.lead_no_references', { files: plural(nodesFile.length, 'file') })
+                : t('report.html.js.dependencies.lead_no_dependency');
         } else if (totalFilesKPI <= 2) {
-            titleHtml = 'Only ' + plural(totalFilesKPI, 'file') + ' take part in the graph.'
-                + '<br><span class="verdict-muted">Too small to say anything about coupling.</span>';
-            leadHtml = 'They share <strong>' + plural(totalEdgesFile, 'link') + '</strong>. Analyze more of the codebase to see the real shape of the dependencies.';
+            titleHtml = t('report.html.js.dependencies.title_only_files', { files: plural(totalFilesKPI, 'file') })
+                + '<br><span class="verdict-muted">' + t('report.html.js.dependencies.sub_too_small') + '</span>';
+            leadHtml = t('report.html.js.dependencies.lead_share_links', { links: plural(totalEdgesFile, 'link') });
         } else if (hotspots.length === 0) {
-            titleHtml = 'No single file holds the graph together.'
-                + '<br><span class="verdict-muted">The dependencies are evenly spread.</span>';
-            leadHtml = 'The most depended-on file, ' + identOf(byAff[0]) + ', is used by <strong>'
-                + plural(maxAff, 'file') + '</strong> out of <strong>' + totalFilesKPI
-                + ' linked</strong>: no single change ripples far.';
+            titleHtml = t('report.html.js.dependencies.title_even')
+                + '<br><span class="verdict-muted">' + t('report.html.js.dependencies.sub_even') + '</span>';
+            leadHtml = t('report.html.js.dependencies.lead_most_depended', {
+                file: identOf(byAff[0]),
+                files: plural(maxAff, 'file'),
+                total: totalFilesKPI
+            });
         } else if (hotspots.length <= 2) {
-            var names = hotspots.map(identOf).join(' and ');
-            titleHtml = 'The graph is healthy, except around ' + names + '.'
-                + '<br><span class="verdict-muted">Everything else stays loosely coupled.</span>';
+            var names = hotspots.map(identOf).join(isChinese() ? ' 和 ' : ' and ');
+            titleHtml = t('report.html.js.dependencies.title_hotspots_few', { names: names })
+                + '<br><span class="verdict-muted">' + t('report.html.js.dependencies.sub_healthy_except') + '</span>';
             if (hotspots.length === 1) {
                 var frac = fractionPhrase(hotspots[0].aff / totalFilesKPI);
-                leadHtml = '<strong>' + plural(hotspots[0].aff, 'file') + '</strong> depend on it directly'
-                    + (frac ? ': changing it moves ' + frac + '.' : '.');
+                var tail = frac ? t('report.html.js.dependencies.lead_tail_moves', { frac: frac }) : t('report.html.js.dependencies.lead_tail_dot');
+                leadHtml = t('report.html.js.dependencies.lead_directly_one', { files: plural(hotspots[0].aff, 'file'), tail: tail });
             } else {
-                leadHtml = 'They are used directly by <strong>' + hotspots[0].aff + '</strong> and <strong>'
-                    + plural(hotspots[1].aff, 'file') + '</strong>, out of <strong>' + totalFilesKPI
-                    + ' linked files</strong>. A change in either one travels far.';
+                leadHtml = t('report.html.js.dependencies.lead_two', {
+                    first: hotspots[0].aff,
+                    second: plural(hotspots[1].aff, 'file'),
+                    total: totalFilesKPI
+                });
             }
         } else {
-            titleHtml = plural(hotspots.length, 'file') + ' sit at the centre of the graph.'
-                + '<br><span class="verdict-muted">Most changes ripple through them.</span>';
+            titleHtml = t('report.html.js.dependencies.title_many_centre', { files: plural(hotspots.length, 'file') })
+                + '<br><span class="verdict-muted">' + t('report.html.js.dependencies.sub_most_ripple') + '</span>';
             var fracTop = fractionPhrase(byAff[0].aff / totalFilesKPI);
-            leadHtml = 'The most exposed, ' + identOf(byAff[0]) + ', is used by <strong>'
-                + plural(byAff[0].aff, 'file') + '</strong>'
-                + (fracTop ? ': touching it moves ' + fracTop + '.' : '.');
+            var tailTop = fracTop ? t('report.html.js.dependencies.lead_tail_touching', { frac: fracTop }) : t('report.html.js.dependencies.lead_tail_dot');
+            leadHtml = t('report.html.js.dependencies.lead_most_exposed', {
+                file: identOf(byAff[0]),
+                files: plural(byAff[0].aff, 'file'),
+                tail: tailTop
+            });
         }
 
         if (cycles.length > 0 && totalEdgesFile > 0) {
-            leadHtml += ' AST Metrics also found <strong>' + plural(cycles.length, 'circular chain')
-                + '</strong>, listed further down.';
+            leadHtml += t('report.html.js.dependencies.lead_cycles_also', { cycles: plural(cycles.length, 'circular chain') });
         }
 
         titleEl.innerHTML = titleHtml;
@@ -687,14 +709,15 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!body) return;
             if (cycles.length === 0) {
                 body.innerHTML = '<div class="insight insight--good"><span class="dot sev-good"></span>'
-                    + '<span>No file ends up depending on itself through others. Dependencies flow one way.</span></div>';
+                    + '<span>' + t('report.html.js.dependencies.cycles_none') + '</span></div>';
                 return;
             }
             var sev = (cycles.length >= 3 || filesInCycles >= 6) ? 'bad' : 'warn';
             var html = '<div class="insight insight--' + sev + '"><span class="dot sev-' + sev + '"></span>'
-                + '<span><strong>' + plural(filesInCycles, 'file') + '</strong> are caught in '
-                + plural(cycles.length, 'circular chain')
-                + '. Breaking a single link in each chain frees the files it holds together.</span></div>';
+                + '<span>' + t('report.html.js.dependencies.cycles_summary', {
+                    files: plural(filesInCycles, 'file'),
+                    cycles: plural(cycles.length, 'circular chain')
+                }) + '</span></div>';
             var shown = cycles.slice(0, 8);
             html += shown.map(function(c) {
                 var chips = c.path.map(function(id) {
@@ -702,12 +725,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         + esc(baseName(resolve(id))) + '</a>';
                 }).join('<span class="dep-cycle-arrow">&rarr;</span>');
                 var meta = c.files.length > 2
-                    ? '<span class="row-meta shrink-0 ml-auto">' + plural(c.files.length, 'file') + ' entangled</span>'
+                    ? '<span class="row-meta shrink-0 ml-auto">' + t('report.html.js.dependencies.cycle_entangled', { files: plural(c.files.length, 'file') }) + '</span>'
                     : '';
                 return '<div class="dep-cycle-row">' + chips + meta + '</div>';
             }).join('');
             if (cycles.length > shown.length) {
-                html += '<p class="text-xs text-gray-500 mt-2">and ' + (cycles.length - shown.length) + ' more circular chains.</p>';
+                html += '<p class="text-xs text-gray-500 mt-2">' + t('report.html.js.dependencies.cycle_more', { n: cycles.length - shown.length }) + '</p>';
             }
             body.innerHTML = html;
         })();
@@ -724,7 +747,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!el) return;
             var rows = ranked.filter(function(n) { return n[key] > 0; }).slice(0, 8);
             if (!rows.length) {
-                el.innerHTML = '<p class="text-sm text-gray-500 py-3">No file in this category.</p>';
+                el.innerHTML = '<p class="text-sm text-gray-500 py-3">' + t('report.html.js.dependencies.coupling_empty') + '</p>';
                 return;
             }
             var html = rows.map(function(n) {
@@ -756,7 +779,7 @@ document.addEventListener('DOMContentLoaded', function() {
             var summary = document.getElementById('dep-isolated-summary');
             var chips = document.getElementById('dep-isolated-chips');
             det.classList.remove('hidden');
-            summary.innerHTML = plural(isolatedFiles.length, 'file') + ' with no link at all, kept out of the drawing';
+            summary.innerHTML = t('report.html.js.dependencies.isolated_summary', { files: plural(isolatedFiles.length, 'file') });
             chips.innerHTML = isolatedFiles
                 .slice()
                 .sort(function(a, b) { return resolve(a.id).localeCompare(resolve(b.id)); })
@@ -1184,7 +1207,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById(titleId).textContent = titleText + ' (' + ids.length + ')';
             var el = document.getElementById(containerId);
             if (!ids.length) {
-                el.innerHTML = '<p class="text-xs text-gray-500 py-1">None.</p>';
+                el.innerHTML = '<p class="text-xs text-gray-500 py-1">' + t('report.html.js.dependencies.panel_none') + '</p>';
                 return;
             }
             el.innerHTML = ids.map(function(id) {
@@ -1199,8 +1222,8 @@ document.addEventListener('DOMContentLoaded', function() {
             var entry = deps[d.id] || {};
             var uses = (entry.efferent || []).map(function(x) { return x.path; });
             var usedBy = (entry.afferent || []).map(function(x) { return x.path; });
-            panelList('dep-panel-uses', 'dep-panel-uses-title', 'Uses', uses);
-            panelList('dep-panel-usedby', 'dep-panel-usedby-title', 'Used by', usedBy);
+            panelList('dep-panel-uses', 'dep-panel-uses-title', t('report.html.js.dependencies.panel_uses'), uses);
+            panelList('dep-panel-usedby', 'dep-panel-usedby-title', t('report.html.js.dependencies.panel_used_by'), usedBy);
             document.getElementById('dep-panel-open').setAttribute('href', explorerUrl(d.id));
             panelEl.classList.add('open');
         }
@@ -1449,7 +1472,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             var dim = initPixiApp();
             currentKind = kind;
-            searchInput.placeholder = kind === 'folders' ? 'Find a folder…' : 'Find a file…';
+            searchInput.placeholder = kind === 'folders' ? t('report.html.js.dependencies.placeholder_folder') : t('report.html.js.dependencies.placeholder_file');
 
             var graph = kind === 'folders' ? prepareFolderGraph() : prepareFileGraph(filterFolder);
             var nodes = graph.nodes, links = graph.links;
@@ -1502,13 +1525,18 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     nc.on('pointerover', function(ev) {
                         if (kind === 'folders') {
-                            tooltip.innerHTML = '<strong>' + esc(resolve(d.id)) + '</strong><br>'
-                                + plural(d.fileCount, 'file') + ' &middot; uses ' + d.eff + ' &middot; used by ' + d.aff
-                                + '<br><span class="tip-hint">Click to open the folder</span>';
+                            tooltip.innerHTML = t('report.html.js.dependencies.tooltip_folder', {
+                                name: esc(resolve(d.id)),
+                                files: plural(d.fileCount, 'file'),
+                                eff: d.eff,
+                                aff: d.aff
+                            });
                         } else {
-                            tooltip.innerHTML = '<strong>' + esc(resolve(d.id)) + '</strong><br>'
-                                + 'Uses ' + d.eff + ' &middot; used by ' + d.aff
-                                + '<br><span class="tip-hint">Click to inspect</span>';
+                            tooltip.innerHTML = t('report.html.js.dependencies.tooltip_file', {
+                                name: esc(resolve(d.id)),
+                                eff: d.eff,
+                                aff: d.aff
+                            });
                         }
                         tooltip.classList.add('visible');
                         moveTooltip(ev);
@@ -1577,7 +1605,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (q.length < 2) { searchResults.classList.remove('open'); return; }
             var matches = searchMatches(q);
             if (!matches.length) {
-                searchResults.innerHTML = '<div class="dep-search-item"><span class="meta">No match in this view.</span></div>';
+                searchResults.innerHTML = '<div class="dep-search-item"><span class="meta">' + t('report.html.js.dependencies.search_no_match') + '</span></div>';
                 searchResults.classList.add('open');
                 return;
             }

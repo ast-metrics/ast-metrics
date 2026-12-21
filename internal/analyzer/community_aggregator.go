@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	graph "github.com/ast-metrics/ast-metrics/internal/analyzer/graph"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 )
 
 // CommunityMetrics describes the communities of the project: the groups of
@@ -338,18 +339,39 @@ const (
 var borderResolutions = []float64{0.7, 0.85, 1.2, 1.4}
 
 // CommunityAggregator finds the communities of the project.
-type CommunityAggregator struct{}
+type CommunityAggregator struct {
+	translator *i18n.Translator
+}
 
 func NewCommunityAggregator() *CommunityAggregator { return &CommunityAggregator{} }
+
+// SetTranslator sets the language of the report-facing community prose.
+func (ca *CommunityAggregator) SetTranslator(tr *i18n.Translator) { ca.translator = tr }
 
 func (ca *CommunityAggregator) Calculate(aggregate *Aggregated) {
 	if aggregate == nil || len(aggregate.ConcernedFiles) == 0 {
 		return
 	}
+	tr := ca.translator
+	if tr == nil {
+		tr = i18n.Default()
+	}
 	g := buildUnitGraph(aggregate)
+	before := len(aggregate.Suggestions)
 	cm := computeCommunities(g, aggregate)
+	localizeCommunityMetrics(tr, cm)
+	for i, f := range cm.Findings {
+		idx := before + i
+		if idx >= len(aggregate.Suggestions) {
+			break
+		}
+		aggregate.Suggestions[idx].Summary = f.Title
+		aggregate.Suggestions[idx].Why = f.Detail
+		aggregate.Suggestions[idx].DetailedExplanation = f.Detail
+	}
 	aggregate.Community = cm
 	cm.Folders = folderCommunities(g, cm)
+	localizeFolderVerdicts(tr, cm.Folders)
 	cm.FileCommunities = fileCommunitiesOf(g, cm)
 }
 

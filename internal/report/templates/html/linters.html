@@ -1,11 +1,11 @@
 {% extends "layout.html" %}
 
 {% block title %}
-    Linters
+    {{ tr("report.html.linters.title")|safe }}
 {% endblock %}
 
 {% block pageTitle %}
-    AST Metrics - Linters
+    {{ tr("report.html.linters.page_title")|safe }}
 {% endblock %}
 
 {% block content %}
@@ -13,12 +13,11 @@
 {% if not projectAggregated.Evaluation %}
     <div class="page-hero animate-fade-in-up">
         <h1 class="verdict-title">
-            No rule was evaluated.<br>
-            <span class="verdict-muted">Nothing was checked on this code base.</span>
+            {{ tr("report.html.msg.no_rule_was_evaluated")|safe }}<br>
+            <span class="verdict-muted">{{ tr("report.html.msg.nothing_was_checked_on_this_code_base")|safe }}</span>
         </h1>
         <p class="verdict-lead mt-4">
-            Declare requirements in your <code class="ident">.ast-metrics.yaml</code> file, then run the
-            analysis again: every rule you enable will be checked here, file by file.
+            {{ tr("report.html.msg.declare_requirements_in_your")|safe }} <code class="ident">{{ tr("report.html.msg.ast_metrics_yaml")|safe }}</code> {{ tr("report.html.msg.file_then_run_the_analysis_again_every_rule_you_")|safe }}
         </p>
     </div>
 {% else %}
@@ -34,7 +33,7 @@
                         <span class="level-pill mb-5"
                               :class="total === 0 ? 'level-pill--good' : (count('high') > 0 ? 'level-pill--bad' : 'level-pill--warn')">
                             <span class="dot" :class="total === 0 ? 'sev-good' : (count('high') > 0 ? 'sev-bad' : 'sev-warn')"></span>
-                            <span x-text="total === 0 ? 'Every check passes' : (count('high') > 0 ? 'High severity findings' : 'Medium and low severity only')"></span>
+                            <span x-text="total === 0 ? t('report.html.js.linters.every_check_passes') : (count('high') > 0 ? t('report.html.js.linters.high_findings') : t('report.html.js.linters.medium_low_only'))"></span>
                         </span>
                     </div>
                 </template>
@@ -48,15 +47,15 @@
             <div class="kpi-strip kpi-strip--divided shrink-0">
                 <div>
                     <div class="kpi-value" x-text="fmt(count('high'))">0</div>
-                    <div class="kpi-label">high severity</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.high_severity")|safe }}</div>
                 </div>
                 <div>
                     <div class="kpi-value" x-text="fmt(count('medium') + count('low'))">0</div>
-                    <div class="kpi-label">medium or low</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.medium_or_low")|safe }}</div>
                 </div>
                 <div>
                     <div class="kpi-value" x-text="fmt(rulesBroken)">0</div>
-                    <div class="kpi-label">rules broken</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.rules_broken")|safe }}</div>
                 </div>
             </div>
         </div>
@@ -72,7 +71,7 @@
                 <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor"/>
                 <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentFill"/>
             </svg>
-            <span class="sr-only">Loading...</span>
+            <span class="sr-only">{{ tr("report.html.msg.loading")|safe }}</span>
         </div>
     </div>
 
@@ -82,15 +81,15 @@
         <div class="soft-card animate-fade-in-up">
             <div class="flex items-start justify-between gap-4 mb-4">
                 <div>
-                    <h2 class="card-title">Which rules are broken</h2>
-                    <p class="card-sub">How the violations spread over the rules you enabled. Click a rule to see only its violations.</p>
+                    <h2 class="card-title">{{ tr("report.html.msg.which_rules_are_broken")|safe }}</h2>
+                    <p class="card-sub">{{ tr("report.html.msg.how_the_violations_spread_over_the_rules_you_ena")|safe }}</p>
                 </div>
                 <button type="button" x-show="rule !== ''" @click="rule = ''"
-                        class="text-sm text-blue-600 hover:underline shrink-0">Clear rule filter</button>
+                        class="text-sm text-blue-600 hover:underline shrink-0">{{ tr("report.html.msg.clear_rule_filter")|safe }}</button>
             </div>
 
             <template x-if="ruleGroups.length === 0">
-                <p class="text-sm text-gray-500 py-4">No violation matches the current filters.</p>
+                <p class="text-sm text-gray-500 py-4">{{ tr("report.html.msg.no_violation_matches_the_current_filters")|safe }}</p>
             </template>
 
             <template x-for="g in ruleGroups" :key="g.rule">
@@ -116,7 +115,7 @@
         <div class="soft-card animate-fade-in-up">
             <div class="flex items-start justify-between gap-4 mb-4">
                 <div>
-                    <h2 class="card-title">Every violation, one per line</h2>
+                    <h2 class="card-title">{{ tr("report.html.msg.every_violation_one_per_line")|safe }}</h2>
                     <p class="card-sub" x-text="tableSub"></p>
                 </div>
             </div>
@@ -124,20 +123,20 @@
             <!-- Filters -->
             <div class="flex flex-col md:flex-row md:items-end gap-4 mb-5">
                 <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-1" for="linter-severity">Severity</label>
+                    <label class="block text-xs font-medium text-gray-500 mb-1" for="linter-severity">{{ tr("report.html.msg.severity")|safe }}</label>
                     <select id="linter-severity" x-model="severity"
                             class="block w-48 pl-3 pr-10 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-blue-500 focus:border-blue-500">
-                        <option value="">All severities</option>
-                        <option value="high">High</option>
-                        <option value="medium">Medium</option>
-                        <option value="low">Low</option>
-                        <option value="unknown">Unknown</option>
+                        <option value="">{{ tr("report.html.msg.all_severities")|safe }}</option>
+                        <option value="high">{{ tr("report.html.msg.high")|safe }}</option>
+                        <option value="medium">{{ tr("report.html.msg.medium")|safe }}</option>
+                        <option value="low">{{ tr("report.html.msg.low")|safe }}</option>
+                        <option value="unknown">{{ tr("report.html.msg.unknown")|safe }}</option>
                     </select>
                 </div>
                 <div class="flex-1">
-                    <label class="block text-xs font-medium text-gray-500 mb-1" for="linter-search">Search</label>
+                    <label class="block text-xs font-medium text-gray-500 mb-1" for="linter-search">{{ tr("report.html.msg.search")|safe }}</label>
                     <input id="linter-search" x-model.debounce.200ms="query" type="text"
-                           placeholder="Search by message, rule, or file..."
+                           placeholder="{{ tr("report.html.msg.search_by_message_rule_or_file")|safe }}"
                            class="block w-full pl-3 pr-3 py-2 text-sm border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" />
                 </div>
             </div>
@@ -146,17 +145,17 @@
                 <table class="sortable w-full min-w-full">
                     <thead>
                         <tr class="border-b border-gray-200">
-                            <th scope="col" title="How serious the rule declares its own violations to be. It comes from your ruleset, not from a judgement on the code."
-                                class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">Severity</th>
-                            <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">Rule</th>
-                            <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">File</th>
-                            <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">What was measured</th>
+                            <th scope="col" title="{{ tr("report.html.msg.how_serious_the_rule_declares_its_own_violations")|safe }}"
+                                class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">{{ tr("report.html.msg.severity")|safe }}</th>
+                            <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">{{ tr("report.html.msg.rule")|safe }}</th>
+                            <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">{{ tr("report.html.msg.file")|safe }}</th>
+                            <th scope="col" class="py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wide text-left">{{ tr("report.html.msg.what_was_measured")|safe }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         <tr x-show="filtered.length === 0">
                             <td colspan="4" class="px-4 py-12 text-center text-sm text-gray-500">
-                                No violation matches these filters.
+                                {{ tr("report.html.msg.no_violation_matches_these_filters")|safe }}
                             </td>
                         </tr>
                         <template x-for="e in filtered">
@@ -164,7 +163,7 @@
                                 <td class="px-4 py-3 whitespace-nowrap">
                                     <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
                                           :class="badgeClass(e.severity)">
-                                        <span x-text="(e.severity||'unknown').toLowerCase()"></span>
+                                        <span x-text="severityLabel(e.severity)"></span>
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900" x-text="label(e.rule)" :title="e.rule"></td>
@@ -235,16 +234,27 @@
             fmt(n) {
                 return (n || 0).toLocaleString('en-US');
             },
-            // "max_loc_by_method" reads as "Max LOC by method"
             label(rule) {
+                const raw = (rule || '').trim();
+                if (!raw) return t('report.html.js.linters.unknown_rule');
+                const key = 'report.html.js.linters.rule.' + raw;
+                const messages = (window.__AST_I18N__ || {}).messages || {};
+                if (Object.prototype.hasOwnProperty.call(messages, key)) return messages[key];
                 const acronyms = { loc: 'LOC', lloc: 'LLOC', lcom: 'LCOM', lcom4: 'LCOM4', api: 'API', ci: 'CI' };
-                const words = (rule || '').replace(/[_-]+/g, ' ').trim().split(' ').filter(Boolean);
-                if (!words.length) return 'Unknown rule';
+                const words = raw.replace(/[_-]+/g, ' ').trim().split(' ').filter(Boolean);
+                if (!words.length) return t('report.html.js.linters.unknown_rule');
                 const out = words.map(w => acronyms[w.toLowerCase()] || w);
                 if (!acronyms[words[0].toLowerCase()]) {
                     out[0] = out[0].charAt(0).toUpperCase() + out[0].slice(1);
                 }
                 return out.join(' ');
+            },
+            severityLabel(sev) {
+                const s = (sev || 'unknown').toLowerCase();
+                if (s === 'high') return t('report.html.js.linters.sev_high');
+                if (s === 'medium') return t('report.html.js.linters.sev_medium');
+                if (s === 'low') return t('report.html.js.linters.sev_low');
+                return t('report.html.js.linters.sev_unknown');
             },
             count(sev) {
                 const s = (sev || 'unknown').toLowerCase();
@@ -269,37 +279,40 @@
             get kicker() {
                 const files = this.allowed.size || new Set(this.errors.map(e => e.file)).size;
                 const rules = new Set(this.errors.concat(this.successes).map(e => e.rule)).size;
-                return this.fmt(files) + ' files checked · ' + this.fmt(rules) + ' rules evaluated';
+                return t('report.html.js.linters.kicker', { files: this.fmt(files), rules: this.fmt(rules) });
             },
             get headline() {
-                if (this.total === 0) return 'No rule is broken.';
+                if (this.total === 0) return t('report.html.js.linters.no_rule_broken');
                 const rules = this.rulesBroken;
-                return this.fmt(this.total) + (this.total > 1 ? ' violations' : ' violation')
-                    + ', spread over ' + this.fmt(rules) + (rules > 1 ? ' rules.' : ' rule.');
+                const n = this.fmt(this.total);
+                const r = this.fmt(rules);
+                if (this.total === 1) {
+                    return rules === 1 ? t('report.html.js.linters.headline_one_one') : t('report.html.js.linters.headline_one_violation', { rules: r });
+                }
+                return rules === 1 ? t('report.html.js.linters.headline_one_rule', { n: n }) : t('report.html.js.linters.headline_many', { n: n, rules: r });
             },
             get headlineMuted() {
-                return this.fmt(this.countSuccess) + (this.countSuccess === 1 ? ' check passes.' : ' checks pass.');
+                if (this.countSuccess === 1) return t('report.html.js.linters.headline_muted_one');
+                return t('report.html.js.linters.headline_muted_many', { n: this.fmt(this.countSuccess) });
             },
             get lead() {
                 const high = this.count('high');
                 if (this.total === 0) {
-                    return 'Every rule you enabled was checked against every file, and none of them was broken.';
+                    return t('report.html.js.linters.lead_none');
                 }
                 const rest = this.total - high;
+                const note = t('report.html.js.linters.severity_note');
                 if (high === 0) {
-                    return 'All <strong>' + this.fmt(rest) + '</strong> of them are medium or low severity. '
-                        + 'Severity is the one declared by each rule in your configuration, not a judgement on the code.';
+                    return t('report.html.js.linters.lead_medium_low', { n: this.fmt(rest) }) + note;
                 }
-                return '<strong>' + this.fmt(high) + '</strong> of them are high severity, '
-                    + '<strong>' + this.fmt(rest) + '</strong> medium or low. '
-                    + 'Severity is the one declared by each rule in your configuration, not a judgement on the code.';
+                return t('report.html.js.linters.lead_high', { high: this.fmt(high), rest: this.fmt(rest) }) + note;
             },
             get tableSub() {
                 const shown = this.filtered.length;
                 if (shown === this.total) {
-                    return 'All ' + this.fmt(this.total) + ' violations, with the measurement that triggered them.';
+                    return t('report.html.js.linters.table_sub_all', { total: this.fmt(this.total) });
                 }
-                return this.fmt(shown) + ' of ' + this.fmt(this.total) + ' violations shown.';
+                return t('report.html.js.linters.table_sub_shown', { shown: this.fmt(shown), total: this.fmt(this.total) });
             },
             badgeClass(sev) {
                 const s = (sev || 'unknown').toLowerCase();

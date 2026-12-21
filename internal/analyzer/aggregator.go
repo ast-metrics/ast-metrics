@@ -22,6 +22,7 @@ import (
 	rubydeps "github.com/ast-metrics/ast-metrics/internal/engine/ruby/deps"
 	rustdeps "github.com/ast-metrics/ast-metrics/internal/engine/rust/deps"
 	typescriptdeps "github.com/ast-metrics/ast-metrics/internal/engine/typescript/deps"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 	Scm "github.com/ast-metrics/ast-metrics/internal/scm"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
@@ -155,6 +156,9 @@ type Aggregator struct {
 	gitSummaries      []ResultOfGitAnalysis
 	ComparedFiles     []*pb.File
 	ComparedBranch    string
+	// translator renders report-facing prose in the configured language. Nil
+	// keeps the English wording used by the analysis layer.
+	translator *i18n.Translator
 	// AnalyzedPaths are the paths given by the user on the command line. They
 	// drive the per-directory aggregation (ProjectAggregated.ByDirectory).
 	AnalyzedPaths []string
@@ -465,6 +469,9 @@ func (r *Aggregator) executeAggregationOnFiles(files []*pb.File) ProjectAggregat
 
 	// Risks
 	riskAnalyzer := NewRiskAnalyzer()
+	if r.translator != nil {
+		riskAnalyzer.WithTranslator(r.translator)
+	}
 	riskAnalyzer.Analyze(projectAggregated)
 
 	return projectAggregated
@@ -530,6 +537,23 @@ func sortFilesByPath(files []*pb.File) {
 // You can add multiple analyzers. See the example of RiskAnalyzer
 func (r *Aggregator) WithAggregateAnalyzer(analyzer AggregateAnalyzer) {
 	r.analyzers = append(r.analyzers, analyzer)
+}
+
+// translatorAware is implemented by analyzers that render prose for reports.
+type translatorAware interface {
+	SetTranslator(*i18n.Translator)
+}
+
+// WithTranslator sets the language of the report-facing prose produced by the
+// analysis. It returns the aggregator so it can be chained.
+func (r *Aggregator) WithTranslator(tr *i18n.Translator) *Aggregator {
+	r.translator = tr
+	for _, analyzer := range r.analyzers {
+		if aware, ok := analyzer.(translatorAware); ok {
+			aware.SetTranslator(tr)
+		}
+	}
+	return r
 }
 
 // WithAnalyzedPaths declares the paths given by the user on the command line.

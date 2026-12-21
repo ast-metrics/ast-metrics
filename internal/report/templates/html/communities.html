@@ -1,14 +1,14 @@
 {% extends "layout.html" %}
-{% block pageTitle %}Communities - {{ scopeLabel }}{% endblock %}
+{% block pageTitle %}{{ tr("report.html.msg.communities")|safe }} - {{ scopeLabel }}{% endblock %}
 {% block content %}
 
 {% set cm = currentView.Community %}
 {% if not cm %}
-<div class="text-gray-600">No community data available.</div>
+<div class="text-gray-600">{{ tr("report.html.msg.no_community_data_available")|safe }}</div>
 {% else %}
 
 {% include "partials/language_tabs.html" with pageBase="communities" %}
-{% set unitWord = "classes" %}{% if cm.Granularity == "namespace" %}{% set unitWord = "packages" %}{% endif %}
+{% if cm.Granularity == "namespace" %}{% set unitWord = tr("report.community.unit.packages") %}{% else %}{% set unitWord = tr("report.community.unit.classes") %}{% endif %}
 
 <style>
     /* Community map: the SVG is drawn in Go; the page only adds hover states */
@@ -236,7 +236,7 @@
 
 <!-- Verdict -->
 <div class="page-hero page-hero--communities animate-fade-in-up mb-6">
-    <a class="lead-more hero-corner-link" href="https://ast-metrics.dev/metrics/community-detection/" target="_blank" rel="noopener">How this is computed &rarr;</a>
+    <a class="lead-more hero-corner-link" href="https://ast-metrics.dev/metrics/community-detection/" target="_blank" rel="noopener">{{ tr("report.html.msg.how_this_is_computed")|safe }}</a>
     <div class="flex flex-wrap items-start justify-between gap-8">
         <div class="min-w-0 max-w-3xl">
             <h1 class="verdict-title">
@@ -250,45 +250,45 @@
             <div class="kpi-strip kpi-strip--divided">
                 <div>
                     <div class="kpi-value">{{ cm.CommunitiesCount }}</div>
-                    <div class="kpi-label">communit{% if cm.CommunitiesCount == 1 %}y{% else %}ies{% endif %}
-                        <span tabindex="0" data-tip="A community is a group of {% if cm.Granularity == "namespace" %}packages{% else %}classes{% endif %} that depend on each other more than on the rest of the code, read from the dependencies alone, never from the folder names." class="text-slate-300">&#9432;</span>
+                    <div class="kpi-label">{% if cm.CommunitiesCount == 1 %}{{ tr("report.html.communities.kpi_community_one")|safe }}{% else %}{{ tr("report.html.communities.kpi_community_many")|safe }}{% endif %}
+                        <span tabindex="0" data-tip="{% if cm.Granularity == "namespace" %}{{ tr("report.html.communities.community_tip_packages")|safe }}{% else %}{{ tr("report.html.communities.community_tip_classes")|safe }}{% endif %}" class="text-slate-300">&#9432;</span>
                     </div>
                 </div>
                 <div>
                     <div class="kpi-value">{{ cm.InternalShare|percent }}%</div>
-                    <div class="kpi-label">of dependencies stay<br>inside their community</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.of_dependencies_stay")|safe }}<br>{{ tr("report.html.msg.inside_their_community")|safe }}</div>
                 </div>
                 {% if cm.Shared %}
                 <div>
                     <div class="kpi-value">{{ cm.SharedShare|percent }}%</div>
-                    <div class="kpi-label">go to the<br>shared kernel</div>
+                    <div class="kpi-label">{{ tr("report.html.msg.go_to_the")|safe }}<br>{{ tr("report.html.msg.shared_kernel_3")|safe }}</div>
                 </div>
                 {% endif %}
                 <div>
                     {# a low cross share must not read as good when a cycle ties most communities into one block #}
                     <div class="kpi-value {% if cm.CrossShare > 0.3 %}text-bad{% elif cm.CrossShare > 0.15 or cm.LargestCycle >= 4 %}text-warn{% else %}text-good{% endif %}">{{ cm.CrossShare|percent }}%</div>
-                    <div class="kpi-label">cross from one<br>community to another
-                        <span tabindex="0" data-tip="The lower, the more independent the communities are from each other. Dependencies on the shared kernel are not counted here.{% if cm.LargestCycle >= 4 and cm.CrossShare <= 0.3 %} Here the figure is low but {{ cm.LargestCycle }} communities depend on each other in a cycle: they still cannot be told apart.{% endif %}" class="text-slate-300">&#9432;</span>
+                    <div class="kpi-label">{{ tr("report.html.msg.cross_from_one")|safe }}<br>{{ tr("report.html.msg.community_to_another")|safe }}
+                        <span tabindex="0" data-tip="{{ tr("report.html.communities.cross_share_tip")|safe }}{% if cm.LargestCycle >= 4 and cm.CrossShare <= 0.3 %}{{ tr("report.html.communities.cross_share_tip_cycle", cm.LargestCycle)|safe }}{% endif %}" class="text-slate-300">&#9432;</span>
                     </div>
                 </div>
                 {% if cm.Cycles|length > 0 %}
                 <div>
                     <div class="kpi-value text-bad">{{ cm.Cycles|length }}</div>
-                    <div class="kpi-label">cycle{% if cm.Cycles|length != 1 %}s{% endif %} between<br>communities
-                        <span tabindex="0" data-tip="A cycle is a group of communities that all reach each other through their dependencies, directly or through others: none of them can be changed, tested or extracted alone. The red dashed arrows on the map are the lightest dependencies to cut to break them." class="text-slate-300">&#9432;</span>
+                    <div class="kpi-label">{% if cm.Cycles|length == 1 %}{{ tr("report.html.communities.kpi_cycles_one")|safe }}{% else %}{{ tr("report.html.communities.kpi_cycles_many")|safe }}{% endif %}<br>{{ tr("report.html.msg.communities_3")|safe }}
+                        <span tabindex="0" data-tip="{{ tr("report.html.msg.a_cycle_is_a_group_of_communities_that_all_reach")|safe }}" class="text-slate-300">&#9432;</span>
                     </div>
                 </div>
                 {% endif %}
                 {% if cm.HistoryAvailable and cm.HistoryCommits > 0 %}
                 <div>
                     <div class="kpi-value {% if cm.HistoryAgreement >= 0.7 %}text-good{% elif cm.HistoryAgreement >= 0.4 %}text-warn{% else %}text-bad{% endif %}">{{ cm.HistoryAgreement|percent }}%</div>
-                    <div class="kpi-label">of the commits agree<br>with these boundaries
-                        <span tabindex="0" data-tip="Share of the commits touching several files whose files all sit in the same community: when high, the way people work matches the boundaries. Read from the {{ cm.HistoryCommits }} commits of the last year." class="text-slate-300">&#9432;</span>
+                    <div class="kpi-label">{{ tr("report.html.msg.of_the_commits_agree")|safe }}<br>{{ tr("report.html.msg.with_these_boundaries")|safe }}
+                        <span tabindex="0" data-tip="{{ tr("report.html.communities.history_tip", cm.HistoryCommits)|safe }}" class="text-slate-300">&#9432;</span>
                     </div>
                 </div>
                 {% endif %}
             </div>
-            <div class="share-bar" style="width: 100%" title="Inside communities / to the shared kernel / between communities">
+            <div class="share-bar" style="width: 100%" title="{{ tr("report.html.msg.inside_communities_to_the_shared_kernel_between_")|safe }}">
                 <span style="width: {{ cm.InternalShare|percent }}%; background: #22c55e"></span>
                 <span style="width: {{ cm.SharedShare|percent }}%; background: #94a3b8"></span>
                 <span style="width: {{ cm.CrossShare|percent }}%; background: #f59e0b"></span>
@@ -298,23 +298,23 @@
                 {% if freeze.Enabled and freeze.Baselined == 0 and freeze.Fresh > 0 %}
                 <span class="freeze-state">
                     <span class="freeze-lock">&#128275;</span>
-                    Boundaries watched, not frozen yet: <a href="linters.html" class="text-bad font-semibold hover:underline">{{ freeze.Fresh }} crossing{% if freeze.Fresh != 1 %}s{% endif %}</a> fail the lint. Run <code>ast-metrics baseline</code> to accept them and catch only the new ones.
+                    {{ tr("report.html.msg.boundaries_watched_not_frozen_yet")|safe }} <a href="linters.html" class="text-bad font-semibold hover:underline">{{ freeze.Fresh }} {% if freeze.Fresh == 1 %}{{ tr("report.html.communities.crossing_one")|safe }}{% else %}{{ tr("report.html.communities.crossing_many")|safe }}{% endif %}</a> {{ tr("report.html.msg.fail_the_lint_run")|safe }} <code>{{ tr("report.html.msg.ast_metrics_baseline")|safe }}</code> {{ tr("report.html.msg.to_accept_them_and_catch_only_the_new_ones")|safe }}
                 </span>
                 {% elif freeze.Enabled %}
                 <span class="freeze-state">
                     <span class="freeze-lock">&#128274;</span>
-                    Boundaries frozen: {{ freeze.Baselined }} crossing{% if freeze.Baselined != 1 %}s{% endif %} in the baseline,
-                    {% if freeze.Fresh > 0 %}<a href="linters.html" class="text-bad font-semibold hover:underline">{{ freeze.Fresh }} new since</a>{% else %}<span class="text-good">none new since</span>{% endif %}.
-                    <span tabindex="0" data-tip="The rule no_cross_community_dependencies fails on every dependency crossing from one community to another, the shared kernel left aside. The ones accepted with `ast-metrics baseline` are frozen; a new one fails `ast-metrics lint`.{% if scopeKind != "all" %} Counted over the whole project, not this scope alone.{% endif %}" class="text-slate-300">&#9432;</span>
+                    {{ tr("report.html.communities.boundaries_frozen")|safe }} {{ freeze.Baselined }} {% if freeze.Baselined == 1 %}{{ tr("report.html.communities.crossing_one")|safe }}{% else %}{{ tr("report.html.communities.crossing_many")|safe }}{% endif %} {{ tr("report.html.communities.in_baseline")|safe }}
+                    {% if freeze.Fresh > 0 %}<a href="linters.html" class="text-bad font-semibold hover:underline">{{ freeze.Fresh }} {{ tr("report.html.communities.new_since")|safe }}</a>{% else %}<span class="text-good">{{ tr("report.html.msg.none_new_since")|safe }}</span>{% endif %}.
+                    <span tabindex="0" data-tip="{{ tr("report.html.communities.freeze_tip")|safe }}{% if scopeKind != "all" %}{{ tr("report.html.communities.freeze_tip_scope")|safe }}{% endif %}" class="text-slate-300">&#9432;</span>
                 </span>
                 {% else %}
                 <details class="freeze-offer">
-                    <summary>Freeze these boundaries</summary>
+                    <summary>{{ tr("report.html.msg.freeze_these_boundaries")|safe }}</summary>
                     <div class="freeze-how">
-                        <p>Every dependency crossing from a community to another becomes a lint error; the ones already there are accepted once, and only a new crossing fails from then on.</p>
+                        <p>{{ tr("report.html.msg.every_dependency_crossing_from_a_community_to_an")|safe }}</p>
                         {# the page strips leading spaces: the indentation is written as entities #}
                         <pre>requirements:&#10;&#160;&#160;rules:&#10;&#160;&#160;&#160;&#160;architecture:&#10;&#160;&#160;&#160;&#160;&#160;&#160;no_cross_community_dependencies: true</pre>
-                        <p>Then <code>ast-metrics baseline</code> to accept today's crossings: new crossings will then fail <code>ast-metrics lint</code>.</p>
+                        <p>{{ tr("report.html.msg.then")|safe }} <code>{{ tr("report.html.msg.ast_metrics_baseline")|safe }}</code> {{ tr("report.html.msg.to_accept_today_s_crossings_new_crossings_will_t")|safe }} <code>ast-metrics lint</code>.</p>
                     </div>
                 </details>
                 {% endif %}
@@ -329,39 +329,39 @@
 <div class="soft-card animate-fade-in-up mb-6">
     <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
         <div class="min-w-0 flex-1">
-            <h2 class="card-title">The map</h2>
+            <h2 class="card-title">{{ tr("report.html.msg.the_map")|safe }}</h2>
             <p class="card-sub">
-                Arrows point to what a community depends on, thicker for more references.
-                <span class="text-bad font-medium">A red dashed arrow is the one to cut to break a cycle.</span>
+                {{ tr("report.html.msg.arrows_point_to_what_a_community_depends_on_thic")|safe }}
+                <span class="text-bad font-medium">{{ tr("report.html.msg.a_red_dashed_arrow_is_the_one_to_cut_to_break_a_")|safe }}</span>
             </p>
             <details class="howto" data-howto>
-                <summary>How to read this</summary>
+                <summary>{{ tr("report.html.msg.how_to_read_this")|safe }}</summary>
                 <ul class="howto-list">
-                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="3" width="14" height="12" rx="2" fill="none" stroke="#64748b"/><circle cx="8" cy="7" r="1.3" fill="#64748b"/><circle cx="14" cy="7" r="1.3" fill="#64748b"/><circle cx="11" cy="12" r="1.3" fill="#64748b"/><circle cx="30" cy="9" r="1.3" fill="#cbd5e1"/></svg><span>A box is a community: {% if cm.Granularity == "namespace" %}packages{% else %}classes{% endif %} that depend on each other more than on the rest, read from the dependencies alone, never from the folder names</span></li>
-                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M3 9h28" stroke="#94a3b8" stroke-width="1.5" fill="none"/><path d="M28 5l6 4-6 4z" fill="#94a3b8"/></svg><span>A depends on B</span></li>
-                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M3 9h28" stroke="#94a3b8" stroke-width="4" fill="none"/><path d="M28 3l8 6-8 6z" fill="#94a3b8"/></svg><span>Thicker: more references</span></li>
-                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="12" y="1" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><rect x="12" y="11" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><path d="M20 7v3" stroke="#94a3b8" stroke-width="1.5"/></svg><span>What nobody depends on sits at the top, what everything rests on at the bottom</span></li>
-                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="1" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><rect x="4" y="11" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><path d="M12 7v4" stroke="#94a3b8" stroke-width="1.5"/><path d="M24 15c12 0 12-11 3-11" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2" fill="none"/><path d="M31 1l-6 3 6 3z" fill="#ef4444"/></svg><span>Red dashed, climbing back up: it closes a cycle, and it is the lightest to cut</span></li>
-                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="8" y="3" width="24" height="12" rx="2" fill="none" stroke="#64748b" stroke-dasharray="3 2"/></svg><span>Dashed grey box: the shared kernel, used by everyone, part of no community</span></li>
-                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M3 4h34" stroke="#e2e8f0" stroke-width="1"/><rect x="13" y="8" width="14" height="8" rx="1.5" fill="white" stroke="#94a3b8"/></svg><span>Under a line: linked to no other community</span></li>
+                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="3" width="14" height="12" rx="2" fill="none" stroke="#64748b"/><circle cx="8" cy="7" r="1.3" fill="#64748b"/><circle cx="14" cy="7" r="1.3" fill="#64748b"/><circle cx="11" cy="12" r="1.3" fill="#64748b"/><circle cx="30" cy="9" r="1.3" fill="#cbd5e1"/></svg><span>{% if cm.Granularity == "namespace" %}{{ tr("report.html.communities.howto_box_packages")|safe }}{% else %}{{ tr("report.html.communities.howto_box_classes")|safe }}{% endif %}</span></li>
+                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M3 9h28" stroke="#94a3b8" stroke-width="1.5" fill="none"/><path d="M28 5l6 4-6 4z" fill="#94a3b8"/></svg><span>{{ tr("report.html.msg.a_depends_on_b")|safe }}</span></li>
+                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M3 9h28" stroke="#94a3b8" stroke-width="4" fill="none"/><path d="M28 3l8 6-8 6z" fill="#94a3b8"/></svg><span>{{ tr("report.html.msg.thicker_more_references")|safe }}</span></li>
+                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="12" y="1" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><rect x="12" y="11" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><path d="M20 7v3" stroke="#94a3b8" stroke-width="1.5"/></svg><span>{{ tr("report.html.msg.what_nobody_depends_on_sits_at_the_top_what_ever")|safe }}</span></li>
+                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="1" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><rect x="4" y="11" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><path d="M12 7v4" stroke="#94a3b8" stroke-width="1.5"/><path d="M24 15c12 0 12-11 3-11" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2" fill="none"/><path d="M31 1l-6 3 6 3z" fill="#ef4444"/></svg><span>{{ tr("report.html.msg.red_dashed_climbing_back_up_it_closes_a_cycle_an")|safe }}</span></li>
+                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="8" y="3" width="24" height="12" rx="2" fill="none" stroke="#64748b" stroke-dasharray="3 2"/></svg><span>{{ tr("report.html.msg.dashed_grey_box_the_shared_kernel_used_by_everyo")|safe }}</span></li>
+                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M3 4h34" stroke="#e2e8f0" stroke-width="1"/><rect x="13" y="8" width="14" height="8" rx="1.5" fill="white" stroke="#94a3b8"/></svg><span>{{ tr("report.html.msg.under_a_line_linked_to_no_other_community")|safe }}</span></li>
                     {% if cm.Blocks|length > 0 %}
-                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="2" width="32" height="14" rx="2" fill="white" stroke="#94a3b8"/><rect x="8" y="5" width="10" height="8" rx="1" fill="#f1f5f9" stroke="#cbd5e1"/><rect x="22" y="5" width="10" height="8" rx="1" fill="#f1f5f9" stroke="#cbd5e1"/></svg><span>Blocks: the same map one grain coarser, the communities grouped into the few pieces they form; click a block to open its communities</span></li>
+                    <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="2" width="32" height="14" rx="2" fill="white" stroke="#94a3b8"/><rect x="8" y="5" width="10" height="8" rx="1" fill="#f1f5f9" stroke="#cbd5e1"/><rect x="22" y="5" width="10" height="8" rx="1" fill="#f1f5f9" stroke="#cbd5e1"/></svg><span>{{ tr("report.html.msg.blocks_the_same_map_one_grain_coarser_the_commun")|safe }}</span></li>
                     {% endif %}
                 </ul>
             </details>
         </div>
         <div class="map-controls shrink-0">
             {% if cm.Cycles|length > 0 %}
-            <div class="seg" role="tablist" aria-label="Arrows drawn">
-                <button role="tab" class="seg-item seg-item--active" data-map-mode="all" aria-selected="true">As it is</button>
-                <button role="tab" class="seg-item" data-map-mode="cuts" aria-selected="false">Only the cycles to cut</button>
-                <button role="tab" class="seg-item" data-map-mode="after" aria-selected="false">After the cuts</button>
+            <div class="seg" role="tablist" aria-label="{{ tr("report.html.msg.arrows_drawn")|safe }}">
+                <button role="tab" class="seg-item seg-item--active" data-map-mode="all" aria-selected="true">{{ tr("report.html.msg.as_it_is")|safe }}</button>
+                <button role="tab" class="seg-item" data-map-mode="cuts" aria-selected="false">{{ tr("report.html.msg.only_the_cycles_to_cut")|safe }}</button>
+                <button role="tab" class="seg-item" data-map-mode="after" aria-selected="false">{{ tr("report.html.msg.after_the_cuts")|safe }}</button>
             </div>
             {% endif %}
             {% if cm.Blocks|length > 0 %}
-            <div class="seg" role="tablist" aria-label="Grain of the map" id="map-level">
-                <button role="tab" class="seg-item seg-item--active" data-map-level="communities" aria-selected="true">Communities<span class="tab-count">{{ cm.CommunitiesCount }}</span></button>
-                <button role="tab" class="seg-item" data-map-level="blocks" aria-selected="false">Blocks<span class="tab-count">{{ cm|groupedBlocks }}</span></button>
+            <div class="seg" role="tablist" aria-label="{{ tr("report.html.msg.grain_of_the_map")|safe }}" id="map-level">
+                <button role="tab" class="seg-item seg-item--active" data-map-level="communities" aria-selected="true">{{ tr("report.html.msg.communities")|safe }}<span class="tab-count">{{ cm.CommunitiesCount }}</span></button>
+                <button role="tab" class="seg-item" data-map-level="blocks" aria-selected="false">{{ tr("report.html.msg.blocks")|safe }}<span class="tab-count">{{ cm|groupedBlocks }}</span></button>
             </div>
             {% endif %}
         </div>
@@ -371,35 +371,35 @@
         <div class="min-w-0 flex-1">
             <strong id="focus-title"></strong>, <span id="focus-detail"></span>
         </div>
-        <button id="focus-clear" class="text-sm text-blue-700 hover:underline shrink-0">Show everything</button>
+        <button id="focus-clear" class="text-sm text-blue-700 hover:underline shrink-0">{{ tr("report.html.msg.show_everything")|safe }}</button>
     </div>
     <div class="community-map-layout">
         <div class="overflow-x-auto min-w-0 flex-1" id="community-map-wrap">
-            {{ cm|communityMap }}
+            {{ communityMapSVG|safe }}
         </div>
-        <aside class="community-folders" id="community-folders" aria-label="Zoom on a folder">
+        <aside class="community-folders" id="community-folders" aria-label="{{ tr("report.html.msg.zoom_on_a_folder")|safe }}">
             <div class="community-folders-head">
-                <span class="section-title">Zoom on a folder</span>
-                <span class="text-xs text-slate-500">Click a folder to redraw the map with its communities and the dependencies written there</span>
+                <span class="section-title">{{ tr("report.html.msg.zoom_on_a_folder")|safe }}</span>
+                <span class="text-xs text-slate-500">{{ tr("report.html.msg.click_a_folder_to_redraw_the_map_with_its_commun")|safe }}</span>
             </div>
             <div class="community-folders-tree" id="community-folders-tree"></div>
         </aside>
     </div>
     <div class="map-layer-bar" id="map-layer-bar" hidden>
-        <span class="map-layer-label">Lay over the map</span>
-        <div class="seg" role="tablist" aria-label="Layer laid over the map" id="map-layer">
-            <button role="tab" class="seg-item seg-item--active" data-map-layer="" aria-selected="true">Nothing</button>
+        <span class="map-layer-label">{{ tr("report.html.msg.lay_over_the_map")|safe }}</span>
+        <div class="seg" role="tablist" aria-label="{{ tr("report.html.msg.layer_laid_over_the_map")|safe }}" id="map-layer">
+            <button role="tab" class="seg-item seg-item--active" data-map-layer="" aria-selected="true">{{ tr("report.html.msg.nothing")|safe }}</button>
         </div>
         <div id="map-layer-legend" class="map-layer-legend" hidden></div>
     </div>
     <p id="map-caption" class="map-caption" aria-live="polite"></p>
-    <script id="data-community-layers" type="application/json">{{ currentView|communityMapLayers }}</script>
-    {% if cm.Blocks|length > 0 %}<div id="community-blocks-src" hidden>{{ cm|communityBlocks }}</div>{% endif %}
+    <script id="data-community-layers" type="application/json">{{ communityLayersJSON|safe }}</script>
+    {% if cm.Blocks|length > 0 %}<div id="community-blocks-src" hidden>{{ communityBlocksSVG|safe }}</div>{% endif %}
     <div id="zoom-table" class="zoom-table" style="display:none"></div>
     <div class="start-strip" id="actions-card">
-        <div class="start-kicker">Where to start</div>
+        <div class="start-kicker">{{ tr("report.html.msg.where_to_start")|safe }}</div>
         {% if cm.Actions|length == 0 %}
-        <p class="start-empty">Nothing urgent: the communities are separated cleanly.</p>
+        <p class="start-empty">{{ tr("report.html.msg.nothing_urgent_the_communities_are_separated_cle")|safe }}</p>
         {% else %}
         <ol class="actions">
             {% for a in cm.Actions %}
@@ -424,34 +424,32 @@
 <!-- Reading the communities: what stands out, the table, the history -->
 {% set withHistory = cm.HistoryAvailable and cm.HistoryCommits > 0 %}
 <div class="soft-card animate-fade-in-up mb-6" id="reading-card">
-    <div class="seg seg--tabs mb-4" role="tablist" aria-label="Reading the communities">
-        <button type="button" role="tab" class="seg-item seg-item--active" data-panel="findings" aria-selected="true" aria-controls="panel-findings">What stands out<span class="tab-count">{{ cm.Findings|length }}</span></button>
-        <button type="button" role="tab" class="seg-item" data-panel="communities" aria-selected="false" aria-controls="panel-communities">Communities<span class="tab-count">{{ cm.CommunitiesCount }}</span></button>
-        {% if withHistory %}<button type="button" role="tab" class="seg-item" data-panel="history" aria-selected="false" aria-controls="panel-communities">History</button>{% endif %}
+    <div class="seg seg--tabs mb-4" role="tablist" aria-label="{{ tr("report.html.msg.reading_the_communities")|safe }}">
+        <button type="button" role="tab" class="seg-item seg-item--active" data-panel="findings" aria-selected="true" aria-controls="panel-findings">{{ tr("report.html.msg.what_stands_out")|safe }}<span class="tab-count">{{ cm.Findings|length }}</span></button>
+        <button type="button" role="tab" class="seg-item" data-panel="communities" aria-selected="false" aria-controls="panel-communities">{{ tr("report.html.msg.communities")|safe }}<span class="tab-count">{{ cm.CommunitiesCount }}</span></button>
+        {% if withHistory %}<button type="button" role="tab" class="seg-item" data-panel="history" aria-selected="false" aria-controls="panel-communities">{{ tr("report.html.msg.history")|safe }}</button>{% endif %}
     </div>
     <details class="howto mb-4" data-howto>
-        <summary>How to read this</summary>
+        <summary>{{ tr("report.html.msg.how_to_read_this")|safe }}</summary>
         <ul class="howto-list">
-            <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M4 5h32M4 9h22M4 13h28" stroke="#94a3b8" stroke-width="1.5"/></svg><span>A finding is one thing the analysis noticed, most important first</span></li>
-            <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="3" width="32" height="12" rx="3" fill="#fef2f2"/><text x="20" y="12" text-anchor="middle" font-size="7" font-weight="600" fill="#b91c1c" letter-spacing="0.5">CYCLE</text></svg><span>The pill says which kind</span></li>
-            <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="6" y="4" width="28" height="10" rx="2" fill="#fff7ed"/><text x="20" y="11.5" text-anchor="middle" font-size="6.5" font-weight="600" fill="#c2410c" letter-spacing="0.5">ENTRY</text></svg><span>A class the rest of the code reaches: the de facto API of its community</span></li>
-            <li><svg viewBox="0 0 40 18" aria-hidden="true"><text x="20" y="11" text-anchor="middle" font-size="9" font-family="monospace" fill="#334155">Name</text><path d="M7 14.5h26" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="1.5 2"/></svg><span>Dotted name: a mobile member, it moves to another community when the detection is tuned differently</span></li>
-            <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="3" y="4" width="14" height="10" rx="2" fill="white" stroke="#94a3b8"/><rect x="23" y="4" width="14" height="10" rx="2" fill="white" stroke="#94a3b8"/><circle cx="20" cy="9" r="3" fill="#0f766e"/></svg><span>Changes together: two communities touched by the same commits, history disagrees with the boundary</span></li>
-            <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M4 14L12 8l7 3 8-6 5 4" stroke="#94a3b8" stroke-width="1.5" fill="none"/><circle cx="12" cy="8" r="1.8" fill="#64748b"/><circle cx="19" cy="11" r="1.8" fill="#64748b"/><circle cx="27" cy="5" r="1.8" fill="#64748b"/><circle cx="32" cy="9" r="1.8" fill="#64748b"/></svg><span>Confidence and mobile members come from running the detection at four other resolutions</span></li>
+            <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M4 5h32M4 9h22M4 13h28" stroke="#94a3b8" stroke-width="1.5"/></svg><span>{{ tr("report.html.msg.a_finding_is_one_thing_the_analysis_noticed_most")|safe }}</span></li>
+            <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="3" width="32" height="12" rx="3" fill="#fef2f2"/><text x="20" y="12" text-anchor="middle" font-size="7" font-weight="600" fill="#b91c1c" letter-spacing="0.5">{{ tr("report.html.msg.cycle")|safe }}</text></svg><span>{{ tr("report.html.msg.the_pill_says_which_kind")|safe }}</span></li>
+            <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="6" y="4" width="28" height="10" rx="2" fill="#fff7ed"/><text x="20" y="11.5" text-anchor="middle" font-size="6.5" font-weight="600" fill="#c2410c" letter-spacing="0.5">{{ tr("report.html.msg.entry")|safe }}</text></svg><span>{{ tr("report.html.msg.a_class_the_rest_of_the_code_reaches_the_de_fact")|safe }}</span></li>
+            <li><svg viewBox="0 0 40 18" aria-hidden="true"><text x="20" y="11" text-anchor="middle" font-size="9" font-family="monospace" fill="#334155">{{ tr("report.html.msg.name")|safe }}</text><path d="M7 14.5h26" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="1.5 2"/></svg><span>{{ tr("report.html.msg.dotted_name_a_mobile_member_it_moves_to_another_")|safe }}</span></li>
+            <li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="3" y="4" width="14" height="10" rx="2" fill="white" stroke="#94a3b8"/><rect x="23" y="4" width="14" height="10" rx="2" fill="white" stroke="#94a3b8"/><circle cx="20" cy="9" r="3" fill="#0f766e"/></svg><span>{{ tr("report.html.msg.changes_together_two_communities_touched_by_the_")|safe }}</span></li>
+            <li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M4 14L12 8l7 3 8-6 5 4" stroke="#94a3b8" stroke-width="1.5" fill="none"/><circle cx="12" cy="8" r="1.8" fill="#64748b"/><circle cx="19" cy="11" r="1.8" fill="#64748b"/><circle cx="27" cy="5" r="1.8" fill="#64748b"/><circle cx="32" cy="9" r="1.8" fill="#64748b"/></svg><span>{{ tr("report.html.msg.confidence_and_mobile_members_come_from_running_")|safe }}</span></li>
         </ul>
     </details>
     <div class="reading-panel" id="panel-findings" role="tabpanel">
-    <p class="card-sub">Cycles first, then the shared kernel, then where the folders{% if cm.HistoryAvailable %}, the commits{% endif %} and the dependencies disagree.</p>
+    <p class="card-sub">{% if cm.HistoryAvailable %}{{ tr("report.html.communities.findings_sub_history")|safe }}{% else %}{{ tr("report.html.communities.findings_sub_plain")|safe }}{% endif %}</p>
     {% if cm.Findings|length == 0 %}
-    <div class="insight insight--good mt-3"><span class="dot sev-good"></span><div>Nothing stands out: the communities are independent from each other and each stays inside its namespace.</div></div>
+    <div class="insight insight--good mt-3"><span class="dot sev-good"></span><div>{{ tr("report.html.msg.nothing_stands_out_the_communities_are_independe")|safe }}</div></div>
     {% else %}
     <div>
         {% for f in cm.Findings %}
-        {% if forloop.Counter == 7 %}<details class="more-findings"><summary>{% with cm.Findings|length as n %}Show {{ n - 6 }} more{% endwith %}</summary>{% endif %}
+        {% if forloop.Counter == 7 %}<details class="more-findings"><summary>{% with cm.Findings|length as n %}{{ tr("report.html.communities.show_more_prefix")|safe }} {{ n - 6 }} {{ tr("report.html.communities.more_suffix")|safe }}{% endwith %}</summary>{% endif %}
         <div class="finding" id="finding-{{ forloop.Counter }}">
-            <span class="finding-kind finding-kind--{{ f.Kind }}" tabindex="0" data-tip="{% if f.Kind == "cycle" %}Communities that reach each other through their dependencies: none can be changed, tested or extracted alone.{% elif f.Kind == "shared" %}The classes the whole codebase leans on, set aside from every community.{% elif f.Kind == "shared-leak" %}The shared kernel depends on the code that uses it: those references should be inverted or moved out, or the kernel cannot change alone.{% elif f.Kind == "split" %}A folder whose classes fall in several communities: its name promises a unit the dependencies do not form.{% elif f.Kind == "spread" %}A community filed in several folders: one module scattered across the tree.{% elif f.Kind == "layered" %}The namespaces name layers (controllers, repositories…) while the dependencies group the code by feature: the folders and the modules disagree.{% elif f.Kind == "bridge" %}A class carrying most of the traffic between two communities: the seam between them.{% elif f.Kind == "exposed" %}A community reached from everywhere: no member acts as its entry, so it has no real boundary.{% elif f.Kind == "history-crossed" %}Two communities the same commits keep touching: the way people work disagrees with the boundary.{% elif f.Kind == "history-loose" %}A community whose members change with other code more than with each other: it is not worked on as one thing.{% elif f.Kind == "ownership-split" %}A community the people changing it split between them: groups who never touch the same files, as if it were two modules.{% elif f.Kind == "ownership-scattered" %}Work that spreads over many communities with none dominant, while other people keep to one: the work follows other boundaries than the dependencies.{% else %}{{ f.Kind }}{% endif %}">
-                {% if f.Kind == "cycle" %}cycle{% elif f.Kind == "shared" %}shared kernel{% elif f.Kind == "shared-leak" %}kernel leak{% elif f.Kind == "split" %}split folder{% elif f.Kind == "spread" %}spread{% elif f.Kind == "layered" %}layers vs features{% elif f.Kind == "bridge" %}bridge{% elif f.Kind == "exposed" %}no boundary{% elif f.Kind == "history-crossed" %}changes together{% elif f.Kind == "history-loose" %}never as a whole{% elif f.Kind == "ownership-split" %}two groups{% elif f.Kind == "ownership-scattered" %}work spans it{% else %}{{ f.Kind }}{% endif %}
-            </span>
+            <span class="finding-kind finding-kind--{{ f.Kind }}" tabindex="0" data-tip="{{ findingTips|getMapValue:f.Kind }}">{{ findingLabels|getMapValue:f.Kind }}</span>
             <div class="min-w-0">
                 <div class="finding-title">{{ f.Title }}</div>
                 <div class="finding-detail">{{ f.Detail }}</div>
@@ -471,82 +469,82 @@
         <div id="community-{{ c.ID }}" class="comm-row kernel-row" data-id="{{ c.ID }}" tabindex="0" aria-expanded="false" aria-controls="community-{{ c.ID }}-detail">
             <span class="row-caret" aria-hidden="true">▸</span>
             <div class="kernel-name">
-                <div class="comm-name">Shared kernel
+                <div class="comm-name">{{ tr("report.html.communities.shared_kernel")|safe }}
                     {% set kernelLeak = cm|hasFinding:"shared-leak" %}
-                    {% if kernelLeak or c.Issues|length > 0 %}<span class="issue-pills">{% if kernelLeak %}<span class="issue-pill finding-kind--shared-leak" tabindex="0" data-tip="Kernel leak: the kernel depends on the code that uses it, so it cannot change alone.">kernel leak</span>{% endif %}{% for k in c.Issues %}<span class="issue-pill finding-kind--{{ k }}" tabindex="0" data-tip="{{ k|issueTip }}">{{ k|issueLabel }}</span>{% endfor %}</span>{% endif %}
+                    {% if kernelLeak or c.Issues|length > 0 %}<span class="issue-pills">{% if kernelLeak %}<span class="issue-pill finding-kind--shared-leak" tabindex="0" data-tip="{{ tr("report.html.msg.kernel_leak_the_kernel_depends_on_the_code_that_")|safe }}">{{ tr("report.html.msg.kernel_leak")|safe }}</span>{% endif %}{% for k in c.Issues %}<span class="issue-pill finding-kind--{{ k }}" tabindex="0" data-tip="{{ issueTips|getMapValue:k }}">{{ issueLabels|getMapValue:k }}</span>{% endfor %}</span>{% endif %}
                 </div>
-                <div class="comm-hint">Part of no community, used by everyone; what the rest of the code rests on</div>
+                <div class="comm-hint">{{ tr("report.html.msg.part_of_no_community_used_by_everyone_what_the_r")|safe }}</div>
             </div>
             <div class="kernel-facts">
                 <div class="fact"><span class="cell-main font-mono">{{ c.Size }}</span> <span class="cell-sub">{{ unitWord }}</span></div>
-                <div class="fact"><span class="cell-main">used by {{ c.UsedBy|length }}</span> <span class="cell-sub">of {{ cm.CommunitiesCount }} communities</span></div>
-                <div class="fact"><span class="cell-main">{{ cm.SharedShare|percent }}%</span> <span class="cell-sub">of all dependencies lead here</span></div>
-                {% if c.Hubs|length > 0 %}<div class="fact"><span class="cell-sub">hubs</span> <span class="kernel-hubs" tabindex="0" data-tip="The {{ unitWord }} of the kernel used by the most communities">{{ c.Hubs|communityLabels:cm }}{% if c.Hubs|length > 5 %}…{% endif %}</span></div>{% endif %}
+                <div class="fact"><span class="cell-main">{{ tr("report.html.communities.used_by_kernel")|safe }} {{ c.UsedBy|length }}</span> <span class="cell-sub">{{ tr("report.html.communities.kernel_of")|safe }} {{ cm.CommunitiesCount }} {{ tr("report.html.communities.communities_unit")|safe }}</span></div>
+                <div class="fact"><span class="cell-main">{{ cm.SharedShare|percent }}%</span> <span class="cell-sub">{{ tr("report.html.msg.of_all_dependencies_lead_here")|safe }}</span></div>
+                {% if c.Hubs|length > 0 %}<div class="fact"><span class="cell-sub">{{ tr("report.html.msg.hubs")|safe }}</span> <span class="kernel-hubs" tabindex="0" data-tip="{% if cm.Granularity == "namespace" %}{{ tr("report.html.communities.kernel_hubs_tip_packages")|safe }}{% else %}{{ tr("report.html.communities.kernel_hubs_tip_classes")|safe }}{% endif %}">{{ c.Hubs|communityLabels:cm }}{% if c.Hubs|length > 5 %}…{% endif %}</span></div>{% endif %}
             </div>
         </div>
         <div id="community-{{ c.ID }}-detail" class="comm-detail" data-for="{{ c.ID }}" hidden>
             <div class="detail-grid">
                 <div>
-                    <div class="detail-title">Filed under</div>
+                    <div class="detail-title">{{ tr("report.html.msg.filed_under")|safe }}</div>
                     <div class="ns-meter" style="margin-top: 0.15rem">
                         {% for ns in c.Namespaces %}{% if forloop.Counter0 < 8 %}<span style="width: {{ ns.Share|percent }}%; background: {{ rowColor }}; opacity: {% if forloop.Counter0 == 0 %}1{% elif forloop.Counter0 == 1 %}0.55{% elif forloop.Counter0 == 2 %}0.4{% else %}0.28{% endif %}"></span>{% endif %}{% endfor %}
                     </div>
                     <div>
-                        {% for ns in c.Namespaces %}{% if forloop.Counter0 < 12 %}<span class="ns-chip" title="{{ ns.Namespace }}">{% if ns.Label %}{{ ns.Label }}{% else %}(no namespace){% endif %} <span class="ns-share">{{ ns.Share|percent }}%</span></span>{% endif %}{% endfor %}
-                        {% if c.Namespaces|length > 12 %}{% with c.Namespaces|length as n %}<span class="cell-note whitespace-nowrap">and {{ n - 12 }} more</span>{% endwith %}{% endif %}
+                        {% for ns in c.Namespaces %}{% if forloop.Counter0 < 12 %}<span class="ns-chip" title="{{ ns.Namespace }}">{% if ns.Label %}{{ ns.Label }}{% else %}{{ tr("report.html.communities.no_namespace")|safe }}{% endif %} <span class="ns-share">{{ ns.Share|percent }}%</span></span>{% endif %}{% endfor %}
+                        {% if c.Namespaces|length > 12 %}{% with c.Namespaces|length as n %}<span class="cell-note whitespace-nowrap">{{ tr("report.html.communities.and_more_prefix")|safe }} {{ n - 12 }} {{ tr("report.html.communities.more_items")|safe }}</span>{% endwith %}{% endif %}
                     </div>
                 </div>
                 <div class="link-list">
-                    <div class="detail-title">Depends on <span tabindex="0" data-tip="A kernel should depend on nothing that uses it: each link here is a leak, the references to invert or move out." class="text-slate-300 font-normal">&#9432;</span></div>
-                    {% if c.Uses|length == 0 %}<span class="text-slate-400">nothing</span>{% endif %}
+                    <div class="detail-title">{{ tr("report.html.msg.depends_on")|safe }} <span tabindex="0" data-tip="{{ tr("report.html.msg.a_kernel_should_depend_on_nothing_that_uses_it_e")|safe }}" class="text-slate-300 font-normal">&#9432;</span></div>
+                    {% if c.Uses|length == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.nothing_3")|safe }}</span>{% endif %}
                     {% for l in c.Uses %}{% if forloop.Counter0 < 8 %}
                     {% if l.Details|length > 0 %}<details class="link-detail">
                         <summary><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></summary>
                         <ul>{% for d in l.Details %}<li>{{ d.From }} <span class="arrow">→</span> {{ d.To }} <span class="w">{{ d.Weight }}</span></li>{% endfor %}</ul>
                     </details>{% else %}<div><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></div>{% endif %}
                     {% endif %}{% endfor %}
-                    {% if c.Uses|length > 8 %}{% with c.Uses|length as n %}<div class="text-slate-400">and {{ n - 8 }} more</div>{% endwith %}{% endif %}
+                    {% if c.Uses|length > 8 %}{% with c.Uses|length as n %}<div class="text-slate-400">{{ tr("report.html.communities.and_more_prefix")|safe }} {{ n - 8 }} {{ tr("report.html.communities.more_items")|safe }}</div>{% endwith %}{% endif %}
                 </div>
                 <div class="link-list">
-                    <div class="detail-title">Used by</div>
-                    {% if c.UsedBy|length == 0 %}<span class="text-slate-400">nobody</span>{% endif %}
+                    <div class="detail-title">{{ tr("report.html.msg.used_by")|safe }}</div>
+                    {% if c.UsedBy|length == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.nobody")|safe }}</span>{% endif %}
                     {% for l in c.UsedBy %}{% if forloop.Counter0 < 8 %}
                     {% if l.Details|length > 0 %}<details class="link-detail">
                         <summary><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></summary>
                         <ul>{% for d in l.Details %}<li>{{ d.From }} <span class="arrow">→</span> {{ d.To }} <span class="w">{{ d.Weight }}</span></li>{% endfor %}</ul>
                     </details>{% else %}<div><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></div>{% endif %}
                     {% endif %}{% endfor %}
-                    {% if c.UsedBy|length > 8 %}{% with c.UsedBy|length as n %}<div class="text-slate-400">and {{ n - 8 }} more</div>{% endwith %}{% endif %}
+                    {% if c.UsedBy|length > 8 %}{% with c.UsedBy|length as n %}<div class="text-slate-400">{{ tr("report.html.communities.and_more_prefix")|safe }} {{ n - 8 }} {{ tr("report.html.communities.more_items")|safe }}</div>{% endwith %}{% endif %}
                 </div>
             </div>
             {% if c.Externals|length > 0 %}
-            <div class="comm-hint mt-3">Relies on {% for e in c.Externals %}{% if forloop.Counter0 > 0 %}, {% endif %}<span class="ident">{{ e.Namespace }}</span>{% endfor %}</div>
+            <div class="comm-hint mt-3">{{ tr("report.html.communities.relies_on")|safe }} {% for e in c.Externals %}{% if forloop.Counter0 > 0 %}, {% endif %}<span class="ident">{{ e.Namespace }}</span>{% endfor %}</div>
             {% endif %}
             <details class="members mt-2">
-                <summary>{{ c.Size }} member{% if c.Size != 1 %}s{% endif %}</summary>
-                <ul data-lazy-members="{{ c.ID }}">{% if cm.Granularity == "namespace" %}{% for u in c.Units %}<li{% if u in c.Border %} class="is-border" title="Mobile member: it moves to another community when the detection is tuned differently"{% endif %}>{{ cm.Labels|getMapValue:u|default:u }}</li>{% endfor %}
-                {% if c.Border|length > 0 %}<li class="legend">dotted: moves at another resolution</li>{% endif %}{% endif %}</ul>
+                <summary>{{ c.Size }} {% if c.Size == 1 %}{{ tr("report.html.communities.member_one")|safe }}{% else %}{{ tr("report.html.communities.member_many")|safe }}{% endif %}</summary>
+                <ul data-lazy-members="{{ c.ID }}">{% if cm.Granularity == "namespace" %}{% for u in c.Units %}<li{% if u in c.Border %} class="is-border" title="{{ tr("report.html.msg.mobile_member_it_moves_to_another_community_when")|safe }}"{% endif %}>{{ cm.Labels|getMapValue:u|default:u }}</li>{% endfor %}
+                {% if c.Border|length > 0 %}<li class="legend">{{ tr("report.html.msg.dotted_moves_at_another_resolution")|safe }}</li>{% endif %}{% endif %}</ul>
             </details>
         </div>
     </div>
     {% endwith %}
     {% endif %}
             <p class="card-sub" id="table-sub-structure">
-                Largest first. Open a row for its members, its namespaces and its links.
+                {{ tr("report.html.msg.largest_first_open_a_row_for_its_members_its_nam")|safe }}
             </p>
             {% if withHistory %}
             <p class="card-sub" id="table-sub-history" hidden>
-                Largest first. What the commits of the last year say of each community.
+                {{ tr("report.html.msg.largest_first_what_the_commits_of_the_last_year_")|safe }}
             </p>
             {% endif %}
-    <p class="text-sm text-slate-500" id="table-zoomed-note" hidden>The folder zoomed on is drawn on its own under the map, with the communities its code forms by itself. <button type="button" class="text-blue-700 hover:underline" data-clear-zoom>Show everything</button></p>
+    <p class="text-sm text-slate-500" id="table-zoomed-note" hidden>{{ tr("report.html.msg.the_folder_zoomed_on_is_drawn_on_its_own_under_t")|safe }} <button type="button" class="text-blue-700 hover:underline" data-clear-zoom>{{ tr("report.html.msg.show_everything")|safe }}</button></p>
     <div id="communities-table-card">
     {% set issueCounts = cm|communityIssueCounts %}
     {% if issueCounts|length > 0 %}
-    <div class="issue-filters" id="issue-filters" role="group" aria-label="Show only the communities with an issue">
-        <button type="button" class="filter-chip is-active" data-filter="" aria-pressed="true">All <span class="n">{{ cm.CommunitiesCount }}</span></button>
+    <div class="issue-filters" id="issue-filters" role="group" aria-label="{{ tr("report.html.msg.show_only_the_communities_with_an_issue")|safe }}">
+        <button type="button" class="filter-chip is-active" data-filter="" aria-pressed="true">{{ tr("report.html.msg.all")|safe }} <span class="n">{{ cm.CommunitiesCount }}</span></button>
         {% for f in issueCounts %}
-        <button type="button" class="filter-chip" data-filter="{{ f.Kind }}" aria-pressed="false" data-tip="{{ f.Kind|issueTip }}">{% if f.Kind == "cycle" %}In a cycle{% else %}{{ f.Label|capfirst }}{% endif %} <span class="n">{{ f.Count }}</span></button>
+        <button type="button" class="filter-chip" data-filter="{{ f.Kind }}" aria-pressed="false" data-tip="{{ issueTips|getMapValue:f.Kind }}">{% if f.Kind == "cycle" %}{{ tr("report.html.communities.filter_in_cycle")|safe }}{% else %}{{ issueLabels|getMapValue:f.Kind|capfirst }}{% endif %} <span class="n">{{ f.Count }}</span></button>
         {% endfor %}
     </div>
     {% endif %}
@@ -554,18 +552,18 @@
         <table class="comm-table view-structure">
             <thead>
             <tr>
-                <th style="width: 30%">Community</th>
-                <th class="col-s" style="width: 7%">Size</th>
-                <th class="col-s" style="width: 24%">Filed under</th>
-                <th class="col-s" style="width: 17%">Boundary <span tabindex="0" data-tip="How many members the rest of the code reaches. A community entered through a few members has a boundary; one reached from everywhere is a bag of {{ unitWord }}. Under it, whether the members stay put when the detection is tuned differently." class="text-slate-300 font-normal">&#9432;</span></th>
-                <th class="col-s" style="width: 22%">Links <span tabindex="0" data-tip="How many communities this one depends on, and how many depend on it, the shared kernel included. Open the row to see which." class="text-slate-300 font-normal">&#9432;</span></th>
+                <th style="width: 30%">{{ tr("report.html.msg.community")|safe }}</th>
+                <th class="col-s" style="width: 7%">{{ tr("report.html.msg.size")|safe }}</th>
+                <th class="col-s" style="width: 24%">{{ tr("report.html.msg.filed_under")|safe }}</th>
+                <th class="col-s" style="width: 17%">{{ tr("report.html.msg.boundary")|safe }} <span tabindex="0" data-tip="{{ tr("report.html.communities.boundary_tip", unitWord)|safe }}" class="text-slate-300 font-normal">&#9432;</span></th>
+                <th class="col-s" style="width: 22%">{{ tr("report.html.msg.links")|safe }} <span tabindex="0" data-tip="{{ tr("report.html.msg.how_many_communities_this_one_depends_on_and_how")|safe }}" class="text-slate-300 font-normal">&#9432;</span></th>
                 {% if withHistory %}
-                <th class="col-h" style="width: 10%">Commits</th>
-                <th class="col-h" style="width: 18%">Changes as a whole <span tabindex="0" data-tip="Share of the commits touching several files of the project, and at least one of this community, that stayed inside it (the shared kernel allowed). High: the community is worked on as one thing. Low: its members change with other people's code more than with each other." class="text-slate-300 font-normal">&#9432;</span></th>
-                <th class="col-h" style="width: 24%">Changes with <span tabindex="0" data-tip="The other communities the same commits touch, most often first, with the share of this community's commits they take." class="text-slate-300 font-normal">&#9432;</span></th>
-                <th class="col-h" style="width: 18%">Owners</th>
+                <th class="col-h" style="width: 10%">{{ tr("report.html.msg.commits")|safe }}</th>
+                <th class="col-h" style="width: 18%">{{ tr("report.html.msg.changes_as_a_whole")|safe }} <span tabindex="0" data-tip="{{ tr("report.html.msg.share_of_the_commits_touching_several_files_of_t")|safe }}" class="text-slate-300 font-normal">&#9432;</span></th>
+                <th class="col-h" style="width: 24%">{{ tr("report.html.msg.changes_with")|safe }} <span tabindex="0" data-tip="{{ tr("report.html.msg.the_other_communities_the_same_commits_touch_mos")|safe }}" class="text-slate-300 font-normal">&#9432;</span></th>
+                <th class="col-h" style="width: 18%">{{ tr("report.html.msg.owners")|safe }}</th>
                 {% elif currentView.CommitCountForPeriod > 0 %}
-                <th style="width: 14%">Owners</th>
+                <th style="width: 14%">{{ tr("report.html.msg.owners")|safe }}</th>
                 {% endif %}
             </tr>
             </thead>
@@ -582,7 +580,7 @@
                         <span class="row-caret" aria-hidden="true">▸</span>
                         <span class="comm-swatch" style="background: {{ rowColor }}"></span>
                         <div class="min-w-0">
-                            <div class="comm-name">{{ c.ShortName }}{% if c.Issues|length > 0 %}<span class="issue-pills">{% for k in c.Issues %}{% if forloop.Counter0 < 2 %}<span class="issue-pill finding-kind--{{ k }}" tabindex="0" data-tip="{{ k|issueTip }}">{{ k|issueLabel }}</span>{% endif %}{% endfor %}{% if c.Issues|length > 2 %}{% with c.Issues|length as n %}<span class="issue-pill issue-more" tabindex="0" data-tip="{% for k in c.Issues %}{% if forloop.Counter0 >= 2 %}{% if forloop.Counter0 > 2 %}, {% endif %}{{ k|issueLabel }}{% endif %}{% endfor %}">+{{ n - 2 }}</span>{% endwith %}{% endif %}</span>{% endif %}</div>
+                            <div class="comm-name">{{ c.ShortName }}{% if c.Issues|length > 0 %}<span class="issue-pills">{% for k in c.Issues %}{% if forloop.Counter0 < 2 %}<span class="issue-pill finding-kind--{{ k }}" tabindex="0" data-tip="{{ issueTips|getMapValue:k }}">{{ issueLabels|getMapValue:k }}</span>{% endif %}{% endfor %}{% if c.Issues|length > 2 %}{% with c.Issues|length as n %}<span class="issue-pill issue-more" tabindex="0" data-tip="{% for k in c.Issues %}{% if forloop.Counter0 >= 2 %}{% if forloop.Counter0 > 2 %}, {% endif %}{{ issueLabels|getMapValue:k }}{% endif %}{% endfor %}">+{{ n - 2 }}</span>{% endwith %}{% endif %}</span>{% endif %}</div>
                             {% if c.Hint %}<div class="comm-hint" title="The {{ unitWord }} carrying the most dependencies inside the community">{{ c.Hint }}</div>{% endif %}
                         </div>
                     </div>
@@ -591,72 +589,72 @@
                 <td class="col-s">
                     {% with c.Namespaces|first as top %}
                     <div class="ns-top">
-                        <span class="ns-top-name" title="{{ top.Namespace }}">{% if top.Label %}{{ top.Label }}{% else %}(no namespace){% endif %}</span>
+                        <span class="ns-top-name" title="{{ top.Namespace }}">{% if top.Label %}{{ top.Label }}{% else %}{{ tr("report.html.communities.no_namespace")|safe }}{% endif %}</span>
                         <span class="ns-share">{{ top.Share|percent }}%</span>
                     </div>
                     {% endwith %}
-                    <div class="ns-meter" title="{% for ns in c.Namespaces %}{% if forloop.Counter0 < 6 %}{% if forloop.Counter0 > 0 %}, {% endif %}{% if ns.Label %}{{ ns.Label }}{% else %}(no namespace){% endif %} {{ ns.Share|percent }}%{% endif %}{% endfor %}">
+                    <div class="ns-meter" title="{% for ns in c.Namespaces %}{% if forloop.Counter0 < 6 %}{% if forloop.Counter0 > 0 %}, {% endif %}{% if ns.Label %}{{ ns.Label }}{% else %}{{ tr("report.html.communities.no_namespace")|safe }}{% endif %} {{ ns.Share|percent }}%{% endif %}{% endfor %}">
                         {% for ns in c.Namespaces %}{% if forloop.Counter0 < 5 %}<span style="width: {{ ns.Share|percent }}%; background: {{ rowColor }}; opacity: {% if forloop.Counter0 == 0 %}1{% elif forloop.Counter0 == 1 %}0.55{% elif forloop.Counter0 == 2 %}0.4{% else %}0.28{% endif %}"></span>{% endif %}{% endfor %}
                     </div>
-                    {% if c.Namespaces|length > 1 %}{% with c.Namespaces|length as n %}<div class="cell-note">and {{ n - 1 }} other namespace{% if n != 2 %}s{% endif %}</div>{% endwith %}{% endif %}
+                    {% if c.Namespaces|length > 1 %}{% with c.Namespaces|length as n %}<div class="cell-note">{{ tr("report.html.communities.and_more_prefix")|safe }} {{ n - 1 }} {% if n == 2 %}{{ tr("report.html.communities.other_namespace_one")|safe }}{% else %}{{ tr("report.html.communities.other_namespaces")|safe }}{% endif %}</div>{% endwith %}{% endif %}
                 </td>
                 <td class="col-s">
-                    {% if c.Shared %}<span class="text-slate-400" title="The shared kernel is reached from everywhere by definition">—</span>{% else %}
+                    {% if c.Shared %}<span class="text-slate-400" title="{{ tr("report.html.msg.the_shared_kernel_is_reached_from_everywhere_by_")|safe }}">—</span>{% else %}
                     {% if c.ExposedCount == 0 %}
-                    <div class="cell-main text-slate-400">no entry</div>
-                    <div class="cell-sub">nothing reaches in</div>
+                    <div class="cell-main text-slate-400">{{ tr("report.html.msg.no_entry")|safe }}</div>
+                    <div class="cell-sub">{{ tr("report.html.msg.nothing_reaches_in")|safe }}</div>
                     {% else %}
-                    <div class="cell-main" tabindex="0" data-tip="{{ unitWord|capfirst }} the rest of the code reaches: {{ c.Exposed|communityLabels:cm }}{% if c.ExposedCount > 5 %}…{% endif %}">{{ c.ExposedCount }} entr{% if c.ExposedCount == 1 %}y{% else %}ies{% endif %}</div>
-                    <div class="cell-sub">of {{ c.Size }} {{ unitWord }}</div>
+                    <div class="cell-main" tabindex="0" data-tip="{{ tr("report.html.communities.exposed_tip", unitWord|capfirst, c.Exposed|communityLabels:cm)|safe }}">{{ c.ExposedCount }} {% if c.ExposedCount == 1 %}{{ tr("report.html.communities.entry_one")|safe }}{% else %}{{ tr("report.html.communities.entry_many")|safe }}{% endif %}</div>
+                    <div class="cell-sub">{{ tr("report.html.communities.of_prefix")|safe }} {{ c.Size }} {{ unitWord }}</div>
                     <div class="thin-bar {% if c.ExposedShare <= 0.25 %}thin-bar--good{% elif c.ExposedShare <= 0.5 %}thin-bar--warn{% else %}thin-bar--bad{% endif %}"><span style="width: {{ c.ExposedShare|percent }}%"></span></div>
                     {% endif %}
                     {% if c.Confidence >= 0.9 %}
-                    <div class="cell-note" tabindex="0" data-tip="Its members stay together when the detection is tuned differently: the boundary is not an accident of the settings">settled</div>
+                    <div class="cell-note" tabindex="0" data-tip="{{ tr("report.html.msg.its_members_stay_together_when_the_detection_is_")|safe }}">{{ tr("report.html.msg.settled")|safe }}</div>
                     {% elif c.Border|length > 0 %}
-                    <div class="cell-note" tabindex="0" data-tip="These members move to another community when the detection is tuned differently: they sit on the edge. {{ c.Border|communityLabels:cm }}{% if c.Border|length > 5 %}…{% endif %}">{{ c.Border|length }} mobile</div>
+                    <div class="cell-note" tabindex="0" data-tip="{{ tr("report.html.communities.mobile_tip", c.Border|communityLabels:cm)|safe }}">{{ c.Border|length }} {{ tr("report.html.communities.mobile_unit")|safe }}</div>
                     {% endif %}
                     {% endif %}
                 </td>
                 <td class="col-s">
                     <div class="cell-sub links-line">
-                        {% if c.Uses|length == 0 and c.UsedBy|length == 0 %}<span class="text-slate-400">linked to nothing</span>{% else %}
-                        {% if c.Uses|length > 0 %}uses <span class="font-mono text-slate-700">{{ c.Uses|length }}</span>{% else %}uses none{% endif %}
+                        {% if c.Uses|length == 0 and c.UsedBy|length == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.linked_to_nothing")|safe }}</span>{% else %}
+                        {% if c.Uses|length > 0 %}{{ tr("report.html.communities.uses_label")|safe }} <span class="font-mono text-slate-700">{{ c.Uses|length }}</span>{% else %}{{ tr("report.html.communities.uses_none")|safe }}{% endif %}
                         <span class="text-slate-300">·</span>
-                        {% if c.UsedBy|length > 0 %}used by <span class="font-mono text-slate-700">{{ c.UsedBy|length }}</span>{% else %}used by none{% endif %}
+                        {% if c.UsedBy|length > 0 %}{{ tr("report.html.communities.used_by_label")|safe }} <span class="font-mono text-slate-700">{{ c.UsedBy|length }}</span>{% else %}{{ tr("report.html.communities.used_by_none")|safe }}{% endif %}
                         {% endif %}
                     </div>
                 </td>
                 {% if withHistory %}
                 <td class="col-h">
-                    {% if c.HistoryCommits == 0 %}<span class="text-slate-400">untouched</span>{% else %}
+                    {% if c.HistoryCommits == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.untouched")|safe }}</span>{% else %}
                     <div class="cell-main font-mono">{{ c.HistoryCommits }}</div>
-                    <div class="cell-sub">this year</div>
+                    <div class="cell-sub">{{ tr("report.html.msg.this_year")|safe }}</div>
                     {% endif %}
                 </td>
                 <td class="col-h">
-                    {% if c.HistoryMultiFileCommits < 5 %}<span class="text-slate-400" title="Fewer than 5 commits touch several files here: too few to tell">—</span>{% else %}
+                    {% if c.HistoryMultiFileCommits < 5 %}<span class="text-slate-400" title="{{ tr("report.html.msg.fewer_than_5_commits_touch_several_files_here_to")|safe }}">—</span>{% else %}
                     <div class="cell-main">{{ c.HistoryCohesion|percent }}%</div>
-                    <div class="cell-sub">of {{ c.HistoryMultiFileCommits }} multi-file commits stayed inside</div>
+                    <div class="cell-sub">{{ tr("report.html.communities.of_history_prefix")|safe }} {{ c.HistoryMultiFileCommits }} {{ tr("report.html.communities.multi_file_suffix")|safe }}</div>
                     <div class="thin-bar {% if c.HistoryCohesion >= 0.5 %}thin-bar--good{% elif c.HistoryCohesion >= 0.2 %}thin-bar--warn{% else %}thin-bar--bad{% endif %}"><span style="width: {{ c.HistoryCohesion|percent }}%"></span></div>
                     {% endif %}
                 </td>
                 <td class="col-h link-list">
-                    {% if c.ChangesWith|length == 0 %}<span class="text-slate-400">nothing else</span>{% endif %}
+                    {% if c.ChangesWith|length == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.nothing_else")|safe }}</span>{% endif %}
                     {% for cc in c.ChangesWith %}{% if forloop.Counter0 < 3 %}
-                    <div{% if cc.Pair.From %} tabindex="0" data-tip="Most often {{ cc.Pair.From }} with {{ cc.Pair.To }}, {{ cc.Pair.Weight }} commit{% if cc.Pair.Weight != 1 %}s{% endif %} changing both"{% endif %}><a href="#community-{{ cc.ID }}" class="hover:underline">{{ cc.Name }}</a> <span class="w">{{ cc.Share|percent }}%</span></div>
+                    <div{% if cc.Pair.From %} tabindex="0" data-tip="{{ tr("report.html.communities.changes_with_tip", cc.Pair.From, cc.Pair.To, cc.Pair.Weight)|safe }}"{% endif %}><a href="#community-{{ cc.ID }}" class="hover:underline">{{ cc.Name }}</a> <span class="w">{{ cc.Share|percent }}%</span></div>
                     {% endif %}{% endfor %}
-                    {% if c.ChangesWith|length > 3 %}{% with c.ChangesWith|length as n %}<div class="text-slate-400">and {{ n - 3 }} more</div>{% endwith %}{% endif %}
+                    {% if c.ChangesWith|length > 3 %}{% with c.ChangesWith|length as n %}<div class="text-slate-400">{{ tr("report.html.communities.and_more_prefix")|safe }} {{ n - 3 }} {{ tr("report.html.communities.more_items")|safe }}</div>{% endwith %}{% endif %}
                 </td>
                 <td class="col-h link-list">
-                    {% if c.CommitCount == 0 %}<span class="text-slate-400">no commits</span>{% else %}
-                    <div>bus factor <span class="font-mono font-semibold {% if c.BusFactor <= 1 %}text-bad{% elif c.BusFactor == 2 %}text-warn{% else %}text-good{% endif %}">{{ c.BusFactor }}</span></div>
+                    {% if c.CommitCount == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.no_commits")|safe }}</span>{% else %}
+                    <div>{{ tr("report.html.msg.bus_factor")|safe }} <span class="font-mono font-semibold {% if c.BusFactor <= 1 %}text-bad{% elif c.BusFactor == 2 %}text-warn{% else %}text-good{% endif %}">{{ c.BusFactor }}</span></div>
                     {% for t in c.TopCommitters %}<div class="truncate" title="{{ t.Name }}">{{ t.Name }} <span class="w">{{ t.Commits }}</span></div>{% endfor %}
                     {% endif %}
                 </td>
                 {% elif currentView.CommitCountForPeriod > 0 %}
                 <td class="link-list">
-                    {% if c.CommitCount == 0 %}<span class="text-slate-400">no commits</span>{% else %}
-                    <div>bus factor <span class="font-mono font-semibold {% if c.BusFactor <= 1 %}text-bad{% elif c.BusFactor == 2 %}text-warn{% else %}text-good{% endif %}">{{ c.BusFactor }}</span></div>
+                    {% if c.CommitCount == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.no_commits")|safe }}</span>{% else %}
+                    <div>{{ tr("report.html.msg.bus_factor")|safe }} <span class="font-mono font-semibold {% if c.BusFactor <= 1 %}text-bad{% elif c.BusFactor == 2 %}text-warn{% else %}text-good{% endif %}">{{ c.BusFactor }}</span></div>
                     {% for t in c.TopCommitters %}<div class="truncate" title="{{ t.Name }}">{{ t.Name }} <span class="w">{{ t.Commits }}</span></div>{% endfor %}
                     {% endif %}
                 </td>
@@ -669,70 +667,70 @@
                     {% if cyc %}
                     <div class="cycle-box" data-communities="{{ cyc.IDs }}">
                         <div class="cycle-head">
-                            <span class="finding-kind finding-kind--cycle">cycle</span>
-                            <span>Locked with {% for m in cyc.Mates %}{% if forloop.Counter0 < 6 %}{% if forloop.Counter0 > 0 %}, {% endif %}<a href="#community-{{ m.ID }}" class="hover:underline">{{ m.Name }}</a>{% endif %}{% endfor %}{% if cyc.Mates|length > 6 %}{% with cyc.Mates|length as n %} and {{ n - 6 }} more{% endwith %}{% endif %}: none of them can change, be tested or extracted without the others.</span>
-                            <a href="#" class="cycle-map-link" data-focus="{{ cyc.IDs }}">Show on the map</a>
+                            <span class="finding-kind finding-kind--cycle">{{ tr("report.html.msg.cycle_2")|safe }}</span>
+                            <span>{{ tr("report.html.communities.locked_with_prefix")|safe }} {% for m in cyc.Mates %}{% if forloop.Counter0 < 6 %}{% if forloop.Counter0 > 0 %}, {% endif %}<a href="#community-{{ m.ID }}" class="hover:underline">{{ m.Name }}</a>{% endif %}{% endfor %}{% if cyc.Mates|length > 6 %}{% with cyc.Mates|length as n %} {{ tr("report.html.communities.and_more_prefix")|safe }} {{ n - 6 }} {{ tr("report.html.communities.more_items")|safe }}{% endwith %}{% endif %}{{ tr("report.html.communities.locked_with_suffix")|safe }}</span>
+                            <a href="#" class="cycle-map-link" data-focus="{{ cyc.IDs }}">{{ tr("report.html.msg.show_on_the_map")|safe }}</a>
                         </div>
                         <div class="cycle-grid">
                             <div>
-                                <div class="detail-title">It reaches</div>
-                                {% if cyc.Reaches|length == 0 %}<span class="text-slate-400">none of them directly</span>{% endif %}
+                                <div class="detail-title">{{ tr("report.html.msg.it_reaches")|safe }}</div>
+                                {% if cyc.Reaches|length == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.none_of_them_directly")|safe }}</span>{% endif %}
                                 {% for l in cyc.Reaches %}<details class="link-detail"><summary><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></summary><ul>{% for d in l.Details %}<li>{{ d.From }} <span class="arrow">→</span> {{ d.To }} <span class="w">{{ d.Weight }}</span></li>{% endfor %}</ul></details>{% endfor %}
                             </div>
                             <div>
-                                <div class="detail-title">It is reached by</div>
-                                {% if cyc.ReachedBy|length == 0 %}<span class="text-slate-400">none of them directly</span>{% endif %}
+                                <div class="detail-title">{{ tr("report.html.msg.it_is_reached_by")|safe }}</div>
+                                {% if cyc.ReachedBy|length == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.none_of_them_directly")|safe }}</span>{% endif %}
                                 {% for l in cyc.ReachedBy %}<details class="link-detail"><summary><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></summary><ul>{% for d in l.Details %}<li>{{ d.From }} <span class="arrow">→</span> {{ d.To }} <span class="w">{{ d.Weight }}</span></li>{% endfor %}</ul></details>{% endfor %}
                             </div>
                             <div>
-                                <div class="detail-title">The way out here</div>
-                                {% if cyc.Cuts|length == 0 %}<span class="text-slate-400">the cheapest cuts sit on other communities of the cycle</span>{% endif %}
-                                {% for k in cyc.Cuts %}<details class="link-detail cycle-cut"><summary>{% if k.Outgoing %}Stop depending on <a href="#community-{{ k.ToID }}" class="hover:underline">{{ k.ToName }}</a>{% else %}Free it from <a href="#community-{{ k.FromID }}" class="hover:underline">{{ k.FromName }}</a>{% endif %} <span class="w">{{ k.Weight }}</span></summary><ul>{% for d in k.Details %}<li>{{ d.From }} <span class="arrow">→</span> {{ d.To }} <span class="w">{{ d.Weight }}</span></li>{% endfor %}</ul></details>{% endfor %}
+                                <div class="detail-title">{{ tr("report.html.msg.the_way_out_here")|safe }}</div>
+                                {% if cyc.Cuts|length == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.the_cheapest_cuts_sit_on_other_communities_of_th")|safe }}</span>{% endif %}
+                                {% for k in cyc.Cuts %}<details class="link-detail cycle-cut"><summary>{% if k.Outgoing %}{{ tr("report.html.communities.stop_depending_on")|safe }} <a href="#community-{{ k.ToID }}" class="hover:underline">{{ k.ToName }}</a>{% else %}{{ tr("report.html.communities.free_it_from")|safe }} <a href="#community-{{ k.FromID }}" class="hover:underline">{{ k.FromName }}</a>{% endif %} <span class="w">{{ k.Weight }}</span></summary><ul>{% for d in k.Details %}<li>{{ d.From }} <span class="arrow">→</span> {{ d.To }} <span class="w">{{ d.Weight }}</span></li>{% endfor %}</ul></details>{% endfor %}
                             </div>
                         </div>
                     </div>
                     {% endif %}
                     <div class="detail-grid">
                         <div>
-                            <div class="detail-title">Filed under</div>
+                            <div class="detail-title">{{ tr("report.html.msg.filed_under")|safe }}</div>
                             <div class="ns-meter" style="margin-top: 0.15rem">
                                 {% for ns in c.Namespaces %}{% if forloop.Counter0 < 8 %}<span style="width: {{ ns.Share|percent }}%; background: {{ rowColor }}; opacity: {% if forloop.Counter0 == 0 %}1{% elif forloop.Counter0 == 1 %}0.55{% elif forloop.Counter0 == 2 %}0.4{% else %}0.28{% endif %}"></span>{% endif %}{% endfor %}
                             </div>
                             <div>
-                                {% for ns in c.Namespaces %}{% if forloop.Counter0 < 12 %}<span class="ns-chip" title="{{ ns.Namespace }}">{% if ns.Label %}{{ ns.Label }}{% else %}(no namespace){% endif %} <span class="ns-share">{{ ns.Share|percent }}%</span></span>{% endif %}{% endfor %}
-                                {% if c.Namespaces|length > 12 %}{% with c.Namespaces|length as n %}<span class="cell-note whitespace-nowrap">and {{ n - 12 }} more</span>{% endwith %}{% endif %}
+                                {% for ns in c.Namespaces %}{% if forloop.Counter0 < 12 %}<span class="ns-chip" title="{{ ns.Namespace }}">{% if ns.Label %}{{ ns.Label }}{% else %}{{ tr("report.html.communities.no_namespace")|safe }}{% endif %} <span class="ns-share">{{ ns.Share|percent }}%</span></span>{% endif %}{% endfor %}
+                                {% if c.Namespaces|length > 12 %}{% with c.Namespaces|length as n %}<span class="cell-note whitespace-nowrap">{{ tr("report.html.communities.and_more_prefix")|safe }} {{ n - 12 }} {{ tr("report.html.communities.more_items")|safe }}</span>{% endwith %}{% endif %}
                             </div>
                         </div>
                         <div class="link-list">
-                            <div class="detail-title">Depends on</div>
-                            {% if c.Uses|length == 0 %}<span class="text-slate-400">nothing</span>{% endif %}
+                            <div class="detail-title">{{ tr("report.html.msg.depends_on")|safe }}</div>
+                            {% if c.Uses|length == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.nothing_3")|safe }}</span>{% endif %}
                             {% for l in c.Uses %}{% if forloop.Counter0 < 8 %}
                             {% if detailed and l.Details|length > 0 %}<details class="link-detail">
                                 <summary><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></summary>
                                 <ul>{% for d in l.Details %}<li>{{ d.From }} <span class="arrow">→</span> {{ d.To }} <span class="w">{{ d.Weight }}</span></li>{% endfor %}</ul>
                             </details>{% else %}<div><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></div>{% endif %}
                             {% endif %}{% endfor %}
-                            {% if c.Uses|length > 8 %}{% with c.Uses|length as n %}<div class="text-slate-400">and {{ n - 8 }} more</div>{% endwith %}{% endif %}
+                            {% if c.Uses|length > 8 %}{% with c.Uses|length as n %}<div class="text-slate-400">{{ tr("report.html.communities.and_more_prefix")|safe }} {{ n - 8 }} {{ tr("report.html.communities.more_items")|safe }}</div>{% endwith %}{% endif %}
                         </div>
                         <div class="link-list">
-                            <div class="detail-title">Used by</div>
-                            {% if c.UsedBy|length == 0 %}<span class="text-slate-400">nobody</span>{% endif %}
+                            <div class="detail-title">{{ tr("report.html.msg.used_by")|safe }}</div>
+                            {% if c.UsedBy|length == 0 %}<span class="text-slate-400">{{ tr("report.html.msg.nobody")|safe }}</span>{% endif %}
                             {% for l in c.UsedBy %}{% if forloop.Counter0 < 8 %}
                             {% if detailed and l.Details|length > 0 %}<details class="link-detail">
                                 <summary><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></summary>
                                 <ul>{% for d in l.Details %}<li>{{ d.From }} <span class="arrow">→</span> {{ d.To }} <span class="w">{{ d.Weight }}</span></li>{% endfor %}</ul>
                             </details>{% else %}<div><a href="#community-{{ l.ID }}" class="hover:underline">{{ l.Name }}</a> <span class="w">{{ l.Weight }}</span></div>{% endif %}
                             {% endif %}{% endfor %}
-                            {% if c.UsedBy|length > 8 %}{% with c.UsedBy|length as n %}<div class="text-slate-400">and {{ n - 8 }} more</div>{% endwith %}{% endif %}
+                            {% if c.UsedBy|length > 8 %}{% with c.UsedBy|length as n %}<div class="text-slate-400">{{ tr("report.html.communities.and_more_prefix")|safe }} {{ n - 8 }} {{ tr("report.html.communities.more_items")|safe }}</div>{% endwith %}{% endif %}
                         </div>
                     </div>
                     {% if c.Externals|length > 0 %}
-                    <div class="comm-hint mt-3">Relies on {% for e in c.Externals %}{% if forloop.Counter0 > 0 %}, {% endif %}<span class="ident">{{ e.Namespace }}</span>{% endfor %}</div>
+                    <div class="comm-hint mt-3">{{ tr("report.html.communities.relies_on")|safe }} {% for e in c.Externals %}{% if forloop.Counter0 > 0 %}, {% endif %}<span class="ident">{{ e.Namespace }}</span>{% endfor %}</div>
                     {% endif %}
                     <details class="members mt-2">
-                        <summary>{{ c.Size }} member{% if c.Size != 1 %}s{% endif %}</summary>
-                        <ul data-lazy-members="{{ c.ID }}">{% if cm.Granularity == "namespace" %}{% for u in c.Units %}<li{% if u in c.Border %} class="is-border" title="Mobile member: it moves to another community when the detection is tuned differently"{% endif %}>{{ cm.Labels|getMapValue:u|default:u }}{% if not c.Shared and u in c.Exposed %}<span class="entry-tag" title="Entry: reached from outside the community, the de facto API">entry</span>{% endif %}</li>{% endfor %}
-                        {% if c.Exposed|length > 0 or c.Border|length > 0 %}<li class="legend">{% if c.Exposed|length > 0 and not c.Shared %}entry: reached from outside the community{% endif %}{% if c.Border|length > 0 %}{% if c.Exposed|length > 0 and not c.Shared %}; {% endif %}dotted: moves at another resolution{% endif %}</li>{% endif %}{% endif %}</ul>
+                        <summary>{{ c.Size }} {% if c.Size == 1 %}{{ tr("report.html.communities.member_one")|safe }}{% else %}{{ tr("report.html.communities.member_many")|safe }}{% endif %}</summary>
+                        <ul data-lazy-members="{{ c.ID }}">{% if cm.Granularity == "namespace" %}{% for u in c.Units %}<li{% if u in c.Border %} class="is-border" title="{{ tr("report.html.msg.mobile_member_it_moves_to_another_community_when")|safe }}"{% endif %}>{{ cm.Labels|getMapValue:u|default:u }}{% if not c.Shared and u in c.Exposed %}<span class="entry-tag" title="{{ tr("report.html.msg.entry_reached_from_outside_the_community_the_de_")|safe }}">{{ tr("report.html.msg.entry_2")|safe }}</span>{% endif %}</li>{% endfor %}
+                        {% if c.Exposed|length > 0 or c.Border|length > 0 %}<li class="legend">{% if c.Exposed|length > 0 and not c.Shared %}{{ tr("report.html.communities.entry_legend")|safe }}{% endif %}{% if c.Border|length > 0 %}{% if c.Exposed|length > 0 and not c.Shared %}; {% endif %}{{ tr("report.html.communities.dotted_legend")|safe }}{% endif %}</li>{% endif %}{% endif %}</ul>
                     </details>
                 </td>
             </tr>
@@ -741,15 +739,12 @@
             </tbody>
         </table>
     </div>
-    <p class="filter-empty" id="filter-empty" hidden>No community carries this issue in the folder zoomed on.</p>
+    <p class="filter-empty" id="filter-empty" hidden>{{ tr("report.html.msg.no_community_carries_this_issue_in_the_folder_zo")|safe }}</p>
     {% if cm.Communities|length > 41 %}
-    <button type="button" id="rows-more" class="text-sm text-blue-700 hover:underline mt-3">{% with cm.Communities|length as n %}Show the {{ n - 41 }} smaller communities{% endwith %}</button>
+    <button type="button" id="rows-more" class="text-sm text-blue-700 hover:underline mt-3">{% with cm.Communities|length as n %}{{ tr("report.html.communities.show_smaller_communities", n - 41)|safe }}{% endwith %}</button>
     {% endif %}
     {% if cm.IsolatedUnits > 0 %}
-    <p class="text-xs text-slate-500 mt-4">
-        {{ cm.IsolatedUnits }} {% if cm.Granularity == "namespace" %}package{% else %}class{% endif %}{% if cm.IsolatedUnits != 1 %}es{% endif %}
-        stand apart from these communities: they neither use nor are used by another part of the project, or barely so.
-    </p>
+    <p class="text-xs text-slate-500 mt-4">{{ tr("report.html.communities.isolated_stand_apart", cm.IsolatedUnits, unitWord)|safe }}</p>
     {% endif %}
     </div>
     </div>
@@ -842,7 +837,7 @@
         layerLegend.hidden = !layer && !(local && mapLayer);
         layerLegend.innerHTML = '';
         if (local && mapLayer) {
-            layerLegend.textContent = 'This folder is drawn with the communities its code forms on its own: the layers read the communities of the whole project, and are not laid over it.';
+            layerLegend.textContent = t('report.html.js.communities.layer_local_caption');
             return;
         }
         if (!layer) return;
@@ -919,18 +914,19 @@
         var refs = parseInt(svg.getAttribute('data-cut-refs') || '0', 10);
         var layers = parseInt(svg.getAttribute('data-layers') || '0', 10);
         var zoomedOut = svg === blocksSVG;
-        var what = zoomedOut ? 'blocks' : 'communities';
+        var what = zoomedOut ? t('report.html.js.communities.what_blocks') : t('report.html.js.communities.what_communities');
         var text = [];
         if (zoomedOut) {
             var apart = blocksCount - groupedBlocks;
-            text.push('Zoomed out: the ' + communitiesCount + ' communities form ' + groupedBlocks + ' block' + (groupedBlocks === 1 ? '' : 's') + ' at a coarser grain' +
-                (apart > 0 ? ', ' + apart + ' stand' + (apart === 1 ? 's' : '') + ' apart' : '') + '. Same code, same dependencies, bigger boxes.');
+            var zoomed = t('report.html.js.communities.zoomed_out_blocks', { communities: communitiesCount, blocks: groupedBlocks });
+            if (apart > 0) zoomed += t('report.html.js.communities.zoomed_out_apart', { n: apart });
+            zoomed += t('report.html.js.communities.zoomed_out_suffix');
+            text.push(zoomed);
         }
         if (mapMode === 'after' && cuts > 0) {
-            text.push(cuts + ' dependenc' + (cuts === 1 ? 'y' : 'ies') + (refs > cuts ? ' (' + refs + ' references)' : '') +
-                ' away from a clean layering' + (zoomedOut ? ' of the blocks' : '') + ': no cycle left, ' + layers + ' layer' + (layers === 1 ? '' : 's') + '.');
+            text.push(t(zoomedOut ? 'report.html.js.communities.after_cuts_blocks' : 'report.html.js.communities.after_cuts', { cuts: cuts, refs: refs, layers: layers }));
         } else if (mapMode === 'after') {
-            text.push('Nothing to cut here: no cycle between these ' + what + '.');
+            text.push(t('report.html.js.communities.nothing_to_cut', { what: what }));
         }
         caption.textContent = text.join(' ');
         caption.classList.toggle('map-caption--muted', zoomedOut && mapMode !== 'after');
@@ -1245,7 +1241,7 @@
     function idOrder(x, y) { return (x.length - y.length) || (x < y ? -1 : x > y ? 1 : 0); }
 
     var palette = ['#2563eb', '#7c3aed', '#0891b2', '#059669', '#d97706', '#db2777', '#4f46e5', '#0d9488', '#ca8a04', '#9333ea', '#0284c7', '#65a30d'];
-    var unitWord = data.u === 'package' ? 'packages' : 'classes';
+    var unitWord = data.u === 'package' ? t('report.html.js.communities.unit_packages') : t('report.html.js.communities.unit_classes');
 
     // The folder analysed on its own, when the report carries it: the
     // communities its code forms by itself, as analysing the folder alone
@@ -1264,14 +1260,14 @@
                 return;
             }
             var id = String(index++);
-            boxes.push({ id: id, label: name, sub: size + ' ' + unitWord + (hint ? ', ' + hint : ''), color: palette[boxes.length % palette.length], size: size, hint: hint, files: files });
+            boxes.push({ id: id, label: name, sub: t('report.html.js.communities.box_sub_local', { files: size + ' ' + unitWord, hint: hint ? ', ' + hint : '' }), color: palette[boxes.length % palette.length], size: size, hint: hint, files: files });
         });
         var edges = local.e.map(function (e) { return { from: String(e[0]), to: String(e[1]), weight: e[2], back: !!e[3] }; });
         return {
             local: true,
             boxes: boxes, edges: edges, kernel: kernel, verdict: local.v, unitCount: local.u,
-            kernelNote: kernel ? kernel.size + ' ' + unitWord + ' of this folder form its own shared kernel: ' + (kernel.hint || '') : '',
-            caption: 'Linked to no other community of the folder'
+            kernelNote: kernel ? t('report.html.js.communities.kernel_note_local', { files: kernel.size + ' ' + unitWord, hint: kernel.hint || '' }) : '',
+            caption: t('report.html.js.communities.caption_local')
         };
     }
 
@@ -1289,12 +1285,12 @@
         var edges = [];
         var boxes = ids.map(function (id) {
             var meta = data.n[id] || [id, 0, '#64748b'];
-            return { id: id, label: meta[0], sub: n.per[id] + ' of ' + (totalPerCommunity[id] || meta[1]) + ' ' + unitWord + ' here', color: meta[2] };
+            return { id: id, label: meta[0], sub: t('report.html.js.communities.box_sub_global', { here: n.per[id], total: totalPerCommunity[id] || meta[1], unitWord: unitWord }), color: meta[2] };
         });
         return {
             boxes: boxes, edges: edges, kernel: null, unitCount: n.count,
-            kernelNote: kernelHere > 0 ? kernelHere + ' of the ' + (totalPerCommunity[data.s] || 0) + ' ' + unitWord + ' of the shared kernel come from this folder.' : '',
-            caption: 'The communities of the project this folder\'s ' + unitWord + ' belong to'
+            kernelNote: kernelHere > 0 ? t('report.html.js.communities.kernel_note_global', { here: kernelHere, total: totalPerCommunity[data.s] || 0, unitWord: unitWord }) : '',
+            caption: t('report.html.js.communities.caption_global', { unitWord: unitWord })
         };
     }
 
@@ -1425,7 +1421,7 @@
                 'stroke-opacity': 0.75, 'marker-end': 'url(#' + (e.back ? 'cm-arrow-cycle' : 'cm-arrow') + ')' };
             if (e.back) attrs['stroke-dasharray'] = '6 4';
             var p = el('path', attrs);
-            p.appendChild(el('title', {}, a.label + ' → ' + b.label + ': ' + e.weight + ' reference' + (e.weight === 1 ? '' : 's') + ' in this folder' + (e.back ? ' (closes a cycle)' : '')));
+            p.appendChild(el('title', {}, t('report.html.js.communities.edge_tip', { from: a.label, to: b.label, weight: e.weight, cycle: e.back ? t('report.html.js.communities.closes_cycle') : '' })));
             gEdges.appendChild(p);
         });
         root.appendChild(gEdges);
@@ -1492,12 +1488,12 @@
             members.forEach(function (m) {
                 var li = document.createElement('li');
                 li.textContent = m.label;
-                if (m.border) { li.className = 'is-border'; li.title = 'Mobile member: it moves to another community when the detection is tuned differently'; borders++; }
+                if (m.border) { li.className = 'is-border'; li.title = t('report.html.js.communities.mobile_tip'); borders++; }
                 if (m.entry) {
                     var tag = document.createElement('span');
                     tag.className = 'entry-tag';
-                    tag.title = 'Entry: reached from outside the community, the de facto API';
-                    tag.textContent = 'entry';
+                    tag.title = t('report.html.js.communities.entry_tag_tip');
+                    tag.textContent = t('report.html.js.communities.entry_short');
                     li.appendChild(tag);
                     entries++;
                 }
@@ -1506,7 +1502,7 @@
             if (entries || borders) {
                 var legend = document.createElement('li');
                 legend.className = 'legend';
-                legend.textContent = (entries ? 'entry: reached from outside the community' : '') + (entries && borders ? '; ' : '') + (borders ? 'dotted: moves at another resolution' : '');
+                legend.textContent = (entries ? t('report.html.js.communities.entry_legend') : '') + (entries && borders ? '; ' : '') + (borders ? t('report.html.js.communities.dotted_legend') : '');
                 ul.appendChild(legend);
             }
         });
@@ -1524,7 +1520,7 @@
         if (!zoomTable) return;
         zoomTable.innerHTML = '';
         var list = spec.boxes.slice();
-        if (spec.kernel) list.push({ label: 'Shared kernel of the folder (' + spec.kernel.name + ')', sub: spec.kernel.size + ' ' + unitWord + (spec.kernel.hint ? ', ' + spec.kernel.hint : ''), color: '#475569', files: spec.kernel.files });
+        if (spec.kernel) list.push({ label: t('report.html.js.communities.shared_kernel_folder', { name: spec.kernel.name }), sub: t('report.html.js.communities.box_sub_kernel', { files: spec.kernel.size + ' ' + unitWord, hint: spec.kernel.hint ? ', ' + spec.kernel.hint : '' }), color: '#475569', files: spec.kernel.files });
         list.forEach(function (b) {
             var row = document.createElement('div');
             row.className = 'zoom-row';
@@ -1545,7 +1541,7 @@
                 var det = document.createElement('details');
                 det.className = 'members mt-1';
                 var sum = document.createElement('summary');
-                sum.textContent = b.files.length + ' member' + (b.files.length === 1 ? '' : 's');
+                sum.textContent = b.files.length + ' ' + (b.files.length === 1 ? t('report.html.js.communities.member_one') : t('report.html.js.communities.member_many'));
                 det.appendChild(sum);
                 var ul = document.createElement('ul');
                 b.files.slice().sort().forEach(function (fi) {
@@ -1595,7 +1591,7 @@
             if (name) {
                 var chip = name.querySelector('.focus-chip');
                 if (!chip) { chip = document.createElement('span'); chip.className = 'focus-chip'; name.appendChild(chip); }
-                chip.textContent = here + ' of ' + (totalPerCommunity[id] || 0) + ' here';
+                chip.textContent = t('report.html.js.communities.focus_chip', { here: here, total: totalPerCommunity[id] || 0 });
                 chip.style.display = here > 0 ? '' : 'none';
             }
         });
@@ -1604,10 +1600,10 @@
         document.getElementById('focus-title').textContent = path;
         var detail;
         if (spec.verdict) {
-            detail = 'analysed on its own: ' + spec.verdict.charAt(0).toLowerCase() + spec.verdict.slice(1) +
-                (spec.edges.length ? ' ' + spec.edges.length + ' dependenc' + (spec.edges.length === 1 ? 'y' : 'ies') + ' between them.' : '');
+            var edgesText = spec.edges.length ? t('report.html.js.communities.focus_local_edges', { n: spec.edges.length }) : '';
+            detail = t('report.html.js.communities.focus_local', { verdict: spec.verdict, edges: edgesText });
         } else {
-            detail = 'too small to be analysed on its own: its ' + n.count + ' ' + unitWord + ' belong to ' + drawn.communities + ' communit' + (drawn.communities === 1 ? 'y' : 'ies') + ' of the project.';
+            detail = t('report.html.js.communities.focus_too_small', { count: n.count, unitWord: unitWord, communities: drawn.communities });
         }
         document.getElementById('focus-detail').textContent = detail;
         banner.style.display = '';

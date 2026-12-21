@@ -11,6 +11,7 @@ import (
 
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
@@ -34,11 +35,25 @@ const nbTopRisks = 5
 // not: maintainability, bug probability and coupling come first, raw counters
 // last.
 type SummaryReportGenerator struct {
-	Writer io.Writer
+	Writer     io.Writer
+	Translator *i18n.Translator
 }
 
 func NewSummaryReportGenerator(writer io.Writer) Reporter {
 	return &SummaryReportGenerator{Writer: writer}
+}
+
+// NewSummaryReportGeneratorForLanguage returns a summary generator rendering
+// its labels in lang, falling back to English when lang is empty or unknown.
+func NewSummaryReportGeneratorForLanguage(writer io.Writer, lang string) Reporter {
+	return &SummaryReportGenerator{Writer: writer, Translator: i18n.New(lang)}
+}
+
+func (v *SummaryReportGenerator) translator() *i18n.Translator {
+	if v.Translator == nil {
+		return i18n.Default()
+	}
+	return v.Translator
 }
 
 // Generate prints the summary. It returns no GeneratedReport: nothing durable
@@ -60,100 +75,106 @@ func (v *SummaryReportGenerator) Generate(files []*pb.File, projectAggregated an
 func (v *SummaryReportGenerator) Render(files []*pb.File, projectAggregated analyzer.ProjectAggregated) string {
 	combined := projectAggregated.Combined
 	byClass := projectAggregated.ByClass
+	t := v.translator()
 
 	out := &strings.Builder{}
 	out.WriteString("\n")
 
-	section(out, "Maintainability", func(body *strings.Builder) {
+	section(out, t.T("report.summary.section.maintainability"), func(body *strings.Builder) {
 		if combined.MaintainabilityIndex.Counter > 0 {
-			row(body, "Maintainability index", fmt.Sprintf("%.0f  (%s)",
-				combined.MaintainabilityIndex.Avg, maintainabilityLabel(combined.MaintainabilityIndex.Avg)))
+			row(body, t.T("report.summary.maintainability_index"), fmt.Sprintf("%.0f  (%s)",
+				combined.MaintainabilityIndex.Avg, maintainabilityLabel(t, combined.MaintainabilityIndex.Avg)))
 		}
-		metric(body, "  without comments", combined.MaintainabilityIndexWithoutComments)
-		metric(body, "  comment weight", combined.MaintainabilityCommentWeight)
+		metric(body, t.T("report.summary.without_comments"), combined.MaintainabilityIndexWithoutComments)
+		metric(body, t.T("report.summary.comment_weight"), combined.MaintainabilityCommentWeight)
 
 		nbHardToMaintain, nbMeasuredClasses := countClassesToRefactor(files)
 		if nbMeasuredClasses > 0 {
-			row(body, fmt.Sprintf("Classes below the %d threshold", maintainabilityRefactorThreshold),
-				fmt.Sprintf("%d of %d measured", nbHardToMaintain, nbMeasuredClasses))
+			row(body, t.T("report.summary.classes_below_threshold", map[string]any{"threshold": maintainabilityRefactorThreshold}),
+				t.T("report.summary.classes_below_value", map[string]any{"below": nbHardToMaintain, "total": nbMeasuredClasses}))
 		}
 	})
 
-	section(out, "Bug probability (Halstead)", func(body *strings.Builder) {
+	section(out, t.T("report.summary.section.bug_probability"), func(body *strings.Builder) {
 		if combined.HalsteadBugs.Counter > 0 {
-			row(body, "Estimated delivered bugs", decimal(combined.HalsteadBugs.Sum))
+			row(body, t.T("report.summary.estimated_bugs"), decimal(combined.HalsteadBugs.Sum))
 		}
-		metric(body, "  per class", combined.HalsteadBugs)
-		metric(body, "Volume", combined.HalsteadVolume)
-		metric(body, "Difficulty", combined.HalsteadDifficulty)
-		metric(body, "Effort", combined.HalsteadEffort)
+		metric(body, t.T("report.summary.per_class"), combined.HalsteadBugs)
+		metric(body, t.T("report.summary.volume"), combined.HalsteadVolume)
+		metric(body, t.T("report.summary.difficulty"), combined.HalsteadDifficulty)
+		metric(body, t.T("report.summary.effort"), combined.HalsteadEffort)
 		if combined.HalsteadTime.Counter > 0 {
 			// Halstead time is expressed in seconds, which says nothing at this
 			// scale.
-			row(body, "Estimated time to write (total)", fmt.Sprintf("%.1f h", combined.HalsteadTime.Sum/3600))
+			row(body, t.T("report.summary.estimated_time"), t.T("report.summary.estimated_time_value", map[string]any{
+				"hours": fmt.Sprintf("%.1f", combined.HalsteadTime.Sum/3600),
+			}))
 		}
 	})
 
-	section(out, "Coupling", func(body *strings.Builder) {
-		metric(body, "Efferent coupling", combined.EfferentCoupling)
-		metric(body, "Afferent coupling", combined.AfferentCoupling)
+	section(out, t.T("report.summary.section.coupling"), func(body *strings.Builder) {
+		metric(body, t.T("report.summary.efferent_coupling"), combined.EfferentCoupling)
+		metric(body, t.T("report.summary.afferent_coupling"), combined.AfferentCoupling)
 		// Instability is derived from the coupling sums, so it carries no
 		// counter of its own: it is known when both sides of the coupling are.
 		// Go imports packages, for one, and no class has a known user there.
 		if combined.EfferentCoupling.Counter > 0 && combined.AfferentCoupling.Counter > 0 {
-			row(body, "Instability (avg)", decimal(combined.Instability.Avg))
+			row(body, t.T("report.summary.instability_avg"), decimal(combined.Instability.Avg))
 		}
-		metric(body, "Lack of cohesion, LCOM4", byClass.Lcom4PerClass)
+		metric(body, t.T("report.summary.lcom4"), byClass.Lcom4PerClass)
 		if combined.Community != nil && combined.Community.CommunitiesCount > 0 {
-			unit := "classes"
+			unit := t.T("report.summary.unit.classes")
 			if combined.Community.Granularity == analyzer.GranularityNamespace {
-				unit = "packages"
+				unit = t.T("report.summary.unit.packages")
 			}
-			row(body, "Communities detected", integer(combined.Community.CommunitiesCount))
-			row(body, "  largest one", fmt.Sprintf("%d %s", combined.Community.MaxSize, unit))
-			row(body, "  dependencies kept inside", fmt.Sprintf("%d%%", int(combined.Community.InternalShare*100+0.5)))
+			row(body, t.T("report.summary.communities_detected"), integer(combined.Community.CommunitiesCount))
+			row(body, t.T("report.summary.largest_community"), t.T("report.summary.size_value", map[string]any{
+				"size": combined.Community.MaxSize,
+				"unit": unit,
+			}))
+			row(body, t.T("report.summary.dependencies_inside"), fmt.Sprintf("%d%%", int(combined.Community.InternalShare*100+0.5)))
 			if n := len(combined.Community.Cycles); n > 0 {
-				row(body, "  cycles between communities", integer(n))
+				row(body, t.T("report.summary.community_cycles"), integer(n))
 			}
 			if combined.Community.HistoryAvailable && combined.Community.HistoryCommits > 0 {
-				row(body, "  commits agreeing with them", fmt.Sprintf("%d%%", int(combined.Community.HistoryAgreement*100+0.5)))
+				row(body, t.T("report.summary.community_history"), fmt.Sprintf("%d%%", int(combined.Community.HistoryAgreement*100+0.5)))
 			}
 		}
 	})
 
-	section(out, "Complexity", func(body *strings.Builder) {
+	section(out, t.T("report.summary.section.complexity"), func(body *strings.Builder) {
 		if combined.CyclomaticComplexity.Counter > 0 {
-			row(body, "Cyclomatic complexity (total)", integer(int(combined.CyclomaticComplexity.Sum)))
+			row(body, t.T("report.summary.cyclomatic_total"), integer(int(combined.CyclomaticComplexity.Sum)))
 		}
-		metric(body, "  per class", combined.CyclomaticComplexityPerClass)
-		metric(body, "  per method", combined.CyclomaticComplexityPerMethod)
+		metric(body, t.T("report.summary.per_class_avg"), combined.CyclomaticComplexityPerClass)
+		metric(body, t.T("report.summary.per_method_avg"), combined.CyclomaticComplexityPerMethod)
 	})
 
-	section(out, "Size", func(body *strings.Builder) {
+	section(out, t.T("report.summary.section.size"), func(body *strings.Builder) {
 		// Production and test lines are two labelled rows next to each other, so
 		// that the split is read off the labels rather than explained in a note,
 		// and so that the two add up to what a line counter reports for the same
 		// directory. Everything else in this report describes production code,
 		// which is why only the lines of the test files appear at all.
-		row(body, "Files", integer(combined.NbFiles))
-		row(body, "  production", integer(combined.NbFiles-combined.NbTestFiles))
-		row(body, "  test", integer(combined.NbTestFiles))
-		total(body, "Production lines of code (LOC)", combined.Loc)
-		total(body, "  comment lines (CLOC)", combined.Cloc)
-		total(body, "  logical lines (LLOC)", combined.Lloc)
-		total(body, "Test lines of code (LOC)", combined.TestLoc)
-		row(body, "Classes", integer(byClass.NbClasses))
-		row(body, "Methods", integer(combined.NbMethods))
-		row(body, "Functions", integer(combined.NbFunctions))
-		metric(body, "LOC per class", combined.LocPerClass)
-		metric(body, "LOC per method", combined.LocPerMethod)
-		metric(body, "Methods per class", byClass.MethodsPerClass)
+		row(body, t.T("report.summary.files"), integer(combined.NbFiles))
+		row(body, t.T("report.summary.production"), integer(combined.NbFiles-combined.NbTestFiles))
+		row(body, t.T("report.summary.test"), integer(combined.NbTestFiles))
+		total(body, t.T("report.summary.production_loc"), combined.Loc)
+		total(body, t.T("report.summary.comment_lines"), combined.Cloc)
+		total(body, t.T("report.summary.logical_lines"), combined.Lloc)
+		total(body, t.T("report.summary.test_loc"), combined.TestLoc)
+		row(body, t.T("report.summary.classes"), integer(byClass.NbClasses))
+		row(body, t.T("report.summary.methods"), integer(combined.NbMethods))
+		row(body, t.T("report.summary.functions"), integer(combined.NbFunctions))
+		metric(body, t.T("report.summary.loc_per_class"), combined.LocPerClass)
+		metric(body, t.T("report.summary.loc_per_method"), combined.LocPerMethod)
+		metric(body, t.T("report.summary.methods_per_class"), byClass.MethodsPerClass)
 	})
 
-	renderLanguages(out, projectAggregated)
-	renderTestQuality(out, combined)
-	renderRisks(out, files)
-	renderLint(out, projectAggregated)
+	renderLanguages(out, projectAggregated, t)
+	renderTestQuality(out, combined, t)
+	renderRisks(out, files, t)
+	renderLint(out, projectAggregated, t)
 
 	out.WriteString("\n")
 
@@ -162,7 +183,7 @@ func (v *SummaryReportGenerator) Render(files []*pb.File, projectAggregated anal
 
 // renderLanguages lists one line per language. It is skipped on a single
 // language project, where it would only repeat the totals above.
-func renderLanguages(out *strings.Builder, projectAggregated analyzer.ProjectAggregated) {
+func renderLanguages(out *strings.Builder, projectAggregated analyzer.ProjectAggregated, t *i18n.Translator) {
 	if len(projectAggregated.ByProgrammingLanguage) < 2 {
 		return
 	}
@@ -177,35 +198,42 @@ func renderLanguages(out *strings.Builder, projectAggregated analyzer.ProjectAgg
 			projectAggregated.ByProgrammingLanguage[names[j]].Loc.Sum
 	})
 
-	section(out, "Languages", func(body *strings.Builder) {
+	section(out, t.T("report.summary.section.languages"), func(body *strings.Builder) {
 		for _, name := range names {
 			language := projectAggregated.ByProgrammingLanguage[name]
-			row(body, name, fmt.Sprintf("%s LOC, MI %.0f, %.1f CC/method",
-				integer(int(language.Loc.Sum)),
-				language.MaintainabilityIndex.Avg,
-				language.CyclomaticComplexityPerMethod.Avg))
+			row(body, name, t.T("report.summary.language_row", map[string]any{
+				"loc": integer(int(language.Loc.Sum)),
+				"mi":  fmt.Sprintf("%.0f", language.MaintainabilityIndex.Avg),
+				"cc":  fmt.Sprintf("%.1f", language.CyclomaticComplexityPerMethod.Avg),
+			}))
 		}
 	})
 }
 
-func renderTestQuality(out *strings.Builder, combined analyzer.Aggregated) {
+func renderTestQuality(out *strings.Builder, combined analyzer.Aggregated, t *i18n.Translator) {
 	quality := combined.TestQuality
 	if quality == nil || quality.NbTestFiles == 0 {
 		return
 	}
 
-	section(out, "Tests", func(body *strings.Builder) {
-		row(body, "Classes covered by a test", fmt.Sprintf("%.1f%%  (%d / %d)",
-			quality.TraceabilityPct, quality.NbTestedClasses, quality.NbProdClasses))
-		row(body, "Isolation score", fmt.Sprintf("%.0f  (%s)", quality.GlobalIsolationScore, quality.IsolationLabel))
-		row(body, "God tests", integer(len(quality.GodTests)))
-		row(body, "Classes without any test", integer(len(quality.OrphanClasses)))
+	section(out, t.T("report.summary.section.tests"), func(body *strings.Builder) {
+		row(body, t.T("report.summary.tests.covered"), t.T("report.summary.tests.covered_value", map[string]any{
+			"pct":    fmt.Sprintf("%.1f%%", quality.TraceabilityPct),
+			"tested": quality.NbTestedClasses,
+			"prod":   quality.NbProdClasses,
+		}))
+		row(body, t.T("report.summary.tests.isolation_score"), t.T("report.summary.tests.isolation_value", map[string]any{
+			"score": fmt.Sprintf("%.0f", quality.GlobalIsolationScore),
+			"label": localizeIsolationLabel(t, quality.IsolationLabel),
+		}))
+		row(body, t.T("report.summary.tests.god_tests"), integer(len(quality.GodTests)))
+		row(body, t.T("report.summary.tests.orphan_classes"), integer(len(quality.OrphanClasses)))
 	})
 }
 
 // renderRisks lists the hotspots: the files combining a poor maintainability
 // with a high change frequency, which is where refactoring pays off most.
-func renderRisks(out *strings.Builder, files []*pb.File) {
+func renderRisks(out *strings.Builder, files []*pb.File, t *i18n.Translator) {
 	riskiest := make([]*pb.File, 0, len(files))
 	for _, file := range files {
 		if file == nil || file.IsTest || file.Stmts == nil || file.Stmts.Analyze == nil || file.Stmts.Analyze.Risk == nil {
@@ -237,14 +265,19 @@ func renderRisks(out *strings.Builder, files []*pb.File) {
 		riskiest = riskiest[:nbTopRisks]
 	}
 
-	section(out, fmt.Sprintf("Hotspots (top %d, %d file%s scoring %.2f or more)", len(riskiest), hotspots, pluralS(hotspots), analyzer.RiskHotspot), func(body *strings.Builder) {
+	section(out, t.N("report.summary.hotspots_title", hotspots, map[string]any{
+		"shown":     len(riskiest),
+		"threshold": fmt.Sprintf("%.2f", analyzer.RiskHotspot),
+	}), func(body *strings.Builder) {
 		for _, file := range riskiest {
 			details := []string{}
 			if index, ok := fileMaintainabilityIndex(file); ok {
-				details = append(details, fmt.Sprintf("MI %.0f", index))
+				details = append(details, t.T("report.summary.hotspot_mi", map[string]any{"mi": fmt.Sprintf("%.0f", index)}))
 			}
 			if file.Commits != nil {
-				details = append(details, fmt.Sprintf("%d commits", len(file.Commits.Commits)))
+				details = append(details, t.N("report.summary.hotspot_commits", len(file.Commits.Commits), map[string]any{
+					"n": len(file.Commits.Commits),
+				}))
 			}
 
 			line := fmt.Sprintf("  %.2f  %s", file.Stmts.Analyze.Risk.Score, filePath(file))
@@ -256,17 +289,17 @@ func renderRisks(out *strings.Builder, files []*pb.File) {
 	})
 }
 
-func renderLint(out *strings.Builder, projectAggregated analyzer.ProjectAggregated) {
+func renderLint(out *strings.Builder, projectAggregated analyzer.ProjectAggregated, t *i18n.Translator) {
 	if projectAggregated.Evaluation == nil {
 		return
 	}
 
-	section(out, "Lint", func(body *strings.Builder) {
+	section(out, t.T("report.summary.section.lint"), func(body *strings.Builder) {
 		if projectAggregated.Evaluation.Succeeded {
-			body.WriteString("  ✅ Requirements are met\n")
+			body.WriteString("  ✅ " + t.T("report.summary.lint.ok") + "\n")
 			return
 		}
-		body.WriteString("  ❌ Requirements are not met. Run: ast-metrics lint\n")
+		body.WriteString("  ❌ " + t.T("report.summary.lint.fail") + "\n")
 	})
 }
 
@@ -326,14 +359,29 @@ func countClassesToRefactor(files []*pb.File) (int, int) {
 
 // maintainabilityLabel translates the index into the wording used across the
 // documentation and the HTML report.
-func maintainabilityLabel(index float64) string {
+func maintainabilityLabel(t *i18n.Translator, index float64) string {
 	switch {
 	case index > 85:
-		return "easy to maintain"
+		return t.T("report.summary.mi.easy")
 	case index > 65:
-		return "moderate"
+		return t.T("report.summary.mi.moderate")
 	default:
-		return "hard to maintain"
+		return t.T("report.summary.mi.hard")
+	}
+}
+
+// localizeIsolationLabel translates the stable English label carried by the
+// analysis into the report language.
+func localizeIsolationLabel(t *i18n.Translator, label string) string {
+	switch label {
+	case "Isolated":
+		return t.T("report.summary.isolation.isolated")
+	case "Semi-isolated":
+		return t.T("report.summary.isolation.semi_isolated")
+	case "Coupled":
+		return t.T("report.summary.isolation.coupled")
+	default:
+		return label
 	}
 }
 
@@ -380,9 +428,15 @@ func total(out *strings.Builder, label string, result analyzer.AggregateResult) 
 }
 
 // row prints a label and its value. The label is padded so the values line up
-// in a column, and the value is left as-is so it stays easy to grep.
+// in a column, and the value is left as-is so it stays easy to grep. Padding
+// uses the terminal display width so labels with CJK characters still align.
 func row(out *strings.Builder, label string, value string) {
-	fmt.Fprintf(out, "  %-34s %s\n", label, value)
+	const labelWidth = 34
+	padding := labelWidth - lipgloss.Width(label)
+	if padding < 0 {
+		padding = 0
+	}
+	fmt.Fprintf(out, "  %s%s %s\n", label, strings.Repeat(" ", padding), value)
 }
 
 func decimal(value float64) string {

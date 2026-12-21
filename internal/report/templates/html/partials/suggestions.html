@@ -1,11 +1,7 @@
 <div class="soft-card animate-fade-in-up" id="suggestions-card">
   <div class="mb-4">
-    <h2 class="card-title">{% if title %}{{ title }}{% else %}What the measurements singled out{% endif %}</h2>
-    <p class="card-sub">
-      {% if subtitle %}{{ subtitle }}{% else %}
-        Places where a measured threshold was crossed, with the figure behind it.
-      {% endif %}
-    </p>
+    <h2 class="card-title">{{ tr("report.html.msg.what_the_measurements_singled_out")|safe }}</h2>
+    <p class="card-sub">{{ tr("report.html.msg.places_where_a_measured_threshold_was_crossed_wi")|safe }}</p>
   </div>
 
   {% if not suggestions or suggestions|length == 0 %}
@@ -13,14 +9,14 @@
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-12 h-12 text-green-300 mx-auto mb-3">
         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-4.902Z" />
       </svg>
-      <p class="text-sm font-medium text-gray-500">{{ emptyText|default:"No measured threshold was crossed." }}</p>
+      <p class="text-sm font-medium text-gray-500">{{ tr("report.html.msg.no_measured_threshold_was_crossed")|safe }}</p>
     </div>
   {% else %}
     <div id="suggestions-empty" class="text-center py-8 hidden">
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-12 h-12 text-green-300 mx-auto mb-3">
         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-4.902Z" />
       </svg>
-      <p class="text-sm font-medium text-gray-500">{{ emptyText|default:"No measured threshold was crossed." }}</p>
+      <p class="text-sm font-medium text-gray-500">{{ tr("report.html.msg.no_measured_threshold_was_crossed")|safe }}</p>
     </div>
     <div id="suggestions-list" class="space-y-7">
 
@@ -30,12 +26,12 @@
       <div>
         <div class="flex items-center gap-2">
           <span class="dot sev-warn"></span>
-          <span class="text-sm font-semibold text-gray-900">Coupling</span>
-          <span tabindex="0" data-tip="Read from the communities: groups of classes that depend on each other more than on the rest of the code." class="text-gray-300 text-xs">ⓘ</span>
+          <span class="text-sm font-semibold text-gray-900">{{ tr("report.html.msg.coupling")|safe }}</span>
+          <span tabindex="0" data-tip="{{ tr("report.html.msg.read_from_the_communities_groups_of_classes_that")|safe }}" class="text-gray-300 text-xs">ⓘ</span>
           <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-600">{{ couplingCount }}</span>
         </div>
-        <p class="text-sm text-gray-500 mt-1">Communities that depend on each other, or a shared kernel that reaches back into the code using it: none of them can change alone.</p>
-        {% if couplingCount > 3 %}<details class="mt-2"><summary class="cursor-pointer text-sm text-blue-600 hover:underline">Show all {{ couplingCount }}</summary>{% endif %}
+        <p class="text-sm text-gray-500 mt-1">{{ tr("report.html.msg.communities_that_depend_on_each_other_or_a_share")|safe }}</p>
+        {% if couplingCount > 3 %}<details class="mt-2"><summary class="cursor-pointer text-sm text-blue-600 hover:underline">{{ tr("report.html.suggestions.show_all")|safe }} {{ couplingCount }}</summary>{% endif %}
         <div class="mt-1">
           {% for s in suggestions %}{% if s.Category == "coupling" %}
           <div class="data-row">
@@ -57,12 +53,12 @@
       <div>
         <div class="flex items-center gap-2">
           <span class="dot sev-warn"></span>
-          <span class="text-sm font-semibold text-gray-900">Mixed concerns</span>
-          <span tabindex="0" data-tip="Where the namespaces and the dependencies disagree: a folder whose classes go their separate ways, or a community filed in several folders." class="text-gray-300 text-xs">ⓘ</span>
+          <span class="text-sm font-semibold text-gray-900">{{ tr("report.html.msg.mixed_concerns")|safe }}</span>
+          <span tabindex="0" data-tip="{{ tr("report.html.msg.where_the_namespaces_and_the_dependencies_disagr")|safe }}" class="text-gray-300 text-xs">ⓘ</span>
           <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-600">{{ purityCount }}</span>
         </div>
-        <p class="text-sm text-gray-500 mt-1">The folders and the dependencies tell different stories here: a namespace spread across several communities, or a community drawn from several namespaces.</p>
-        {% if purityCount > 3 %}<details class="mt-2"><summary class="cursor-pointer text-sm text-blue-600 hover:underline">Show all {{ purityCount }}</summary>{% endif %}
+        <p class="text-sm text-gray-500 mt-1">{{ tr("report.html.msg.the_folders_and_the_dependencies_tell_different_")|safe }}</p>
+        {% if purityCount > 3 %}<details class="mt-2"><summary class="cursor-pointer text-sm text-blue-600 hover:underline">{{ tr("report.html.suggestions.show_all")|safe }} {{ purityCount }}</summary>{% endif %}
         <div class="mt-1">
           {% for s in suggestions %}{% if s.Category == "purity" %}
           <div class="data-row">
@@ -84,12 +80,12 @@
       <div>
         <div class="flex items-center gap-2">
           <span class="dot sev-none"></span>
-          <span class="text-sm font-semibold text-gray-900">Shared classes and bridges</span>
-          <span tabindex="0" data-tip="The shared kernel the whole codebase leans on, and the classes carrying the traffic between communities." class="text-gray-300 text-xs">ⓘ</span>
+          <span class="text-sm font-semibold text-gray-900">{{ tr("report.html.msg.shared_classes_and_bridges")|safe }}</span>
+          <span tabindex="0" data-tip="{{ tr("report.html.msg.the_shared_kernel_the_whole_codebase_leans_on_an")|safe }}" class="text-gray-300 text-xs">ⓘ</span>
           <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-600">{{ boundaryCount }}</span>
         </div>
-        <p class="text-sm text-gray-500 mt-1">These classes are used from several communities at once: a change there reaches all of them, and their interface deserves to be explicit.</p>
-        {% if boundaryCount > 3 %}<details class="mt-2"><summary class="cursor-pointer text-sm text-blue-600 hover:underline">Show all {{ boundaryCount }}</summary>{% endif %}
+        <p class="text-sm text-gray-500 mt-1">{{ tr("report.html.msg.these_classes_are_used_from_several_communities_")|safe }}</p>
+        {% if boundaryCount > 3 %}<details class="mt-2"><summary class="cursor-pointer text-sm text-blue-600 hover:underline">{{ tr("report.html.suggestions.show_all")|safe }} {{ boundaryCount }}</summary>{% endif %}
         <div class="mt-1">
           {% for s in suggestions %}{% if s.Category == "boundary" %}
           <div class="data-row">
@@ -111,11 +107,11 @@
       <div>
         <div class="flex items-center gap-2">
           <span class="dot sev-warn"></span>
-          <span class="text-sm font-semibold text-gray-900">Single files</span>
+          <span class="text-sm font-semibold text-gray-900">{{ tr("report.html.msg.single_files")|safe }}</span>
           <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-600">{{ otherCount }}</span>
         </div>
-        <p class="text-sm text-gray-500 mt-1">These come from measurements taken file by file, not from the dependency graph.</p>
-        {% if otherCount > 3 %}<details class="mt-2"><summary class="cursor-pointer text-sm text-blue-600 hover:underline">Show all {{ otherCount }}</summary>{% endif %}
+        <p class="text-sm text-gray-500 mt-1">{{ tr("report.html.msg.these_come_from_measurements_taken_file_by_file_")|safe }}</p>
+        {% if otherCount > 3 %}<details class="mt-2"><summary class="cursor-pointer text-sm text-blue-600 hover:underline">{{ tr("report.html.suggestions.show_all")|safe }} {{ otherCount }}</summary>{% endif %}
         <div class="mt-1">
           {% for s in suggestions %}{% if s.Category != "coupling" and s.Category != "purity" and s.Category != "boundary" %}
           <div class="data-row">

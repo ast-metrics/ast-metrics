@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture/render"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 )
 
 func day(t int64) string   { return time.Unix(t, 0).UTC().Format("2006-01-02") }
@@ -116,7 +117,12 @@ func Text(s *Story, color bool) string {
 // HTML writes a story as a page: a slider through the maps, and the
 // origin of what goes against the layers.
 func HTML(name string, s *Story) string {
-	p := render.NewStory(name, date(s.Points[len(s.Points)-1].Time))
+	return HTMLForLanguage(name, s, nil)
+}
+
+// HTMLForLanguage writes the story page in the language of tr.
+func HTMLForLanguage(name string, s *Story, tr *i18n.Translator) string {
+	p := render.NewStoryForLanguage(name, date(s.Points[len(s.Points)-1].Time), tr)
 	p.Headline, p.Chapters = chapters(s)
 	for k, point := range s.Points {
 		switch {

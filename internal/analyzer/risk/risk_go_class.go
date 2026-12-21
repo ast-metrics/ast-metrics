@@ -24,10 +24,12 @@ func (d *TooManyGoClassesDetector) Detect(file *pb.File) []RiskItem {
 	classes := engine.GetClassesInFile(file)
 	if len(classes) > 3 {
 		items = append(items, RiskItem{
-			ID:       d.Name(),
-			Title:    "Too many types in a single Go file",
-			Severity: 0.6 + float64(len(classes)-3)*0.05,
-			Details:  "This Go file declares multiple types. Consider splitting to improve cohesion.",
+			ID:         d.Name(),
+			Title:      "Too many types in a single Go file",
+			Severity:   0.6 + float64(len(classes)-3)*0.05,
+			Details:    "This Go file declares multiple types. Consider splitting to improve cohesion.",
+			TitleKey:   "report.risk.go_class.title",
+			DetailsKey: "report.risk.go_class.details",
 		})
 	}
 	return items

@@ -1,0 +1,622 @@
+# AST Metrics 报表文本完整翻译
+> 说明：AST Metrics 是代码质量/架构度量工具；术语尽量贴合软件工程、DDD、架构治理领域习惯；保留原占位符 `{xxx}` 不变。
+
+## 报告输出类型
+- `report.scope.all_languages`: 所有语言
+- `report.generated.html`: HTML 报告，可在浏览器查看项目指标
+- `report.generated.markdown`: Markdown 报告，适用于 CI/CD，以易读格式展示结果
+- `report.generated.json`: JSON 报告，供脚本程序化解析指标结果
+- `report.generated.openmetrics`: OpenMetrics 报告，可接入 Prometheus 或支持该格式的工具（例如 Gitlab CI）
+- `report.generated.sarif`: 需求违规项 SARIF 报告
+- `report.generated.architecture`: 从导入关系解析得到架构：组件、分层、依赖流向
+- `report.generated.architecture_history`: 从导入关系解析架构，附带过去一年架构演进历史
+- `report.generated.architecture_rules`: 架构规则，可供团队或编码AI使用。可直接粘贴进 CLAUDE.md / AGENTS.md
+
+## 摘要板块：可维护性 Maintainability
+- `report.summary.section.maintainability`: 可维护性
+- `report.summary.maintainability_index`: 可维护性指数（MI）
+- `report.summary.without_comments`: 不含注释
+- `report.summary.comment_weight`: 注释权重
+- `report.summary.classes_below_threshold`: 低于阈值的类
+- `report.summary.classes_below_value`: `{below}` / `{total}` 已检测
+- `report.summary.mi.easy`: 易于维护
+- `report.summary.mi.moderate`: 中等维护难度
+- `report.summary.mi.hard`: 难以维护
+
+## 摘要板块：缺陷概率（Halstead 霍尔斯特德度量）
+- `report.summary.section.bug_probability`: 缺陷概率（Halstead）
+- `report.summary.estimated_bugs`: 预估交付缺陷数
+- `report.summary.per_class`: 每个类
+- `report.summary.volume`: 程序容量
+- `report.summary.difficulty`: 难度
+- `report.summary.effort`: 开发工作量
+- `report.summary.estimated_time`: 预估编写总耗时
+- `report.summary.estimated_time_value`: `{hours}` 小时
+
+## 摘要板块：耦合 Coupling
+- `report.summary.section.coupling`: 耦合度
+- `report.summary.efferent_coupling`: 传出耦合 Ce（本类依赖外部）
+- `report.summary.afferent_coupling`: 传入耦合 Ca（外部依赖本类）
+- `report.summary.instability_avg`: 平均不稳定性
+- `report.summary.lcom4`: LCOM4 内聚缺失度
+- `report.summary.communities_detected`: 识别出的代码群落
+- `report.summary.largest_community`: 最大群落
+- `report.summary.dependencies_inside`: 群落内部依赖
+- `report.summary.community_cycles`: 群落间循环依赖
+- `report.summary.community_history`: 与群落边界匹配的提交记录
+- `report.summary.unit.classes`: 类
+- `report.summary.unit.packages`: 包
+- `report.summary.size_value`: `{size}` `{unit}`
+
+## 摘要板块：复杂度 Complexity
+- `report.summary.section.complexity`: 复杂度
+- `report.summary.cyclomatic_total`: 总圈复杂度
+- `report.summary.per_class_avg`: 类平均
+- `report.summary.per_method_avg`: 方法平均
+
+## 摘要板块：代码规模 Size
+- `report.summary.section.size`: 代码规模
+- `report.summary.files`: 文件数
+- `report.summary.production`: 业务代码
+- `report.summary.test`: 测试代码
+- `report.summary.production_loc`: 业务代码行 LOC
+- `report.summary.comment_lines`: 注释行 CLOC
+- `report.summary.logical_lines`: 逻辑代码行 LLOC
+- `report.summary.test_loc`: 测试代码行 LOC
+- `report.summary.classes`: 类数量
+- `report.summary.methods`: 方法数量
+- `report.summary.functions`: 函数数量
+- `report.summary.loc_per_class`: 每个类代码行数
+- `report.summary.loc_per_method`: 每个方法代码行数
+- `report.summary.methods_per_class`: 每个类的方法数
+
+## 摘要板块：语言 Languages
+- `report.summary.section.languages`: 语言统计
+- `report.summary.language_row`: `{loc}` 行代码，MI `{mi}`，每个方法圈复杂度 `{cc}`
+
+## 摘要板块：测试 Tests
+- `report.summary.section.tests`: 测试
+- `report.summary.tests.covered`: 被测试覆盖的类
+- `report.summary.tests.covered_value`: `{pct}`（`{tested}` / `{prod}`）
+- `report.summary.tests.isolation_score`: 测试隔离分数
+- `report.summary.tests.isolation_value`: `{score}`（`{label}`）
+- `report.summary.tests.god_tests`: 巨型测试（God Test）
+- `report.summary.tests.orphan_classes`: 无测试覆盖的孤立类
+
+## 热点 Hotspots
+- `report.summary.hotspots_title`: 热点（展示前 `{shown}`，共 `{n}` 个文件分数 ≥ `{threshold}`）
+- `report.summary.hotspot_mi`: MI `{mi}`
+- `report.summary.hotspot_commits`: `{n}` 次提交
+
+## 摘要：静态检查 Lint
+- `report.summary.section.lint`: 静态检查
+- `report.summary.lint.ok`: 全部规则校验通过
+- `report.summary.lint.fail`: 不满足规范。执行命令：ast-metrics lint
+
+## 隔离等级
+- `report.summary.isolation.isolated`: 隔离良好
+- `report.summary.isolation.semi_isolated`: 半隔离
+- `report.summary.isolation.coupled`: 高度耦合
+
+## Markdown 报告文案
+- `report.markdown.title`: AST Metrics 度量报告
+- `report.markdown.overview`: 概览
+- `report.markdown.mi_prefix`: 可维护性指数：
+- `report.markdown.col.language`: 语言
+- `report.markdown.col.loc`: 代码行数 LOC
+- `report.markdown.col.maintainability`: 可维护性
+- `report.markdown.col.complexity_per_method`: 单方法平均复杂度
+- `report.markdown.col.avg_lines_per_method`: 单方法平均行数
+- `report.markdown.help.title`: 说明
+- `report.markdown.help.loc`: **LOC**：代码行数。
+- `report.markdown.help.complexity`: **单方法复杂度**：代码平均复杂度，代表独立执行路径数量。越低越好。
+- `report.markdown.help.avg_lines`: **单方法平均行数**：过长方法难以维护阅读，建议控制在20行以内。
+- `report.markdown.help.maintainability`: **可维护性**：综合代码容量、运算符复杂度与代码复杂度。建议大于85。
+
+### 重构候选区
+- `report.markdown.refactoring.title`: 待重构候选
+- `report.markdown.refactoring.description`: 这些组件可维护性指数低、近期改动频繁，是优先重构对象。
+- `report.markdown.col.file`: 文件
+- `report.markdown.col.risk`: 风险等级
+- `report.markdown.col.commits`: 提交次数
+- `report.markdown.refactoring.empty`: 未发现高风险组件
+
+### 开发活跃度
+- `report.markdown.activity.title`: 项目活跃度
+- `report.markdown.col.languages`: 语言
+- `report.markdown.col.bus_factor`: Bus Factor（人员流失风险因子）
+- `report.markdown.col.top_contributors`: 核心贡献者
+- `report.markdown.help.bus_factor`: **Bus Factor**：若这批人员同时离岗，项目将停滞所需最少人数。理想值 ≥3。
+- `report.markdown.help.top_contributors`: **核心贡献者**：代码提交最多的开发者。需要贡献者多元化，降低人员单点风险。
+- `report.markdown.help.commits`: **提交次数**：近12个月提交。高提交量代表项目活跃，但也可能代表代码频繁变动、不稳定。
+
+### 报告尾注
+- `report.markdown.improve.title`: 优化本报告
+- `report.markdown.improve.text`: 本报告由 [AST Metrics](https://github.com/ast-metrics/ast-metrics/) 生成，由 Jean-François Lépine 开发，用于评估代码可维护性。
+- `report.markdown.improve.contribute`: 欢迎贡献代码、反馈问题或提建议；源码托管在 [GitHub](https://github.com/ast-metrics/ast-metrics/)。
+- `report.markdown.improve.thanks`: 感谢使用 AST Metrics！
+
+## HTML 页面文本
+- `report.html.msg.overview`: 概览
+- `report.html.msg.trends`: 趋势
+- `report.html.msg.the_code`: 代码详情
+- `report.html.msg.files`: 文件
+- `report.html.msg.classes`: 类
+- `report.html.msg.tests`: 测试
+- `report.html.msg.all_metrics`: 全部指标
+- `report.html.msg.advanced`: 高级
+- `report.html.msg.architecture`: 架构
+- `report.html.msg.dependencies`: 依赖关系
+- `report.html.msg.natural_groups`: 自然代码分组（群落）
+- `report.html.msg.roles`: 角色推断（Controller/Repository等）
+- `report.html.msg.health`: 健康度
+- `report.html.msg.rule_violations`: 规则违规项
+- `report.html.msg.observations`: 分析结论
+- `report.html.msg.team`: 团队
+- `report.html.msg.changes`: 变更
+- `report.html.msg.help`: 帮助
+- `report.html.msg.sponsor`: 赞助
+- `report.html.msg.toggle_navigation_menu`: 展开/收起导航菜单
+- `report.html.msg.report_sections`: 报告章节
+- `report.html.msg.visit_github_repository_of_ast_metrics`: 访问 AST Metrics GitHub 仓库
+- `report.html.msg.sponsor_ast_metrics_on_github`: 在 GitHub 赞助 AST Metrics
+- `report.html.msg.the_verdict_and_the_scores_at_a_glance_start_her`: 整体结论与总览评分，从这里开始阅读。
+- `report.html.msg.how_the_numbers_of_the_overview_moved_over_the_l`: 概览指标过去一年变化趋势。
+- `report.html.msg.every_file_with_its_size_complexity_and_risk`: 全部文件，附带规模、复杂度、风险。
+- `report.html.msg.every_class_with_its_metrics`: 全部类及指标。
+- `report.html.msg.how_isolated_and_how_traceable_the_tests_are`: 测试隔离性与可追溯性。
+- `report.html.msg.every_metric_with_its_definition_for_the_curious`: 全部指标定义，供深入查阅。
+- `report.html.msg.who_depends_on_whom_package_by_package`: 包级依赖图谱，谁依赖谁。
+- `report.html.msg.the_modules_the_code_forms_on_its_own_where_they`: 代码自动识别的模块，识别泄露点、优先裁剪项（高级视图）。
+- `report.html.msg.what_each_class_does_controller_repository_value`: 推断类角色：控制器、仓储、值对象等。
+- `report.html.msg.the_rules_the_code_breaks_and_the_ones_it_respec`: 代码违反/遵守的架构规则。
+- `report.html.msg.the_files_where_complexity_meets_churn_where_a_c`: 复杂度+变更频率热点文件，改动极易引发故障。
+- `report.html.msg.who_knows_which_part_of_the_code_and_what_happen`: 谁负责哪部分代码；人员离岗带来的风险。
+- `report.html.msg.what_changed_since_the_previous_analysis`: 对比上一次分析，查看指标变动。
+- `report.html.msg.filter_by_language`: 按语言筛选
+- `report.html.msg.folder`: 文件夹
+- `report.html.msg.filter_by_analyzed_folder`: 选择待分析目录
+- `report.html.msg.coupling`: 耦合
+- `report.html.msg.communities_that_depend_on_each_other_or_a_share`: 互相依赖的代码群落，或共享内核，无法单独变更。
+- `report.html.msg.mixed_concerns`: 职责混杂
+- `report.html.msg.the_folders_and_the_dependencies_tell_different_`: 文件夹命名与依赖图谱不一致：命名空间分散到多个群落，或一个群落跨多个命名空间。
+- `report.html.msg.shared_classes_and_bridges`: 共享类与桥接类
+- `report.html.msg.these_classes_are_used_from_several_communities_`: 该类被多个群落同时引用；修改会影响多处，接口需要显式定义。
+- `report.html.msg.single_files`: 独立文件
+- `report.html.msg.these_come_from_measurements_taken_file_by_file_`: 文件级指标，不是依赖图计算结果。
+- `report.html.msg.name`: 名称
+- `report.html.msg.used_by`: 被依赖方
+- `report.html.msg.code_has_changed_compared_to`: 对比版本
+- `report.html.msg.explore_the_changes`: 查看变更详情
+- `report.html.msg.files_2`: 文件
+- `report.html.msg.not_enough_data_to_summarize_this_codebase`: 数据不足，无法汇总代码库。
+- `report.html.msg.of_the_commits`: 提交记录
+- `report.html.msg.see_the_team`: 查看团队信息
+- `report.html.msg.all_trends`: 全部趋势
+- `report.html.msg.the_components_on_the_layers_their_imports_give_`: 组件分层，由导入关系自动生成。
+- `report.html.msg.what_is_above_uses_what_is_below_a_dependency_ru`: 上层依赖下层；反向导入即为违规依赖，红色标记计数。分层基于导入关系，不是文件夹名称。
+- `report.html.msg.open_the_map`: 打开架构图
+- `report.html.msg.the_map_of_the_architecture`: 架构图谱
+- `report.html.msg.code_map`: 代码图谱
+- `report.html.msg.one_bubble_per_class_size_lines_of_code_color_co`: 一个气泡代表一个类；大小=代码行数，颜色=复杂度，外圈=Git活跃度。
+- `report.html.msg.browse_classes`: 浏览类列表
+- `report.html.msg.ease_of_maintenance`: 可维护性
+- `report.html.msg.without_comments`: 不含注释
+- `report.html.msg.comment_weight`: 注释权重
+- `report.html.msg.halstead_measures`: Halstead度量
+- `report.html.msg.volume`: 容量
+- `report.html.msg.difficulty`: 难度
+- `report.html.msg.effort`: 工作量
+- `report.html.msg.time_to_program`: 编码预估时间
+- `report.html.msg.lines_of_code`: 代码行数
+- `report.html.msg.lines_of_code_2`: 代码行数
+- `report.html.msg.lines`: 行
+- `report.html.msg.loc`: LOC代码行
+- `report.html.msg.cyclomatic`: 圈复杂度
+- `report.html.msg.decision_paths`: 判定路径
+- `report.html.msg.decision_points`: 判定点
+- `report.html.msg.halstead_effort`: Halstead工作量
+- `report.html.msg.instability`: 不稳定性
+- `report.html.msg.complexity`: 复杂度
+- `report.html.msg.isolation`: 隔离性
+- `report.html.msg.maintainable`: 可维护
+- `report.html.msg.branching`: 分支
+- `report.html.msg.focus`: 内聚聚焦
+- `report.html.msg.index`: 指数
+- `report.html.msg.vocabulary`: 词汇量
+- `report.html.msg.length`: 长度
+- `report.html.msg.delivered_bugs`: 预估遗留缺陷
+- `report.html.msg.file`: 文件
+- `report.html.msg.language`: 语言
+- `report.html.msg.component`: 组件
+- `report.html.msg.severity`: 严重等级
+- `report.html.msg.commits`: 提交次数
+- `report.html.msg.commit_rhythm`: 提交节奏
+- `report.html.msg.owners`: 负责人
+- `report.html.msg.size`: 规模
+- `report.html.msg.boundary`: 边界
+- `report.html.msg.links`: 关联
+- `report.html.msg.community`: 群落
+- `report.html.msg.communities`: 群落
+- `report.html.msg.high_risk`: 高风险
+- `report.html.msg.medium`: 中风险
+- `report.html.msg.high`: 高
+- `report.html.msg.low`: 低
+- `report.html.msg.unknown`: 未知
+- `report.html.msg.all`: 全部
+- `report.html.msg.all_severities`: 全部严重级别
+- `report.html.msg.high_only`: 仅高严重级
+- `report.html.msg.search`: 搜索
+- `report.html.msg.rule`: 规则
+- `report.html.msg.fix`: 修复建议
+- `report.html.msg.loading`: 加载中……
+- `report.html.msg.show_everything`: 展示全部
+- `report.html.msg.previous`: 上一页
+- `report.html.msg.next`: 下一页
+- `report.html.msg.if_one_person_stops_the_project_stops_with_them`: 单人掌握核心，此人离岗项目停滞。
+- `report.html.msg.half_of_the_history_is_signed_by_a_single_contri`: 一半提交记录来自单一开发者。
+- `report.html.msg.fragile`: 脆弱
+- `report.html.msg.two_people_hold_this_project_together`: 仅两人掌握项目。
+- `report.html.msg.if_they_both_step_away_the_knowledge_goes_with_t`: 两人同时离职，知识直接流失。
+- `report.html.msg.knowledge_is_shared`: 知识共享
+- `report.html.msg.no_single_person_owns_this_code`: 代码不属于单人。
+- `report.html.msg.no_git_history`: 无Git提交历史
+- `report.html.msg.there_is_no_commit_history_to_read_here`: 无可用提交记录。
+- `report.html.msg.who_knows_what_cannot_be_measured`: 知识归属无法度量。
+- `report.html.msg.number_of_developers_who_carry_half_of_the_commi`: 覆盖一半提交所需的开发者人数。
+- `report.html.msg.who_writes_the_code`: 代码贡献人
+- `report.html.msg.share_of_commits_since_the_beginning_of_the_proj`: 项目全周期提交占比。
+- `report.html.msg.where_to_start_sharing`: 知识共享切入点
+- `report.html.msg.the_most_active_folders_held_by_a_single_person`: 由单人维护的高活跃目录。
+- `report.html.msg.knowledge_per_folder`: 目录知识归属
+- `report.html.msg.one_chip_per_folder_red_only_one_person_knows_it`: 每个色块代表目录；红色=仅1人掌握。
+- `report.html.msg.1_person`: 1人
+- `report.html.msg.2_people`: 2人
+- `report.html.msg.3_or_more`: 3人及以上
+- `report.html.msg.no_folder_carries_commit_data_for_this_selection`: 选中范围无目录提交记录。
+- `report.html.msg.include_test_classes`: 包含测试类
+- `report.html.msg.class`: 类
+- `report.html.msg.no_classes_or_structs_were_found_in_the_analyzed`: 分析范围内未识别类/结构体。
+- `report.html.msg.no_class_matches_the_current_filters`: 没有符合筛选条件的类。
+- `report.html.msg.open_file_in_explorer`: 在资源管理器打开文件
+- `report.html.msg.lines_of_code_loc`: 代码行数 LOC
+- `report.html.msg.logical_lines_lloc`: 逻辑代码行 LLOC
+- `report.html.msg.comment_lines_cloc`: 注释行 CLOC
+- `report.html.msg.links_with_the_rest_of_the_code`: 和其余代码的关联
+- `report.html.msg.depended_upon_by_ca`: 被依赖 Ca（传入耦合）
+- `report.html.msg.depends_on_ce`: 依赖外部 Ce（传出耦合）
+- `report.html.msg.derived_from_the_count_of_operators_and_operands`: 基于运算符、操作数统计得出，为相对指标，非绝对判定。
+- `report.html.msg.no_method_detected`: 未检测到方法。
+- `report.html.msg.no_role_could_be_inferred_here`: 无法推断类角色。
+- `report.html.msg.this_view_needs_a_classifier_model_for_the_langu`: 该视图需要对应语言的分类模型，目前暂不支持；欢迎贡献模型。
+- `report.html.msg.see_the_project_on_github`: 在GitHub查看项目
+- `report.html.msg.read_the_shape_not_the_labels`: 看图的结构，不必拘泥标签。
+- `report.html.msg.details_by_class`: 类详情
+- `report.html.msg.show_all_arrows`: 显示全部依赖箭头
+- `report.html.msg.1_square_1_class_grouped_by_predicted_role`: 一个方块=一个类，按推断角色分组
+- `report.html.msg.maint`: 可维护性
+- `report.html.msg.no_component_was_measured_in_this_scope`: 当前范围未测出组件指标。
+- `report.html.msg.nothing_to_list_here`: 无列表数据
+- `report.html.msg.no_dependency_data_available`: 无依赖数据
+- `report.html.msg.dependencies_are_resolved_from_class_imports_and`: 依赖关系基于类导入与外部引用解析。
+- `report.html.msg.linked_files`: 关联文件
+- `report.html.msg.links_2`: 关联
+- `report.html.msg.links_per_file`: 单文件关联数
+- `report.html.msg.circular_chains`: 循环依赖链
+- `report.html.msg.mostly_uses_others`: 大量依赖外部组件
+- `report.html.msg.mostly_used`: 被大量组件依赖
+- `report.html.msg.balanced`: 均衡
+- `report.html.msg.part_of_a_cycle`: 属于循环依赖
+- `report.html.msg.size_number_of_links`: 大小=关联数量
+- `report.html.msg.by_file`: 按文件
+- `report.html.msg.all_folders`: 全部目录
+- `report.html.msg.uses`: 依赖
+- `report.html.msg.open_in_explorer`: 在资源管理器打开
+- `report.html.msg.circular_dependencies`: 循环依赖
+- `report.html.msg.files_that_end_up_depending_on_themselves_throug`: 通过传递依赖形成自引用的文件。
+- `report.html.msg.handle_with_care`: 谨慎处理
+- `report.html.msg.many_files_depend_on_these_a_change_here_propaga`: 大量文件依赖此处，改动会扩散。鼠标悬浮可在图谱定位。
+- `report.html.msg.heavily_wired`: 重度关联
+- `report.html.msg.these_files_need_many_others_to_work`: 该文件依赖大量外部文件才能运行。
+- `report.html.msg.pick_a_file_to_read_it`: 选择文件查看详情
+- `report.html.msg.this_file`: 当前文件
+- `report.html.msg.files_it_uses`: 它依赖的文件
+- `report.html.msg.files_that_use_it`: 依赖它的文件
+- `report.html.msg.no_other_analyzed_file_is_linked_to_this_one`: 分析范围内无其他文件与本文件关联。
+- `report.html.msg.contents`: 内容
+- `report.html.msg.what_is_declared_in_this_file_class_by_class`: 文件内定义内容，按类展开
+- `report.html.msg.no_class_and_no_function_declared_here`: 本文件无类、函数定义。
+- `report.html.msg.no_method`: 无方法。
+- `report.html.msg.the_number_on_the_right_is_the_count_of_decision`: 右侧数字代表判定路径数量。
+- `report.html.msg.detected_risks`: 识别风险
+- `report.html.msg.rules_broken_in_this_file_worst_first`: 本文件违规规则，按严重程度降序。
+- `report.html.msg.no_rule_broken_in_this_file`: 本文件无违规项。
+- `report.html.msg.no_community_data_available`: 无群落数据。
+- `report.html.msg.the_map`: 图谱
+- `report.html.msg.arrows_point_to_what_a_community_depends_on_thic`: 箭头指向当前群落依赖对象；线条越粗代表引用越多。
+- `report.html.msg.a_red_dashed_arrow_is_the_one_to_cut_to_break_a_`: 红色虚线箭头：切断这条边即可打破循环依赖。
+- `report.html.msg.a_depends_on_b`: A依赖B
+- `report.html.msg.thicker_more_references`: 线条越粗，引用次数越多
+- `report.html.msg.as_it_is`: 当前现状
+- `report.html.msg.only_the_cycles_to_cut`: 仅展示待切断的循环边
+- `report.html.msg.after_the_cuts`: 切断依赖之后
+- `report.html.msg.blocks`: 块
+- `report.html.msg.zoom_on_a_folder`: 放大目录
+- `report.html.msg.lay_over_the_map`: 叠加图层
+- `report.html.msg.nothing`: 无
+- `report.html.msg.where_to_start`: 优化切入点
+- `report.html.msg.nothing_urgent_the_communities_are_separated_cle`: 无紧急问题，群落边界清晰隔离。
+- `report.html.msg.what_stands_out`: 重点问题
+- `report.html.msg.history`: 历史
+- `report.html.msg.cycle`: 循环依赖
+- `report.html.msg.entry`: 入口
+- `report.html.msg.largest_first_open_a_row_for_its_members_its_nam`: 从大到小排序；展开查看成员、命名空间、关联关系。
+- `report.html.msg.largest_first_what_the_commits_of_the_last_year_`: 从大到小，查看过去一年各群落提交特征。
+- `report.html.msg.changes_as_a_whole`: 整体变更
+- `report.html.msg.changes_with`: 伴随变更
+- `report.html.msg.settled`: 稳定
+- `report.html.msg.untouched`: 长期未改动
+- `report.html.msg.this_year`: 本年度
+- `report.html.msg.cycle_2`: 循环依赖
+- `report.html.msg.show_on_the_map`: 在图谱定位
+- `report.html.msg.it_reaches`: 它引用
+- `report.html.msg.it_is_reached_by`: 被引用
+- `report.html.msg.the_way_out_here`: 解耦切入点
+- `report.html.msg.entry_2`: 入口
+- `report.html.msg.components`: 组件
+- `report.html.msg.classified`: 已分类
+- `report.html.msg.architectural`: 架构层面
+- `report.html.msg.families`: 分组
+- `report.html.msg.comparison`: 对比
+- `report.html.msg.no_branch_to_compare_with`: 无可对比分支。
+- `report.html.msg.run_the_analysis_with`: 使用参数执行分析
+- `report.html.msg.to_see_how_the_numbers_of_the_overview_moved_over_the_l`: 对比两个代码版本，查看指标变化。
+- `report.html.msg.only_significant_changes_are_listed_files_whose_`: 仅列出显著变更：指标发生变化的文件。
+- `report.html.msg.reading_the_dependency_graph_3`: 依赖图阅读指南
+- `report.html.msg.text_2`: ›
+- `report.html.msg.laying_out_the_dependency_graph`: 正在渲染依赖图谱……
+- `report.html.msg.choose_any_file_in_the`: 选择文件
+- `report.html.msg.explorer_to_see_how_easy_it_is_to_maintain_what_`: 浏览文件，查看可维护性与依赖关系。快捷键 Ctrl。
+- `report.html.msg.ctrl`: Ctrl
+- `report.html.msg.if_the_file_panel_is_closed`: 如果文件面板关闭
+- `report.html.msg.i_deal_1_group`: 理想：1个职责分组
+- `report.html.msg.nothing_above_the_high_threshold_untick`: 无高于高阈值项；取消勾选查看更多。
+- `report.html.msg.to_see_the_rest`: 查看剩余项
+- `report.html.msg.maintainability_index_0_to_128_higher_is_better_`: 可维护性指数0~128，越高越好；综合代码规模、复杂度、注释密度。大于85阅读成本低。
+- `report.html.msg.cyclomatic_complexity_the_number_of_independent_`: 圈复杂度：独立执行路径数量，每一条路径都需要单独测试。单方法建议小于5。
+- `report.html.msg.lcom4_groups_of_methods_that_never_share_data_on`: LCOM4：互不共享数据的方法分组；等于1代表单一职责；多组意味着应拆分为多个类。
+- `report.html.msg.logical_lines_statements_only_blank_lines_and_co`: 逻辑行：仅统计执行语句，排除空行与注释，更真实衡量代码量。
+- `report.html.msg.files_this_one_imports_and_files_that_import_it_`: 当前文件导入的文件、导入当前文件的文件。大量入箭头代表改动影响范围广。
+- `report.html.msg.severity_of_a_risk`: 风险严重等级
+- `report.html.msg.how_far_the_file_is_from_the_rule_threshold_not_`: 代表偏离阈值程度，不等于紧急程度；高危/严重项优先处理，低危多为噪音。
+- `report.html.msg.declare_requirements_in_your`: 在 `.ast-metrics.yaml` 定义规则
+- `report.html.msg.ast_metrics_yaml`: .ast-metrics.yaml
+- `report.html.msg.file_then_run_the_analysis_again_every_rule_you_`: 配置文件编写完成后重新执行分析，开启的规则会逐文件校验。
+- `report.html.msg.the_weight_sits_in_how_much_each_file_holds`: 权重取决于文件承载的代码体量。
+- `report.html.msg.nothing_in_the_aggregates_stands_out`: 汇总指标无明显异常。
+- `report.html.msg.few_branches_many_lines_mostly_straight_line_cod`: 分支少、行数多，以顺序代码为主。
+- `report.html.msg.each_one_packs_more_branches_than_its_size_sugge`: 方法分支密度高于代码体量预期。
+- `report.html.msg.both_size_and_control_flow_run_past_the_usual_li`: 代码规模与控制流均超出常规阈值。
+- `report.html.msg.on_average_a_method_holds`: 方法平均包含
+- `report.html.msg.and`: 和
+- `report.html.msg.while_a_file_holds`: 文件平均包含
+- `report.html.msg.maintainability_averages`: 平均可维护性
+- `report.html.msg.against_a_target_of_85_and_a_class_covers`: 目标85；类包含
+- `report.html.msg.groups_of_unrelated_methods_where_1_means_one_jo`: 互不相关的方法分组；值为1代表单一职责。
+- `report.html.msg.structs`: 结构体
+- `report.html.msg.methods_2`: 方法
+- `report.html.msg.functions`: 函数
+- `report.html.msg.how_the_codebase_spreads_out`: 代码库分布情况
+- `report.html.msg.branching_per_method`: 单方法分支数量
+- `report.html.msg.how_many_decision_paths_a_method_holds`: 一个方法拥有多少判定路径。
+- `report.html.msg.average_per_method_target_under_5`: 单方法平均值 · 目标小于5
+- `report.html.msg.focused_classes`: 类内聚度
+- `report.html.msg.unrelated_groups_of_methods_per_class_lcom4`: 类内不相关方法分组（LCOM4）。
+- `report.html.msg.average_per_class_1_is_ideal`: 类平均值 · 理想值为1
+- `report.html.msg.maintainability_index_from_0_to_128`: 可维护性指数，取值0~128。
+- `report.html.msg.average_per_class_target_85`: 类平均值 · 目标 ≥85
+- `report.html.msg.method_size`: 方法规模
+- `report.html.msg.lines_of_code_inside_a_single_method`: 单个方法内部代码行数。
+- `report.html.msg.average_per_method_ideally_under_20`: 方法平均行数，理想<20
+- `report.html.msg.every_aggregate_in_detail`: 全部汇总指标详情
+- `report.html.msg.size_volume`: 规模 & 容量
+- `report.html.msg.how_much_code_there_is_and_how_it_splits_between`: 代码总量，以及文件、方法间分布。
+- `report.html.msg.lines_of_code_loc_total`: 总代码行 LOC
+- `report.html.msg.logical_lines_lloc_total`: 总逻辑行 LLOC
+- `report.html.msg.comment_lines_cloc_total`: 总注释行 CLOC
+- `report.html.msg.average_loc_per_file`: 单文件平均LOC
+- `report.html.msg.average_loc_per_method`: 单方法平均LOC
+- `report.html.msg.average_lloc_per_method`: 单方法平均LLOC
+- `report.html.msg.how_much_branching_the_code_asks_a_reader_to_fol`: 阅读代码需要跟进的分支复杂度。
+- `report.html.msg.cyclomatic_complexity_per_method`: 单方法圈复杂度
+- `report.html.msg.cognitive_complexity_per_method`: 单方法认知复杂度
+- `report.html.msg.cyclomatic_complexity_per_class`: 类总圈复杂度
+- `report.html.msg.cohesion_coupling`: 内聚 & 耦合
+- `report.html.msg.whether_each_class_does_one_job_and_how_tied_tog`: 类是否做到单一职责、组件间耦合程度。
+- `report.html.msg.lcom4_per_class`: 类LCOM4
+- `report.html.msg.afferent_coupling_ca`: 传入耦合 Ca
+- `report.html.msg.efferent_coupling_ce`: 传出耦合 Ce
+- `report.html.msg.how_comfortable_the_code_is_to_change_and_how_mu`: 修改代码的难易度，以及注释带来的增益。
+- `report.html.msg.maintainability_index`: 可维护性指数
+- `report.html.msg.average_per_class_derived_from_the_count_of_oper`: 类平均值，基于运算符与操作数统计，仅作相对参考。
+- `report.html.msg.per-class_halstead_details_vocabulary_length_bug`: 类级Halstead详细指标（词汇量、长度、缺陷预估）可在详情页查看。
+- `report.html.msg.read_full_documentation`: 阅读完整文档
+- `report.html.msg.at_risk`: 存在风险
+- `report.html.msg.no_file_matches`: 无匹配文件
+- `report.html.msg.no_file_carries_a_risk`: 无风险文件。
+- `report.html.msg.clean`: 健康
+- `report.html.msg.some_risks`: 存在部分风险
+- `report.html.msg.many_risks`: 大量风险
+- `report.html.msg.each_observation_names_a_place_in_the_code_and_t`: 每条结论标记代码位置与对应指标；不代表最终定论，也不代表修复优先级队列。
+- `report.html.msg.nothing_crossed_the_measured_thresholds`: 无指标超出阈值。
+- `report.html.msg.coupling_cohesion_and_module_boundaries_all_stay`: 耦合、内聚、模块边界均在阈值内；下表仅展示高密度代码区域，方便观察代码形态。
+- `report.html.msg.components_listed`: 列出组件
+- `report.html.msg.on_coupling`: 耦合相关
+- `report.html.msg.on_mixed_concerns`: 职责混杂相关
+- `report.html.msg.on_shared_classes`: 共享类相关
+- `report.html.msg.on_single_files`: 独立文件相关
+- `report.html.msg.observations_3`: 分析结论
+- `report.html.msg.where_the_code_is_dense`: 高密度代码位置
+- `report.html.msg.grouped_by_file_files_that_accumulate_the_most_c`: 按文件分组；优先展示复杂度+变更历史最高的文件，可点击表头切换排序。
+- `report.html.msg.no_test_matched`: 无匹配测试
+- `report.html.msg.focused_tests`: 聚焦型测试
+- `report.html.msg.partly_focused_tests`: 半聚焦测试
+- `report.html.msg.wide_reaching_tests`: 大范围测试
+- `report.html.msg.nothing_could_be_matched_so_nothing_can_be_measu`: 无法匹配，无指标可统计。
+- `report.html.msg.and_each_one_stays_on_a_small_piece_of_it`: 每个测试仅覆盖一小块逻辑。
+- `report.html.msg.but_some_of_them_touch_a_lot_at_once`: 但部分测试一次性覆盖大量逻辑。
+- `report.html.msg.but_each_one_touches_a_lot_at_once`: 每个测试一次性覆盖大量逻辑。
+- `report.html.msg.and_a_few_of_them_touch_far_too_much_at_once`: 少量测试覆盖范围过大。
+- `report.html.msg.and_they_touch_a_lot_at_once_when_they_do`: 一旦执行，会触及大量代码。
+- `report.html.msg.most_structures_are_never_touched_by_a_test`: 大部分结构无测试覆盖。
+- `report.html.msg.of_this_code_none_could_be_matched_to_any_of_you`: 代码无法匹配任何测试。
+- `report.html.msg.are_touched_by_at_least_one_of_your`: 至少被一条测试覆盖
+- `report.html.msg.structures_reached`: 被触及结构
+- `report.html.msg.test_files`: 测试文件
+- `report.html.msg.tests_touching_too_much`: 覆盖范围过大的测试
+- `report.html.msg.structures_no_test_reaches`: 无测试覆盖的结构
+- `report.html.msg.how_focused_your_tests_are`: 测试聚焦程度
+- `report.html.msg.each_bar_counts_test_files_by_their_isolation_sc`: 柱状图按测试隔离分数统计；右侧代表测试仅触碰1~2个结构；左侧代表一次性触碰大量代码。
+- `report.html.msg.tests_that_touch_too_much`: 覆盖范围过大的测试
+- `report.html.msg.these_test_files_exercise_five_structures_or_mor`: 该测试文件覆盖5个及以上结构；无关改动也会导致测试失败，报错时无法定位真实故障点。
+- `report.html.msg.test_file`: 测试文件
+- `report.html.msg.structures_touched`: 触及结构数量
+- `report.html.msg.verdict`: 结论
+- `report.html.msg.code_no_test_reaches`: 无测试覆盖代码
+- `report.html.msg.no_test_touches_these_structures_the_more_comple`: 无测试覆盖这些结构。复杂度越高、依赖越多，修改时越容易静默引入缺陷。按「未测试表面积」排序（复杂度 × 关联数）。
+- `report.html.msg.structure`: 结构
+- `report.html.msg.untested_surface`: 未测试表面积
+- `report.html.msg.nothing_to_measure`: 无指标可测量
+- `report.html.msg.no_test_file_detected`: 未识别测试文件。
+- `report.html.msg.nothing_here_can_tell_you_whether_this_code_work`: 无法判断代码是否正确。
+- `report.html.msg.evolution_of_architecture`: 架构演进
+- `report.html.msg.each_point_is_the_code_at_the_last_commit_of_a_m`: 每个点代表每月最后一次提交对应的代码快照，使用相同指标计算。虚线代表当月改动最大的提交，优先查看，不代表责任人。人员统计取该时间点过去12个月。
+- `report.html.msg.maintainability`: 可维护性
+- `report.html.msg.same_index_computed_while_ignoring_comments_a_la`: 不计算注释的可维护性指数；两者差值大代表可读性高度依赖注释。
+- `report.html.msg.contribution_of_comments_to_the_maintainability_`: 注释对可维护性指数贡献度；越高说明注释收益越大。
+- `report.html.msg.lines_of_comments`: 注释行数。
+- `report.html.msg.size_of_the_implementation_in_bits_length_times_`: 实现体量（bit）：长度 × log2(词汇量)。
+- `report.html.msg.how_error_prone_writing_this_code_is_based_on_op`: 基于运算符/操作数复用，评估编码出错概率。
+- `report.html.msg.mental_effort_to_implement_or_understand_difficu`: 理解/编码所需脑力成本：难度 × 容量。
+- `report.html.msg.mobile_member_it_moves_to_another_community_when`: 浮动成员：调整检测粒度时，会归属到别的群落。
+- `report.html.msg.watch_video_explanation`: 查看讲解视频
+- `report.html.msg.search_a_file`: 搜索文件
+- `report.html.msg.classes_whose_maintainability_index_is_under_85_`: 可维护性指数低于85的类，修改成本开始上升。
+- `report.html.msg.classes_with_lcom4_above_1_their_methods_form_se`: LCOM4大于1的类：方法分为多组无关职责，建议拆分。
+- `report.html.msg.search_a_class_or_a_file`: 搜索类/文件
+- `report.html.msg.search_a_class_or_a_file_2`: 搜索类/文件
+- `report.html.msg.close_details`: 关闭详情面板
+- `report.html.msg.composite_of_halstead_volume_cyclomatic_complexi`: 综合Halstead容量、圈复杂度、代码行数。越高越好，最大值128。
+- `report.html.msg.physical_lines_including_comments_and_blank_line`: 物理行，包含注释、空行。
+- `report.html.msg.statement_lines_only_the_real_amount_of_executab`: 仅统计语句行，真实可执行代码量。
+- `report.html.msg.afferent_coupling_how_many_other_components_depe`: 传入耦合：多少组件依赖当前类。Ca高代表修改此处会大范围传导。
+- `report.html.msg.efferent_coupling_how_many_other_components_this`: 传出耦合：当前类依赖多少外部组件。Ce高，容易受外部变更影响。
+- `report.html.msg.ce_ce_ca_between_0_and_1_near_0_stable_many_thin`: 不稳定性 Ce/(Ce+Ca)，0~1。接近0：稳定，大量外部依赖它；接近1：易变，依赖大量外部。两者本身无对错；稳定类应当尽量抽象。
+- `report.html.msg.number_of_distinct_operators_and_operands_used`: 唯一运算符、操作数数量。
+- `report.html.msg.total_number_of_operators_and_operands`: 运算符+操作数总数量。
+- `report.html.msg.theoretical_implementation_time_effort_divided_b`: 理论实现耗时：工作量 / 18（Stroud系数），单位秒。
+- `report.html.msg.theoretical_number_of_latent_defects_volume_3000`: 理论潜在缺陷：容量 / 3000，仅用于类之间横向对比。
+- `report.html.msg.architecture_view`: 架构视图
+- `report.html.msg.a_cycle_is_a_group_of_communities_that_all_reach`: 循环依赖：群落之间互相引用，无法独立修改、独立测试、独立提取。图谱红色虚线箭头是切断成本最低的依赖。
+- `report.html.msg.inside_communities_to_the_shared_kernel_between_`: 群落内部 / 指向共享内核 / 跨群落
+- `report.html.msg.arrows_drawn`: 已绘制箭头
+- `report.html.msg.grain_of_the_map`: 图谱粒度
+- `report.html.msg.layer_laid_over_the_map`: 叠加分层视图
+- `report.html.msg.reading_the_communities`: 群落阅读指南
+- `report.html.msg.kernel_leak`: 内核泄露
+- `report.html.msg.part_of_no_community_used_by_everyone_what_the_rest`: 不属于任何群落、全局都依赖它；整个代码库的底层基础。
+- `report.html.msg.of_all_dependencies_lead_here`: 全部依赖指向此处
+- `report.html.msg.hubs`: 枢纽
+- `report.html.msg.dotted_moves_at_another_resolution`: 虚线：在其他粒度下归属会变化
+- `report.html.msg.the_folder_zoomed_on_is_drawn_on_its_own_under_t`: 放大目录时，单独绘制该目录内群落与依赖关系。
+- `report.html.msg.no_entry`: 无入口
+- `report.html.msg.nothing_reaches_in`: 无外部引用进入
+- `report.html.msg.linked_to_nothing`: 无任何关联
+- `report.html.msg.the_cheapest_cuts_sit_on_other_communities_of_th`: 成本最低的切断点在循环里其他群落的依赖边上。
+- `report.html.msg.no_community_carries_this_issue_in_the_folder_zo`: 放大目录内无群落存在该问题。
+- `report.html.msg.compare_with_branch`: --compare-with <分支名>
+- `report.html.msg.only_significant_changes_are_listed_files_whose_`: 仅列出显著变更：指标发生变动的文件。
+- `report.html.msg.reading_the_dependency_graph_3`: 依赖图阅读说明
+- `report.html.msg.text_2`: ›
+- `report.html.msg.laying_out_the_dependency_graph`: 正在渲染依赖图……
+- `report.html.msg.choose_any_file_in_the`: 在资源管理器选择文件，查看可维护性、依赖关系。快捷键 Ctrl。
+- `report.html.msg.ctrl`: Ctrl
+- `report.html.msg.if_the_file_panel_is_closed`: 如果文件面板关闭
+- `report.html.msg.i_deal_1_group`: 理想：1个职责分组
+- `report.html.msg.nothing_above_the_high_threshold_untick`: 没有高于高阈值项；取消勾选查看更多。
+- `report.html.msg.to_see_the_rest`: 查看其余项
+- `report.html.msg.maintainability_index_0_to_128_higher_is_better_`: 可维护性指数0~128，越高越好；综合代码容量、圈复杂度、代码行数。大于85阅读轻松。
+- `report.html.msg.cyclomatic_complexity_the_number_of_independent_`: 圈复杂度：独立执行路径数量；每一条路径都需要单独测试。单方法建议<5。
+- `report.html.msg.lcom4_how_many_groups_of_methods_never_share_data_on`: LCOM4：不共享数据的方法分组；1代表单一职责。多个分组通常代表应该拆成多个类。
+- `report.html.msg.logical_lines_statements_only_blank_lines_and_co_2`: 逻辑代码行：仅执行语句，排除空行、注释。
+- `report.html.msg.close_reading_guide`: 详细阅读指南
+- `report.html.msg.search_by_message_rule_or_file`: 按提示文本、规则名、文件搜索
+- `report.html.msg.how_serious_the_rule_declares_its_own_violations_to_be`: 规则本身定义的严重等级，不是代码好坏的主观判定。
+- `report.html.msg.declare_requirements_in_your`: 在你的
+- `report.html.msg.ast_metrics_yaml`: .ast-metrics.yaml
+- `report.html.msg.file_then_run_the_analysis_again_every_rule_you_`: 配置文件编写完成，重新执行分析，所有启用规则会逐文件校验。
+- `report.html.msg.the_weight_sits_in_how_much_each_file_holds`: 权重取决于每个文件承载的代码体量。
+- `report.html.msg.nothing_in_the_aggregates_stands_out`: 汇总指标无明显异常。
+- `report.html.msg.few_branches_many_lines_mostly_straight_line_cod`: 分支少、行数多，顺序式代码。
+- `report.html.msg.each_one_packs_more_branches_than_its_size_sugge`: 方法分支密度高于代码体量预期。
+- `report.html.msg.both_size_and_control_flow_run_past_the_usual_li`: 代码规模与控制流复杂度均超出常规阈值。
+- `report.html.msg.on_average_a_method_holds`: 方法平均包含
+- `report.html.msg.and`: 和
+- `report.html.msg.while_a_file_holds`: 文件平均包含
+- `report.html.msg.maintainability_averages`: 平均可维护性
+- `report.html.msg.against_a_target_of_85_and_a_class_covers`: 目标85；类包含
+- `report.html.msg.groups_of_unrelated_methods_where_1_means_one_jo`: 互不相关方法分组；值=1代表单一职责。
+- `report.html.msg.structs`: 结构体
+- `report.html.msg.methods_2`: 方法
+- `report.html.msg.functions`: 函数
+- `report.html.msg.how_the_codebase_spreads_out`: 代码库分布形态
+- `report.html.msg.branching_per_method`: 单方法分支数量
+- `report.html.msg.how_many_decision_paths_a_method_holds`: 方法内判定路径数量。
+- `report.html.msg.average_per_method_target_under_5`: 方法平均值，目标小于5
+- `report.html.msg.focused_classes`: 类内聚
+- `report.html.msg.unrelated_groups_of_methods_per_class_lcom4`: 每个类里互不相关的方法分组（LCOM4）。
+- `report.html.msg.average_per_class_1_is_ideal`: 类平均值，理想值=1
+- `report.html.msg.maintainability_index_from_0_to_128`: 可维护性指数，0~128。
+- `report.html.msg.average_per_class_target_85`: 类平均值，目标≥85
+- `report.html.msg.method_size`: 方法规模
+- `report.html.msg.lines_of_code_inside_a_single_method`: 单个方法内代码行数。
+- `report.html.msg.average_per_method_ideally_under_20`: 方法平均行数，理想小于20
+- `report.html.msg.every_aggregate_in_detail`: 全部汇总指标详情
+- `report.html.msg.how_much_coreport.html.js.index.label_lcomde_there_is_and_how_it_splits_between`: 代码总量，文件、方法之间分布。
+- `report.html.msg.lines_of_code_loc_total`: 总代码行 LOC
+- `report.html.msg.logical_lines_lloc_total`: 总逻辑行 LLOC
+- `report.html.msg.comment_lines_cloc_total`: 总注释行 CLOC
+- `report.html.msg.average_loc_per_file`: 单文件平均LOC
+- `report.html.msg.average_loc_per_method`: 单方法平均LOC
+- `report.html.msg.average_lloc_per_method`: 单方法平均LLOC
+- `report.html.msg.how_much_branching_the_code_asks_a_reader_to_fol`: 阅读代码需要跟进的分支复杂度。
+- `report.html.msg.cyclomatic_complexity_per_method`: 单方法圈复杂度
+- `report.html.msg.cognitive_complexity_per_method`: 单方法认知复杂度
+- `report.html.msg.cyclomatic_complexity_per_class`: 类总圈复杂度
+- `report.html.msg.cohesion_coupling`: 内聚 & 耦合
+- `report.html.msg.whether_each_class_does_one_job_and_how_tied_tog`: 类是否单一职责、组件耦合程度。
+- `report.html.msg.lcom4_per_class`: 类LCOM4
+- `report.html.msg.afferent_coupling_ca`: 传入耦合 Ca
+- `report.html.msg.efferent_coupling_ce`: 传出耦合 Ce
+- `report.html.msg.how_comfortable_the_code_is_to_change_and_how_mu`: 修改代码难易度，注释带来的增益。
+- `report.html.msg.maintainability_index`: 可维护性指数
+- `report.html.msg.average_per_class_derived_from_the_count_of_oper`: 类平均值，基于运算符、操作数统计；仅作相对指标。
+- `report.html.msg.per-class_halstead_details_vocabulary_length_bug`: 类级Halstead指标（词汇量、长度、缺陷预估）详情页查看。
+- `report.html.msg.read_full_documentation`: 阅读完整文档
+- `report.html.msg.at_risk`: 存在风险
+- `report.html.msg.no_file_matches`: 无匹配文件
+- `report.html.msg.no_file_carries_a_risk`: 无风险文件
+- `report.html.msg.clean`: 健康
+- `report.html.msg.some_risks`: 部分风险
+- `report.html.msg.many_risks`: 大量风险
+- `report.html.msg.each_observation_names_a_place_in_the_code_and_t`: 每条结论标记代码位置与指标；不是最终定论，也不是修复优先级队列。
+- `report.html.msg.nothing_crossed_the_measured_thresholds`: 没有指标超出阈值。
+- `report.html.msg.coupling_cohesion_and_module_boundaries_all_stay`: 耦合、内聚、模块边界均在阈值内；下表展示高密度代码区域，观察代码形态。
+- `report.html.msg.components_listed`: 列出组件
+- `report.html.msg.on_coupling`: 耦合相关
+- `report.html.msg.on_mixed_concerns`: 职责混杂相关
+- `report.html.msg.on_shared_classes`: 共享类相关
+- `report.html.msg.on_single_files`: 独立文件相关
+- `report.html.msg.observations_3`: 分析结论
+- `report.html.msg.where_the_code_is_dense`: 高密度代码位置
+- `report.html.msg.grouped_by_file_files_that_accum

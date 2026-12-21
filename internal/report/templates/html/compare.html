@@ -14,11 +14,10 @@ AST Metrics - Compare
 
 {% if not cmp %}
 <div class="page-hero animate-fade-in-up">
-    <p class="page-kicker mb-3">Comparison</p>
-    <h1 class="verdict-title">No branch to compare with.</h1>
+    <p class="page-kicker mb-3">{{ tr("report.html.msg.comparison")|safe }}</p>
+    <h1 class="verdict-title">{{ tr("report.html.msg.no_branch_to_compare_with")|safe }}</h1>
     <p class="verdict-lead mt-4">
-        Run the analysis with <code class="ident">--compare-with &lt;branch&gt;</code> to see how the metrics
-        moved between two states of the code.
+        {{ tr("report.html.msg.run_the_analysis_with")|safe }} <code class="ident">{{ tr("report.html.msg.compare_with_branch")|safe }}</code> {{ tr("report.html.msg.to_see_how_the_metrics_moved_between_two_states_")|safe }}
     </p>
 </div>
 {% else %}
@@ -42,7 +41,7 @@ AST Metrics - Compare
                 </span>
             </h1>
             <p class="verdict-lead mt-4">
-                Only significant changes are listed: files whose metrics actually differ from
+                {{ tr("report.html.msg.only_significant_changes_are_listed_files_whose_")|safe }}
                 <strong>{{ cmp.ComparedBranch }}</strong>.
                 {% if cmp.NbModifiedFilesIncludingNegligible > 0 %}
                 {{ cmp.NbModifiedFilesIncludingNegligible|stringifyNumber }} other files were touched without
@@ -55,19 +54,19 @@ AST Metrics - Compare
                 <div class="kpi-value">
                     {% include "componentComparaisonOperator.html" with diff=cmp.Loc %}{{ cmp.Loc|stringifyNumber }}
                 </div>
-                <div class="kpi-label">lines of code</div>
+                <div class="kpi-label">{{ tr("report.html.msg.lines_of_code_3")|safe }}</div>
             </div>
             <div>
                 <div class="kpi-value">{{ cmp.NbNewFiles|stringifyNumber }}</div>
-                <div class="kpi-label">new files</div>
+                <div class="kpi-label">{{ tr("report.html.msg.new_files")|safe }}</div>
             </div>
             <div>
                 <div class="kpi-value">{{ cmp.NbClasses|stringifyNumber }}</div>
-                <div class="kpi-label">new classes</div>
+                <div class="kpi-label">{{ tr("report.html.msg.new_classes")|safe }}</div>
             </div>
             <div>
                 <div class="kpi-value">{{ cmp.NbMethods|stringifyNumber }}</div>
-                <div class="kpi-label">new methods</div>
+                <div class="kpi-label">{{ tr("report.html.msg.new_methods")|safe }}</div>
             </div>
         </div>
     </div>
@@ -76,8 +75,8 @@ AST Metrics - Compare
 <!-- Per-file changes -->
 <div class="soft-card animate-fade-in-up stagger-1">
     <div class="mb-4">
-        <h2 class="card-title">What moved, file by file</h2>
-        <p class="card-sub">Each row shows the metric before and after. Click a column header to sort.</p>
+        <h2 class="card-title">{{ tr("report.html.msg.what_moved_file_by_file")|safe }}</h2>
+        <p class="card-sub">{{ tr("report.html.msg.each_row_shows_the_metric_before_and_after_click")|safe }}</p>
     </div>
     {% include "componentTableCompareBranch.html" with detailled=true linesToDisplay=100 %}
 </div>

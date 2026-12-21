@@ -1,23 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ lang }}">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script>
+        window.__AST_I18N__ = { lang: "{{ lang|escapejs }}", messages: {{ i18nJSON|safe }} };
+        window.t = function (key, params) {
+            var messages = (window.__AST_I18N__ && window.__AST_I18N__.messages) || {};
+            var text = Object.prototype.hasOwnProperty.call(messages, key) ? messages[key] : key;
+            if (params) {
+                text = text.replace(/\{([A-Za-z0-9_]+)\}/g, function (match, name) {
+                    return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match;
+                });
+            }
+            return text;
+        };
+        window.tr = window.t;
+    </script>
     <title>{% block pageTitle %}{% endblock %}</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap"
         rel="stylesheet">
 
     <style>
         :root {
-            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-            --font-mono: 'JetBrains Mono', monospace;
+            --font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Sarasa Mono SC', ui-monospace, monospace;
         }
 
         /* Quiet text is slate 500 (#64748b) on the white cards and on the
@@ -690,7 +704,7 @@
 
     <!-- Mobile nav toggle -->
     <button id="nav-toggle" onclick="document.getElementById('nav-sidebar').classList.toggle('nav-open');document.getElementById('nav-backdrop').classList.toggle('hidden');"
-            aria-label="Toggle navigation menu"
+            aria-label="{{ tr("report.html.msg.toggle_navigation_menu")|safe }}"
             class="lg:hidden fixed top-4 left-4 z-50 w-10 h-10 bg-white border border-slate-200 rounded-lg shadow flex items-center justify-center text-slate-600">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
@@ -711,27 +725,27 @@
                 <!-- Navigation. Grouped by the question the reader is asking,
                      rather than by the metric family. The group holding the
                      current page opens itself. -->
-                <nav aria-label="Report sections">
+                <nav aria-label="{{ tr("report.html.msg.report_sections")|safe }}">
 
                     <a href="index{{ scopeSuffix }}.html"
                        class="nav-link {% if page == 'index.html' %}nav-link--active{% endif %}"
-                               data-nav-tip="The verdict and the scores at a glance. Start here."
+                               data-nav-tip="{{ tr("report.html.msg.the_verdict_and_the_scores_at_a_glance_start_her")|safe }}"
                        {% if page == 'index.html' %}aria-current="page"{% endif %}>
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h12A2.25 2.25 0 0 1 20.25 6v3H3.75V6ZM3.75 12h7.5v8.25H6A2.25 2.25 0 0 1 3.75 18v-6ZM14.25 12h6v6A2.25 2.25 0 0 1 18 20.25h-3.75V12Z" />
                         </svg>
-                        <span>Overview</span>
+                        <span>{{ tr("report.html.msg.overview")|safe }}</span>
                     </a>
 
                     {% if hasTrends %}
                     <a href="trends{{ scopeSuffix }}.html"
                        class="nav-link {% if page == 'trends.html' %}nav-link--active{% endif %}"
-                               data-nav-tip="How the numbers of the overview moved over the last year."
+                               data-nav-tip="{{ tr("report.html.msg.how_the_numbers_of_the_overview_moved_over_the_l")|safe }}"
                        {% if page == 'trends.html' %}aria-current="page"{% endif %}>
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941" />
                         </svg>
-                        <span>Trends</span>
+                        <span>{{ tr("report.html.msg.trends")|safe }}</span>
                     </a>
                     {% endif %}
 
@@ -745,20 +759,20 @@
                             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25M6.75 17.25 1.5 12l5.25-5.25M14.25 3.75l-4.5 16.5" />
                             </svg>
-                            <span>The code</span>
+                            <span>{{ tr("report.html.msg.the_code")|safe }}</span>
                             <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                             </svg>
                         </summary>
                         <div class="nav-sublist">
-                            <a href="explorer{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'explorer.html' %}nav-sublink--active{% endif %}" data-nav-tip="Every file, with its size, complexity and risk."
-                               {% if page == 'explorer.html' %}aria-current="page"{% endif %}>Files</a>
-                            <a href="classes{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'classes.html' %}nav-sublink--active{% endif %}" data-nav-tip="Every class, with its metrics."
-                               {% if page == 'classes.html' %}aria-current="page"{% endif %}>Classes</a>
-                            <a href="testquality{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'testquality.html' %}nav-sublink--active{% endif %}" data-nav-tip="How isolated and how traceable the tests are."
-                               {% if page == 'testquality.html' %}aria-current="page"{% endif %}>Tests</a>
-                            <a href="metrics{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'metrics.html' %}nav-sublink--active{% endif %}" data-nav-tip="Every metric with its definition. For the curious."
-                               {% if page == 'metrics.html' %}aria-current="page"{% endif %}>All metrics <span class="nav-badge">advanced</span></a>
+                            <a href="explorer{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'explorer.html' %}nav-sublink--active{% endif %}" data-nav-tip="{{ tr("report.html.msg.every_file_with_its_size_complexity_and_risk")|safe }}"
+                               {% if page == 'explorer.html' %}aria-current="page"{% endif %}>{{ tr("report.html.msg.files")|safe }}</a>
+                            <a href="classes{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'classes.html' %}nav-sublink--active{% endif %}" data-nav-tip="{{ tr("report.html.msg.every_class_with_its_metrics")|safe }}"
+                               {% if page == 'classes.html' %}aria-current="page"{% endif %}>{{ tr("report.html.msg.classes")|safe }}</a>
+                            <a href="testquality{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'testquality.html' %}nav-sublink--active{% endif %}" data-nav-tip="{{ tr("report.html.msg.how_isolated_and_how_traceable_the_tests_are")|safe }}"
+                               {% if page == 'testquality.html' %}aria-current="page"{% endif %}>{{ tr("report.html.msg.tests")|safe }}</a>
+                            <a href="metrics{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'metrics.html' %}nav-sublink--active{% endif %}" data-nav-tip="{{ tr("report.html.msg.every_metric_with_its_definition_for_the_curious")|safe }}"
+                               {% if page == 'metrics.html' %}aria-current="page"{% endif %}>{{ tr("report.html.msg.all_metrics")|safe }} <span class="nav-badge">{{ tr("report.html.msg.advanced")|safe }}</span></a>
                         </div>
                     </details>
 
@@ -768,22 +782,22 @@
                             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" />
                             </svg>
-                            <span>Architecture</span>
+                            <span>{{ tr("report.html.msg.architecture")|safe }}</span>
                             <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                             </svg>
                         </summary>
                         <div class="nav-sublist">
                             {% if hasArchitecture %}
-                            <a href="architecture{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'architecture.html' %}nav-sublink--active{% endif %}" data-nav-tip="The components in layers, what runs against them, the way out{% if hasTrends %}, and how it got there{% endif %}."
-                               {% if page == 'architecture.html' %}aria-current="page"{% endif %}>{% if hasTrends %}Map and history{% else %}Map{% endif %}</a>
+                            <a href="architecture{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'architecture.html' %}nav-sublink--active{% endif %}" data-nav-tip="{% if hasTrends %}{{ tr("report.html.nav.architecture_map_history_tip")|safe }}{% else %}{{ tr("report.html.nav.architecture_map_tip")|safe }}{% endif %}"
+                               {% if page == 'architecture.html' %}aria-current="page"{% endif %}>{% if hasTrends %}{{ tr("report.html.nav.map_and_history")|safe }}{% else %}{{ tr("report.html.nav.map")|safe }}{% endif %}</a>
                             {% endif %}
-                            <a href="dependencies{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'dependencies.html' %}nav-sublink--active{% endif %}" data-nav-tip="Who depends on whom, package by package."
-                               {% if page == 'dependencies.html' %}aria-current="page"{% endif %}>Dependencies</a>
-                            <a href="communities{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'communities.html' %}nav-sublink--active{% endif %}" data-nav-tip="The modules the code forms on its own, where they leak, what to cut first. Advanced."
-                               {% if page == 'communities.html' %}aria-current="page"{% endif %}>Natural groups <span class="nav-badge">advanced</span></a>
-                            <a href="classification{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'classification.html' %}nav-sublink--active{% endif %}" data-nav-tip="What each class does: controller, repository, value object."
-                               {% if page == 'classification.html' %}aria-current="page"{% endif %}>Roles</a>
+                            <a href="dependencies{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'dependencies.html' %}nav-sublink--active{% endif %}" data-nav-tip="{{ tr("report.html.msg.who_depends_on_whom_package_by_package")|safe }}"
+                               {% if page == 'dependencies.html' %}aria-current="page"{% endif %}>{{ tr("report.html.msg.dependencies")|safe }}</a>
+                            <a href="communities{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'communities.html' %}nav-sublink--active{% endif %}" data-nav-tip="{{ tr("report.html.msg.the_modules_the_code_forms_on_its_own_where_they")|safe }}"
+                               {% if page == 'communities.html' %}aria-current="page"{% endif %}>{{ tr("report.html.msg.natural_groups")|safe }} <span class="nav-badge">{{ tr("report.html.msg.advanced")|safe }}</span></a>
+                            <a href="classification{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'classification.html' %}nav-sublink--active{% endif %}" data-nav-tip="{{ tr("report.html.msg.what_each_class_does_controller_repository_value")|safe }}"
+                               {% if page == 'classification.html' %}aria-current="page"{% endif %}>{{ tr("report.html.msg.roles")|safe }}</a>
                         </div>
                     </details>
 
@@ -793,38 +807,38 @@
                             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
                             </svg>
-                            <span>Health</span>
+                            <span>{{ tr("report.html.msg.health")|safe }}</span>
                             <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                             </svg>
                         </summary>
                         <div class="nav-sublist">
-                            <a href="linters{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'linters.html' %}nav-sublink--active{% endif %}" data-nav-tip="The rules the code breaks, and the ones it respects."
-                               {% if page == 'linters.html' %}aria-current="page"{% endif %}>Rule violations</a>
-                            <a href="risks{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'risks.html' %}nav-sublink--active{% endif %}" data-nav-tip="The files where complexity meets churn: where a change is most likely to hurt."
-                               {% if page == 'risks.html' %}aria-current="page"{% endif %}>Observations</a>
+                            <a href="linters{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'linters.html' %}nav-sublink--active{% endif %}" data-nav-tip="{{ tr("report.html.msg.the_rules_the_code_breaks_and_the_ones_it_respec")|safe }}"
+                               {% if page == 'linters.html' %}aria-current="page"{% endif %}>{{ tr("report.html.msg.rule_violations")|safe }}</a>
+                            <a href="risks{{ scopeSuffix }}.html" class="nav-sublink {% if page == 'risks.html' %}nav-sublink--active{% endif %}" data-nav-tip="{{ tr("report.html.msg.the_files_where_complexity_meets_churn_where_a_c")|safe }}"
+                               {% if page == 'risks.html' %}aria-current="page"{% endif %}>{{ tr("report.html.msg.observations")|safe }}</a>
                         </div>
                     </details>
 
                     <a href="busfactor{{ scopeSuffix }}.html"
                        class="nav-link {% if page == 'busfactor.html' %}nav-link--active{% endif %}"
-                               data-nav-tip="Who knows which part of the code, and what happens if they leave."
+                               data-nav-tip="{{ tr("report.html.msg.who_knows_which_part_of_the_code_and_what_happen")|safe }}"
                        {% if page == 'busfactor.html' %}aria-current="page"{% endif %}>
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                         </svg>
-                        <span>Team</span>
+                        <span>{{ tr("report.html.msg.team")|safe }}</span>
                     </a>
 
                     {% if currentView.Comparaison %}
                     <a href="compare{{ scopeSuffix }}.html"
                        class="nav-link {% if page == 'compare.html' %}nav-link--active{% endif %}"
-                               data-nav-tip="What changed since the previous analysis."
+                               data-nav-tip="{{ tr("report.html.msg.what_changed_since_the_previous_analysis")|safe }}"
                        {% if page == 'compare.html' %}aria-current="page"{% endif %}>
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
                         </svg>
-                        <span>Changes</span>
+                        <span>{{ tr("report.html.msg.changes")|safe }}</span>
                     </a>
                     {% endif %}
 
@@ -832,7 +846,7 @@
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
                         </svg>
-                        <span>Help</span>
+                        <span>{{ tr("report.html.msg.help")|safe }}</span>
                     </a>
                 </nav>
                 <script>
@@ -856,7 +870,7 @@
 
             <!-- Project links -->
             <div class="flex items-center gap-2 px-4 pt-4 border-t border-gray-100">
-                <a aria-label="Visit Github repository of AST Metrics"
+                <a aria-label="{{ tr("report.html.msg.visit_github_repository_of_ast_metrics")|safe }}"
                     href="https://github.com/ast-metrics/ast-metrics/"
                     class="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="h-5 w-5 fill-current">
@@ -865,13 +879,13 @@
                         </path>
                     </svg>
                 </a>
-                <a aria-label="Sponsor AST Metrics on GitHub"
+                <a aria-label="{{ tr("report.html.msg.sponsor_ast_metrics_on_github")|safe }}"
                     href="https://github.com/sponsors/Halleck45"
                     class="flex items-center gap-1.5 p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-pink-600 transition-colors">
                     <svg viewBox="0 0 16 16" aria-hidden="true" class="h-5 w-5 fill-current">
                         <path d="M4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.565 20.565 0 0 0 8 13.393a20.561 20.561 0 0 0 3.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.749.749 0 0 1-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5ZM8 14.25l-.345.666a.752.752 0 0 0 .69 0L8 14.25Zm-.008-12.306C6.936 1.257 5.775.75 4.25.75 2.104.75 0 2.535 0 5.5c0 2.909 2.067 5.283 3.885 6.85a21.994 21.994 0 0 0 3.65 2.52l.028.014.008.004.001.001c.276.135.579.135.856 0l.001-.001.008-.004.028-.014a15.005 15.005 0 0 0 .459-.246 21.99 21.99 0 0 0 3.192-2.274C13.933 10.783 16 8.409 16 5.5c0-2.965-2.104-4.75-4.25-4.75-1.525 0-2.686.507-3.742 1.194Z" />
                     </svg>
-                    <span class="text-sm">Sponsor</span>
+                    <span class="text-sm">{{ tr("report.html.msg.sponsor")|safe }}</span>
                 </a>
             </div>
         </aside>

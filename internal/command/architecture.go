@@ -28,7 +28,7 @@ func (v *AnalyzeCommand) writeArchitecture(reporters []report.Reporter, today an
 	if len(v.Configuration.SourcesToAnalyzePath) > 0 {
 		path = v.Configuration.SourcesToAnalyzePath[0]
 	}
-	options := architecture.Options{History: v.Configuration.History}
+	options := architecture.Options{History: v.Configuration.History, Language: v.Configuration.Language}
 	// A year of history takes seconds the first time: say what is going on
 	// to who is watching, and nothing to a log.
 	if !v.isInteractive && term.IsTerminal(int(os.Stderr.Fd())) {

@@ -76,6 +76,7 @@ func (c *Configuration) ResolveScopes() error {
 func (c *Configuration) scopeOnly() {
 	c.SourcesToAnalyzePath = nil
 	c.Reports = ConfigurationReport{}
+	c.Language = ""
 	c.CompareWith = ""
 	c.Watching = false
 	if c.Requirements != nil {

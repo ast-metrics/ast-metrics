@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 )
 
 type pageNode struct {
@@ -92,6 +93,8 @@ type Page struct {
 	timeline []moment
 	views    map[string]pageView
 	home     string
+	// Translator renders the static chrome and generated prose; nil is English.
+	Translator *i18n.Translator
 }
 
 type moment struct {
@@ -103,8 +106,11 @@ type moment struct {
 }
 
 // NewStory starts a page that walks through moments of a project.
-func NewStory(name, note string) *Page {
-	return &Page{Name: name, Note: note, views: map[string]pageView{}}
+func NewStory(name, note string) *Page { return NewStoryForLanguage(name, note, nil) }
+
+// NewStoryForLanguage starts a story page in the language of tr.
+func NewStoryForLanguage(name, note string, tr *i18n.Translator) *Page {
+	return &Page{Name: name, Note: note, views: map[string]pageView{}, Translator: tr}
 }
 
 // Moment adds the map of a project at a date; the last one added is the
@@ -136,6 +142,12 @@ func (p *Page) add(id, title, subject string, v *arch.View, open map[string]bool
 		}
 		if cost = m.Propagation(); cost >= 0 {
 			pv.Meta += fmt.Sprintf(" · a change reaches %s of the files", percent(cost))
+		}
+	}
+	if p.Translator != nil && p.Translator.Language() != i18n.DefaultLanguage {
+		pv.Lead, pv.Insight, pv.Meta = localizeArchitectureStory(p.Translator, pv.Lead, pv.Insight, pv.Meta)
+		if pv.Title == "Map" {
+			pv.Title = "架构图"
 		}
 	}
 	tangled := map[int]bool{}
@@ -237,6 +249,9 @@ func (p *Page) inside(m *arch.Model, dirs []string, open map[string]bool) {
 		title := dir
 		if dir == "" {
 			title = "(root)"
+			if p.Translator != nil && p.Translator.Language() == i18n.ChineseLanguage {
+				title = "（根目录）"
+			}
 		}
 		p.add(dir, title, title, m.Inside(dir), open, m)
 	}
@@ -244,7 +259,12 @@ func (p *Page) inside(m *arch.Model, dirs []string, open map[string]bool) {
 
 // NewPage draws the map of a model and the inside of its directories.
 func NewPage(name, note string, m *arch.Model, budget int) *Page {
-	p := &Page{Name: name, Note: note, Left: leftOut(m), views: map[string]pageView{}, home: "@map"}
+	return NewPageForLanguage(name, note, m, budget, nil)
+}
+
+// NewPageForLanguage draws the page in the language of tr.
+func NewPageForLanguage(name, note string, m *arch.Model, budget int, tr *i18n.Translator) *Page {
+	p := &Page{Name: name, Note: note, Left: leftOut(m), views: map[string]pageView{}, home: "@map", Translator: tr}
 	dirs, open := walkable(m)
 	p.add(p.home, "Map", name, m.Map("", budget), open, m)
 	p.inside(m, dirs, open)
@@ -330,7 +350,17 @@ func story(subject string, v *arch.View, l *arch.Layers, portraits []arch.Portra
 // Verdict says a view the way the page opens: the sentence, the one thing
 // worth knowing next, and its size.
 func Verdict(v *arch.View, l *arch.Layers) (lead, insight, meta string) {
-	return story("", v, l, v.Portraits(l))
+	return VerdictForLanguage(v, l, nil)
+}
+
+// VerdictForLanguage is Verdict in the language of tr.
+func VerdictForLanguage(v *arch.View, l *arch.Layers, tr *i18n.Translator) (lead, insight, meta string) {
+	lead, insight, meta = story("", v, l, v.Portraits(l))
+	if tr == nil || tr.Language() == i18n.DefaultLanguage {
+		return
+	}
+	lead, insight, meta = localizeArchitectureStory(tr, lead, insight, meta)
+	return
 }
 
 // HTML writes the page as one file that needs nothing else.
@@ -340,7 +370,11 @@ func (p *Page) HTML() string {
 	out = strings.ReplaceAll(out, "{{note}}", html.EscapeString(p.Note))
 	out = strings.ReplaceAll(out, "{{left}}", html.EscapeString(p.Left))
 	out = strings.ReplaceAll(out, "{{extra}}", p.Extra)
-	return strings.ReplaceAll(out, "{{data}}", strings.ReplaceAll(string(data), "</", `<\/`))
+	out = strings.ReplaceAll(out, "{{data}}", strings.ReplaceAll(string(data), "</", `<\/`))
+	if p.Translator != nil && p.Translator.Language() != i18n.DefaultLanguage {
+		out = localizeArchitectureHTML(p.Translator, out)
+	}
+	return out
 }
 
 //go:embed page.html

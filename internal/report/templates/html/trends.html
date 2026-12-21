@@ -51,13 +51,13 @@
 <div class="soft-card mt-4">
     <div class="flex items-start justify-between gap-4 mb-4">
         <div>
-            <h3 class="card-title">Evolution of architecture
-                <span class="text-slate-300 text-xs font-normal ml-1" tabindex="0" data-tip="One band per component, as thick as its code, foundations at the bottom. Above, the imports that run against the layers. Pick a month to open its map.">&#9432;</span></h3>
+            <h3 class="card-title">{{ tr("report.html.msg.evolution_of_architecture")|safe }}
+                <span class="text-slate-300 text-xs font-normal ml-1" tabindex="0" data-tip="{{ tr("report.html.msg.one_band_per_component_as_thick_as_its_code_foun")|safe }}">&#9432;</span></h3>
         </div>
-        <a href="architecture{{ scopeSuffix }}.html" class="shrink-0 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">Open the map</a>
+        <a href="architecture{{ scopeSuffix }}.html" class="shrink-0 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">{{ tr("report.html.msg.open_the_map")|safe }}</a>
     </div>
     <iframe id="architecture-stream" src="{{ architectureMap }}?stream=architecture{{ scopeSuffix }}.html" scrolling="no"
-            title="The components of the architecture over the year" style="display:block;width:100%;height:332px;border:0"></iframe>
+            title="{{ tr("report.html.msg.the_components_of_the_architecture_over_the_year")|safe }}" style="display:block;width:100%;height:332px;border:0"></iframe>
     <script>
     window.addEventListener('message', function (e) {
         var frame = document.getElementById('architecture-stream');
@@ -73,9 +73,7 @@
 </div>
 
 <p class="text-xs text-slate-500 mt-10 max-w-3xl">
-    Each point is the code at the last commit of a month, measured the way this report measures today's. A dotted line marks the month
-    that made most of a move, with the commit that changed the most code that month: where to look first, not a culprit.
-    People are counted over the twelve months before each point.
+    {{ tr("report.html.msg.each_point_is_the_code_at_the_last_commit_of_a_m")|safe }}
 </p>
 
 <script>

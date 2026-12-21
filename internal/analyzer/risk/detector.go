@@ -7,9 +7,14 @@ import (
 // RiskItem represents a detected risk with a simple readable structure for reporting
 type RiskItem struct {
 	ID       string  // stable identifier
-	Title    string  // short human-readable title
+	Title    string  // short human-readable title (English)
 	Severity float64 // 0..1, higher is worse
-	Details  string  // additional information
+	Details  string  // additional information (English)
+	// Presentation keys let the report render the item in the configured
+	// language without making the analysis depend on it.
+	TitleKey      string         `json:"-"`
+	DetailsKey    string         `json:"-"`
+	DetailsParams map[string]any `json:"-"`
 }
 
 // Detector defines a simple risk detector interface

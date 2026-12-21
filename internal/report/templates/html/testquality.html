@@ -1,11 +1,11 @@
 {% extends "layout.html" %}
 
 {% block title %}
-Test Quality
+{{ tr("report.html.testquality.title")|safe }}
 {% endblock %}
 
 {% block pageTitle %}
-AST Metrics - Test Quality
+{{ tr("report.html.testquality.page_title")|safe }}
 {% endblock %}
 
 {% block content %}
@@ -22,64 +22,61 @@ AST Metrics - Test Quality
         <div class="min-w-0">
             {% if matched == 0 %}
             <span class="level-pill mb-5">
-                <span class="dot sev-none"></span> No test matched
+                <span class="dot sev-none"></span> {{ tr("report.html.msg.no_test_matched")|safe }}
             </span>
             {% elif tq.GlobalIsolationScore >= 80 %}
             <span class="level-pill level-pill--good mb-5">
-                <span class="dot sev-good"></span> Focused tests
+                <span class="dot sev-good"></span> {{ tr("report.html.msg.focused_tests")|safe }}
             </span>
             {% elif tq.GlobalIsolationScore >= 50 %}
             <span class="level-pill level-pill--warn mb-5">
-                <span class="dot sev-warn"></span> Partly focused tests
+                <span class="dot sev-warn"></span> {{ tr("report.html.msg.partly_focused_tests")|safe }}
             </span>
             {% else %}
             <span class="level-pill level-pill--bad mb-5">
-                <span class="dot sev-bad"></span> Wide-reaching tests
+                <span class="dot sev-bad"></span> {{ tr("report.html.msg.wide_reaching_tests")|safe }}
             </span>
             {% endif %}
 
-            <p class="page-kicker mb-3">{{ tq.NbTestFiles }} test file{{ tq.NbTestFiles|pluralize }} ·
-                {{ tq.NbProdFiles }} application file{{ tq.NbProdFiles|pluralize }}</p>
+            <p class="page-kicker mb-3">{{ tq.NbTestFiles }} {% if tq.NbTestFiles != 1 %}{{ tr("report.html.testquality.test_files_many")|safe }}{% else %}{{ tr("report.html.testquality.test_file")|safe }}{% endif %} &middot;
+                {{ tq.NbProdFiles }} {% if tq.NbProdFiles != 1 %}{{ tr("report.html.testquality.application_files_many")|safe }}{% else %}{{ tr("report.html.testquality.application_file")|safe }}{% endif %}</p>
 
             <h1 class="verdict-title">
                 {% if matched == 0 %}
-                Your tests don't line up with the code.<br>
-                <span class="verdict-muted">Nothing could be matched, so nothing can be measured.</span>
+                {{ tr("report.html.testquality.headline_no_match")|safe }}<br>
+                <span class="verdict-muted">{{ tr("report.html.msg.nothing_could_be_matched_so_nothing_can_be_measu")|safe }}</span>
                 {% elif tq.TraceabilityPct >= 70 %}
-                Your tests reach most of the code.<br>
+                {{ tr("report.html.testquality.headline_most")|safe }}<br>
                 {% if tq.GlobalIsolationScore >= 80 %}
-                <span class="verdict-muted">And each one stays on a small piece of it.</span>
+                <span class="verdict-muted">{{ tr("report.html.msg.and_each_one_stays_on_a_small_piece_of_it")|safe }}</span>
                 {% elif tq.GlobalIsolationScore >= 50 %}
-                <span class="verdict-muted">But some of them touch a lot at once.</span>
+                <span class="verdict-muted">{{ tr("report.html.msg.but_some_of_them_touch_a_lot_at_once")|safe }}</span>
                 {% else %}
-                <span class="verdict-muted">But each one touches a lot at once.</span>
+                <span class="verdict-muted">{{ tr("report.html.msg.but_each_one_touches_a_lot_at_once")|safe }}</span>
                 {% endif %}
                 {% elif tq.TraceabilityPct >= 30 %}
-                Your tests reach part of the code.<br>
+                {{ tr("report.html.testquality.headline_part")|safe }}<br>
                 {% if tq.GlobalIsolationScore >= 80 %}
-                <span class="verdict-muted">What they do reach, they reach precisely.</span>
+                <span class="verdict-muted">{{ tr("report.html.msg.what_they_do_reach_they_reach_precisely")|safe }}</span>
                 {% elif tq.GlobalIsolationScore >= 50 %}
-                <span class="verdict-muted">And a few of them touch far too much at once.</span>
+                <span class="verdict-muted">{{ tr("report.html.msg.and_a_few_of_them_touch_far_too_much_at_once")|safe }}</span>
                 {% else %}
-                <span class="verdict-muted">And they touch a lot at once when they do.</span>
+                <span class="verdict-muted">{{ tr("report.html.msg.and_they_touch_a_lot_at_once_when_they_do")|safe }}</span>
                 {% endif %}
                 {% else %}
-                Your tests barely reach the code.<br>
-                <span class="verdict-muted">Most structures are never touched by a test.</span>
+                {{ tr("report.html.testquality.headline_barely")|safe }}<br>
+                <span class="verdict-muted">{{ tr("report.html.msg.most_structures_are_never_touched_by_a_test")|safe }}</span>
                 {% endif %}
             </h1>
 
             <p class="verdict-lead mt-4">
                 {% if matched == 0 %}
-                Among the <strong>{{ tq.NbProdClasses }} structures</strong> of this code, none could be matched to any
-                of your <strong>{{ tq.NbTestFiles }} test file{{ tq.NbTestFiles|pluralize }}</strong>
-                <span tabindex="0" data-tip="Traceability works by matching the names a test refers to with the structures it exercises. Depending on the project's conventions or the language, it can stay at zero even when tests do exist." class="text-gray-300 text-xs">ⓘ</span>.
-                Everything below only describes what could be linked, so read it as a floor, not as a measurement.
+                {{ tr("report.html.testquality.lead_among")|safe }} <strong>{{ tq.NbProdClasses }} {{ tr("report.html.testquality.lead_structures")|safe }}</strong> {{ tr("report.html.testquality.lead_none_matched")|safe }} <strong>{{ tq.NbTestFiles }} {% if tq.NbTestFiles != 1 %}{{ tr("report.html.testquality.test_files_many")|safe }}{% else %}{{ tr("report.html.testquality.test_file")|safe }}{% endif %}</strong>
+                <span tabindex="0" data-tip="{{ tr("report.html.msg.traceability_works_by_matching_the_names_a_test_")|safe }}" class="text-gray-300 text-xs">?</span>.
+                {{ tr("report.html.testquality.lead_could_link")|safe }}
                 {% else %}
-                <strong>{{ matched }} of {{ tq.NbProdClasses }} structures</strong> are touched by at least one of your
-                <strong>{{ tq.NbTestFiles }} test file{{ tq.NbTestFiles|pluralize }}</strong>. The isolation score says
-                how few structures a single test touches: the fewer it touches, the more precisely a red test tells you
-                what actually broke.
+                <strong>{{ matched }} {{ tr("report.html.testquality.of")|safe }} {{ tq.NbProdClasses }} {{ tr("report.html.testquality.lead_structures")|safe }}</strong> {{ tr("report.html.testquality.lead_are_touched")|safe }}
+                <strong>{{ tq.NbTestFiles }} {% if tq.NbTestFiles != 1 %}{{ tr("report.html.testquality.test_files_many")|safe }}{% else %}{{ tr("report.html.testquality.test_file")|safe }}{% endif %}</strong>. {{ tr("report.html.testquality.lead_isolation_explains")|safe }}
                 {% endif %}
             </p>
         </div>
@@ -87,15 +84,15 @@ AST Metrics - Test Quality
         <div class="kpi-strip kpi-strip--divided shrink-0">
             <div>
                 <div class="kpi-value">{{ tq.NbTestFiles }}</div>
-                <div class="kpi-label">test file{{ tq.NbTestFiles|pluralize }}</div>
+                <div class="kpi-label">{{ tr("report.html.testquality.kpi_test_files")|safe }}</div>
             </div>
             <div>
                 <div class="kpi-value">{{ matched }}</div>
-                <div class="kpi-label">structures reached<br>of {{ tq.NbProdClasses }}</div>
+                <div class="kpi-label">{{ tr("report.html.msg.structures_reached")|safe }}<br>{{ tr("report.html.testquality.kpi_of")|safe }} {{ tq.NbProdClasses }}</div>
             </div>
             <div>
                 <div class="kpi-value">{{ tq.TraceabilityPct|floatformat:0 }}%</div>
-                <div class="kpi-label">traceability</div>
+                <div class="kpi-label">{{ tr("report.html.msg.traceability")|safe }}</div>
             </div>
         </div>
     </div>
@@ -105,8 +102,8 @@ AST Metrics - Test Quality
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
     <div class="stat-tile animate-fade-in-up stagger-1">
         <div class="stat-tile-label">
-            <span>Isolation
-                <span tabindex="0" data-tip="Average over all test files of a score that drops as a test touches more structures, and as those structures pull in more of the code behind them." class="text-gray-300 text-xs">ⓘ</span>
+            <span>{{ tr("report.html.msg.isolation")|safe }}
+                <span tabindex="0" data-tip="{{ tr("report.html.msg.average_over_all_test_files_of_a_score_that_drop")|safe }}" class="text-gray-300 text-xs">ⓘ</span>
             </span>
             {% if matched == 0 %}<span class="dot sev-none"></span>
             {% elif tq.GlobalIsolationScore >= 80 %}<span class="dot sev-good"></span>
@@ -115,20 +112,20 @@ AST Metrics - Test Quality
         </div>
         {% if matched == 0 %}
         <div class="stat-tile-value text-none">n/a</div>
-        <div class="stat-tile-target">no test matched a structure, so there is nothing to score</div>
+        <div class="stat-tile-target">{{ tr("report.html.msg.no_test_matched_a_structure_so_there_is_nothing_")|safe }}</div>
         {% else %}
         <div class="stat-tile-value">{{ tq.GlobalIsolationScore|floatformat:0 }}</div>
         <div class="meter">
             <div class="meter-fill {% if tq.GlobalIsolationScore >= 80 %}sev-good{% elif tq.GlobalIsolationScore >= 50 %}sev-warn{% else %}sev-bad{% endif %}"
                 style="width:{{ tq.GlobalIsolationScore|floatformat:0 }}%"></div>
         </div>
-        <div class="stat-tile-target">target ≥ 80 · {{ tq.IsolationLabel }}</div>
+        <div class="stat-tile-target">{{ tr("report.html.testquality.target_80")|safe }} &middot; {% if tq.IsolationLabel == "Isolated" %}{{ tr("report.summary.isolation.isolated")|safe }}{% elif tq.IsolationLabel == "Semi-isolated" %}{{ tr("report.summary.isolation.semi_isolated")|safe }}{% else %}{{ tr("report.summary.isolation.coupled")|safe }}{% endif %}</div>
         {% endif %}
     </div>
 
     <div class="stat-tile animate-fade-in-up stagger-2">
         <div class="stat-tile-label">
-            <span>Structures reached</span>
+            <span>{{ tr("report.html.msg.structures_reached_2")|safe }}</span>
             {% if tq.TraceabilityPct >= 70 %}<span class="dot sev-good"></span>
             {% elif tq.TraceabilityPct >= 40 %}<span class="dot sev-warn"></span>
             {% else %}<span class="dot sev-bad"></span>{% endif %}
@@ -138,12 +135,12 @@ AST Metrics - Test Quality
             <div class="meter-fill {% if tq.TraceabilityPct >= 70 %}sev-good{% elif tq.TraceabilityPct >= 40 %}sev-warn{% else %}sev-bad{% endif %}"
                 style="width:{{ tq.TraceabilityPct|floatformat:0 }}%"></div>
         </div>
-        <div class="stat-tile-target">target ≥ 70% · {{ matched }} of {{ tq.NbProdClasses }}</div>
+        <div class="stat-tile-target">{{ tr("report.html.testquality.target_70")|safe }} &middot; {{ matched }} {{ tr("report.html.testquality.of")|safe }} {{ tq.NbProdClasses }}</div>
     </div>
 
     <div class="stat-tile animate-fade-in-up stagger-3">
         <div class="stat-tile-label">
-            <span>Test files</span>
+            <span>{{ tr("report.html.msg.test_files")|safe }}</span>
             <span class="dot sev-none"></span>
         </div>
         <div class="stat-tile-value">{{ tq.NbTestFiles }}</div>
@@ -152,26 +149,25 @@ AST Metrics - Test Quality
             <div class="meter-fill sev-none" style="width:{{ tq.NbTestFiles * 100 / tq.NbProdFiles }}%"></div>
         </div>
         {% endif %}
-        <div class="stat-tile-target">alongside {{ tq.NbProdFiles }} application
-            file{{ tq.NbProdFiles|pluralize }}</div>
+        <div class="stat-tile-target">{{ tr("report.html.testquality.alongside")|safe }} {{ tq.NbProdFiles }} {% if tq.NbProdFiles != 1 %}{{ tr("report.html.testquality.application_files_many")|safe }}{% else %}{{ tr("report.html.testquality.application_file")|safe }}{% endif %}</div>
     </div>
 
     {% if tq.GodTests %}
     <div class="stat-tile animate-fade-in-up stagger-4">
         <div class="stat-tile-label">
-            <span>Tests touching too much</span>
+            <span>{{ tr("report.html.msg.tests_touching_too_much")|safe }}</span>
             <span class="dot sev-bad"></span>
         </div>
         <div class="stat-tile-value">{{ tq.GodTests|length }}</div>
         <div class="meter">
             <div class="meter-fill sev-bad" style="width:{{ tq.GodTests|length * 100 / tq.NbTestFiles }}%"></div>
         </div>
-        <div class="stat-tile-target">target 0 · each touches 5 structures or more</div>
+        <div class="stat-tile-target">{{ tr("report.html.testquality.target_zero_god")|safe }}</div>
     </div>
     {% else %}
     <div class="stat-tile animate-fade-in-up stagger-4">
         <div class="stat-tile-label">
-            <span>Structures no test reaches</span>
+            <span>{{ tr("report.html.msg.structures_no_test_reaches")|safe }}</span>
             {% if tq.NbProdClasses == matched %}<span class="dot sev-good"></span>{% else %}<span class="dot sev-bad"></span>{% endif %}
         </div>
         <div class="stat-tile-value">{{ tq.NbProdClasses - matched }}</div>
@@ -181,7 +177,7 @@ AST Metrics - Test Quality
                 style="width:{{ (tq.NbProdClasses - matched) * 100 / tq.NbProdClasses }}%"></div>
         </div>
         {% endif %}
-        <div class="stat-tile-target">target 0 · out of {{ tq.NbProdClasses }} structures</div>
+        <div class="stat-tile-target">{{ tr("report.html.testquality.target_zero_out_of")|safe }} {{ tq.NbProdClasses }} {{ tr("report.html.testquality.target_zero_structures")|safe }}</div>
     </div>
     {% endif %}
 </div>
@@ -191,9 +187,8 @@ AST Metrics - Test Quality
 <div class="soft-card mt-6 animate-fade-in-up stagger-2">
     <div class="flex items-start justify-between gap-4 mb-4">
         <div>
-            <h2 class="card-title">How focused your tests are</h2>
-            <p class="card-sub">Each bar counts test files by their isolation score. Bars on the right are tests that
-                stay on one or two structures; bars on the left touch a large part of the application at once.</p>
+            <h2 class="card-title">{{ tr("report.html.msg.how_focused_your_tests_are")|safe }}</h2>
+            <p class="card-sub">{{ tr("report.html.msg.each_bar_counts_test_files_by_their_isolation_sc")|safe }}</p>
         </div>
     </div>
     <div id="isolation-histogram" style="height: 220px;"></div>
@@ -204,19 +199,18 @@ AST Metrics - Test Quality
 <div class="soft-card mt-6 animate-fade-in-up stagger-3">
     <div class="flex items-start justify-between gap-4 mb-4">
         <div>
-            <h2 class="card-title">Tests that touch too much</h2>
-            <p class="card-sub">These test files exercise five structures or more. They break for reasons that have
-                nothing to do with what they check, and when they go red you can't tell which structure is at fault.</p>
+            <h2 class="card-title">{{ tr("report.html.msg.tests_that_touch_too_much")|safe }}</h2>
+            <p class="card-sub">{{ tr("report.html.msg.these_test_files_exercise_five_structures_or_mor")|safe }}</p>
         </div>
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse sortable">
             <thead>
                 <tr class="text-xs text-gray-800 border-b border-gray-100">
-                    <th class="py-2 font-medium">Test file</th>
-                    <th class="py-2 font-medium text-right" data-sort-method="number">Structures touched</th>
-                    <th class="py-2 font-medium text-right" data-sort-method="number">Isolation</th>
-                    <th class="py-2 font-medium text-right">Verdict</th>
+                    <th class="py-2 font-medium">{{ tr("report.html.msg.test_file")|safe }}</th>
+                    <th class="py-2 font-medium text-right" data-sort-method="number">{{ tr("report.html.msg.structures_touched")|safe }}</th>
+                    <th class="py-2 font-medium text-right" data-sort-method="number">{{ tr("report.html.msg.isolation")|safe }}</th>
+                    <th class="py-2 font-medium text-right">{{ tr("report.html.msg.verdict")|safe }}</th>
                 </tr>
             </thead>
             <tbody class="text-sm text-gray-600">
@@ -229,7 +223,7 @@ AST Metrics - Test Quality
                     <td class="py-2 text-right font-mono">{{ test.IsolationScore|floatformat:0 }}</td>
                     <td class="py-2 text-right">
                         <span class="text-xs px-2 py-0.5 rounded-full font-medium {% if test.IsolationScore >= 80 %}bg-green-100 text-green-700{% elif test.IsolationScore >= 50 %}bg-amber-100 text-amber-700{% else %}bg-red-100 text-red-700{% endif %}">
-                            {{ test.IsolationLabel }}
+                            {% if test.IsolationLabel == "Isolated" %}{{ tr("report.summary.isolation.isolated")|safe }}{% elif test.IsolationLabel == "Semi-isolated" %}{{ tr("report.summary.isolation.semi_isolated")|safe }}{% else %}{{ tr("report.summary.isolation.coupled")|safe }}{% endif %}
                         </span>
                     </td>
                 </tr>
@@ -244,21 +238,19 @@ AST Metrics - Test Quality
 <div class="soft-card mt-6 animate-fade-in-up stagger-4">
     <div class="flex items-start justify-between gap-4 mb-4">
         <div>
-            <h2 class="card-title">Code no test reaches</h2>
-            <p class="card-sub">No test touches these structures. The more complex and the more connected one is, the
-                more a change there can break something else without anything turning red. Sorted by untested surface:
-                complexity multiplied by the number of connections.</p>
+            <h2 class="card-title">{{ tr("report.html.msg.code_no_test_reaches")|safe }}</h2>
+            <p class="card-sub">{{ tr("report.html.msg.no_test_touches_these_structures_the_more_comple")|safe }}</p>
         </div>
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse sortable">
             <thead>
                 <tr class="text-xs text-gray-800 border-b border-gray-100">
-                    <th class="py-2 font-medium">Structure</th>
-                    <th class="py-2 font-medium">File</th>
-                    <th class="py-2 font-medium text-right" data-sort-method="number">Complexity</th>
-                    <th class="py-2 font-medium text-right" data-sort-method="number">Used by</th>
-                    <th class="py-2 font-medium text-right" data-sort-method="number">Untested surface</th>
+                    <th class="py-2 font-medium">{{ tr("report.html.msg.structure")|safe }}</th>
+                    <th class="py-2 font-medium">{{ tr("report.html.msg.file")|safe }}</th>
+                    <th class="py-2 font-medium text-right" data-sort-method="number">{{ tr("report.html.msg.complexity")|safe }}</th>
+                    <th class="py-2 font-medium text-right" data-sort-method="number">{{ tr("report.html.msg.used_by")|safe }}</th>
+                    <th class="py-2 font-medium text-right" data-sort-method="number">{{ tr("report.html.msg.untested_surface")|safe }}</th>
                 </tr>
             </thead>
             <tbody class="text-sm text-gray-600">
@@ -287,22 +279,21 @@ AST Metrics - Test Quality
     <div class="flex flex-wrap items-start justify-between gap-8">
         <div class="min-w-0">
             <span class="level-pill mb-5">
-                <span class="dot sev-none"></span> Nothing to measure
+                <span class="dot sev-none"></span> {{ tr("report.html.msg.nothing_to_measure")|safe }}
             </span>
             <h1 class="verdict-title">
-                No test file detected.<br>
-                <span class="verdict-muted">Nothing here can tell you whether this code works.</span>
+                {{ tr("report.html.msg.no_test_file_detected")|safe }}<br>
+                <span class="verdict-muted">{{ tr("report.html.msg.nothing_here_can_tell_you_whether_this_code_work")|safe }}</span>
             </h1>
             <p class="verdict-lead mt-4">
                 {% if currentView.TestQuality %}
-                AST Metrics scanned <strong>{{ currentView.TestQuality.NbProdFiles }}
-                    file{{ currentView.TestQuality.NbProdFiles|pluralize }}</strong> and recognised no test among them.
+                {{ tr("report.html.testquality.no_tests_scanned")|safe }} <strong>{{ currentView.TestQuality.NbProdFiles }}
+                    {% if currentView.TestQuality.NbProdFiles != 1 %}{{ tr("report.html.testquality.application_files_many")|safe }}{% else %}{{ tr("report.html.testquality.application_file")|safe }}{% endif %}</strong> {{ tr("report.html.testquality.no_tests_and_recognised")|safe }}
                 {% else %}
-                AST Metrics recognised no test file in the analysed sources.
+                {{ tr("report.html.testquality.no_tests_recognised")|safe }}
                 {% endif %}
-                Test files are identified from the usual naming conventions of each language, so a project that names
-                them differently will show up empty here
-                <span tabindex="0" data-tip="Files are treated as tests when their path or name follows the language's usual convention, such as _test.go, test_*.py or *Test.php." class="text-gray-300 text-xs">ⓘ</span>.
+                {{ tr("report.html.testquality.no_tests_naming")|safe }}
+                <span tabindex="0" data-tip="{{ tr("report.html.msg.files_are_treated_as_tests_when_their_path_or_na")|safe }}" class="text-gray-300 text-xs">?</span>.
             </p>
         </div>
     </div>
@@ -357,7 +348,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .attr('text-anchor', 'middle')
         .style('font-size', '10px')
         .style('fill', '#94a3b8')
-        .text('isolation score');
+        .text(t('report.html.js.testquality.isolation_score'));
 
     svg.append('g')
         .call(d3.axisLeft(y).ticks(5))

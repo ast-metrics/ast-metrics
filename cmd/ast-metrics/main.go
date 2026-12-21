@@ -140,6 +140,18 @@ func isTerminalOutput() bool {
 	return osterm.IsTerminal(int(os.Stdout.Fd()))
 }
 
+// applyLanguageFlag resolves the report language: the --lang option wins over
+// the configuration file, and English is the default.
+func applyLanguageFlag(c *ucli.Command, cfg *configuration.Configuration) {
+	if cfg == nil {
+		return
+	}
+	if lang := c.String("lang"); lang != "" {
+		cfg.Language = lang
+	}
+	cfg.NormalizeLanguage()
+}
+
 func main() {
 
 	logrus.SetLevel(logrus.TraceLevel)
@@ -192,6 +204,11 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 			&ucli.BoolFlag{
 				Name:  "non-interactive",
 				Usage: "Deprecated: plain output is the default now, this flag only forces it",
+			},
+			&ucli.StringFlag{
+				Name:    "lang",
+				Aliases: []string{"language"},
+				Usage:   "Language of the human-readable reports (en, zh-CN)",
 			},
 		},
 		Before: func(ctx context.Context, c *ucli.Command) (context.Context, error) {
@@ -469,6 +486,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					if err != nil {
 						cli.PrintError("Cannot load configuration file: " + err.Error())
 					}
+					applyLanguageFlag(c, config)
 
 					// If no configuration file is found, we ask the user to select a file or take it from arguments
 
@@ -722,6 +740,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					if err != nil {
 						cli.PrintError("Cannot load configuration file: " + err.Error())
 					}
+					applyLanguageFlag(c, cfg)
 					// report sarif flag
 					if c.String("report-sarif") != "" {
 						cfg.Reports.Sarif = c.String("report-sarif")
@@ -808,6 +827,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					if err != nil {
 						cli.PrintError("Cannot load configuration file: " + err.Error())
 					}
+					applyLanguageFlag(c, cfg)
 					// Paths from args, then configuration file, then current directory
 					pathsSlice := []string{}
 					for i := 0; i < c.Args().Len(); i++ {
@@ -886,6 +906,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					if err != nil {
 						cli.PrintError("Cannot load configuration file: " + err.Error())
 					}
+					applyLanguageFlag(c, cfg)
 					// Paths from args, then configuration file, then current directory.
 					// Always resolved to absolute paths so file paths reported by rules
 					// (and matched against a baseline or exclude patterns) are consistent
@@ -1014,6 +1035,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					if err != nil {
 						cli.PrintError("Cannot load configuration file: " + err.Error())
 					}
+					applyLanguageFlag(c, cfg)
 					// Paths from args, then configuration file, then current directory
 					pathsSlice := []string{}
 					for i := 0; i < c.Args().Len(); i++ {
@@ -1109,6 +1131,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					if err != nil {
 						cli.PrintError("Cannot load configuration file: " + err.Error())
 					}
+					applyLanguageFlag(c, cfg)
 					// The library first, then the paths: from args, then the
 					// configuration file, then the current directory
 					pathsSlice := c.Args().Slice()[1:]
@@ -1238,6 +1261,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					if err != nil {
 						logrus.Warn("Cannot load configuration file: " + err.Error())
 					}
+					applyLanguageFlag(c, config)
 
 					// Paths from args
 					paths := c.Args()

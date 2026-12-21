@@ -30,10 +30,13 @@ func (d *TooManyEfferentCouplingDetector) Detect(file *pb.File) []RiskItem {
 				sev = 0.85
 			}
 			items = append(items, RiskItem{
-				ID:       d.Name(),
-				Title:    "Excessive efferent coupling",
-				Severity: sev,
-				Details:  fmt.Sprintf("Class %s depends on %d other classes", cls.Name.GetQualified(), ef),
+				ID:            d.Name(),
+				Title:         "Excessive efferent coupling",
+				Severity:      sev,
+				Details:       fmt.Sprintf("Class %s depends on %d other classes", cls.Name.GetQualified(), ef),
+				TitleKey:      "report.risk.efferent.title",
+				DetailsKey:    "report.risk.efferent.details",
+				DetailsParams: map[string]any{"class": cls.Name.GetQualified(), "count": ef},
 			})
 		}
 	}

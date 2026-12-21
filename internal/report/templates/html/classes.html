@@ -1,11 +1,11 @@
 {% extends "layout.html" %}
 
 {% block title %}
-Classes
+{{ tr("report.html.msg.classes")|safe }}
 {% endblock %}
 
 {% block pageTitle %}
-AST Metrics - Classes
+AST Metrics - {{ tr("report.html.msg.classes")|safe }}
 {% endblock %}
 
 {% block content %}
@@ -57,8 +57,7 @@ AST Metrics - Classes
     <div class="flex flex-wrap items-start justify-between gap-8">
       <div class="min-w-0">
         <p class="page-kicker mb-3">
-          {{ scopeLabel|upper }} ·
-          CLASSES AND STRUCTS
+          {{ scopeLabel|upper }} · {{ tr("report.html.classes.kicker")|safe }}
         </p>
         <h1 class="verdict-title">
           <span x-text="verdictTitle"></span><br>
@@ -69,15 +68,15 @@ AST Metrics - Classes
       <div class="kpi-strip kpi-strip--divided shrink-0">
         <div>
           <div class="kpi-value" x-text="stats.total"></div>
-          <div class="kpi-label">classes</div>
+          <div class="kpi-label">{{ tr("report.html.msg.classes_3")|safe }}</div>
         </div>
         <div>
           <div class="kpi-value" :class="stats.below > 0 ? 'text-warn' : ''" x-text="stats.below"></div>
-          <div class="kpi-label" tabindex="0" data-tip="Classes whose Maintainability Index is under 85, the value below which changes start to hurt.">below&nbsp;the&nbsp;target ⓘ</div>
+          <div class="kpi-label" tabindex="0" data-tip="{{ tr("report.html.msg.classes_whose_maintainability_index_is_under_85_")|safe }}">{{ tr("report.html.classes.below_target")|safe }} &#9432;</div>
         </div>
         <div>
           <div class="kpi-value" :class="stats.uncohesive > 0 ? 'text-warn' : ''" x-text="stats.uncohesive"></div>
-          <div class="kpi-label" tabindex="0" data-tip="Classes with LCOM4 above 1: their methods form several unrelated groups, a sign that two concepts share one class.">with&nbsp;split&nbsp;duties ⓘ</div>
+          <div class="kpi-label" tabindex="0" data-tip="{{ tr("report.html.msg.classes_with_lcom4_above_1_their_methods_form_se")|safe }}">{{ tr("report.html.classes.split_duties")|safe }} &#9432;</div>
         </div>
       </div>
     </div>
@@ -92,8 +91,8 @@ AST Metrics - Classes
         class="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2">
         <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
       </svg>
-      <input type="search" x-model.debounce.200ms="query" placeholder="Search a class or a file..."
-        aria-label="Search a class or a file"
+      <input type="search" x-model.debounce.200ms="query" placeholder="{{ tr("report.html.msg.search_a_class_or_a_file")|safe }}"
+        aria-label="{{ tr("report.html.msg.search_a_class_or_a_file_2")|safe }}"
         class="w-full bg-white border border-gray-200 rounded-full pl-9 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
@@ -107,9 +106,9 @@ AST Metrics - Classes
     </div>
     <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-gray-500">
       <input type="checkbox" x-model="includeTests" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-      Include test classes
+      {{ tr("report.html.msg.include_test_classes")|safe }}
     </label>
-    <span class="text-xs text-gray-500 ml-auto" x-text="filtered.length + ' shown'"></span>
+    <span class="text-xs text-gray-500 ml-auto" x-text="t('report.html.js.classes.shown', { n: filtered.length })"></span>
   </div>
 
   <!-- Table -->
@@ -120,7 +119,7 @@ AST Metrics - Classes
           <tr class="border-b border-gray-200">
             <th class="px-3 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide col-sort"
               :aria-sort="ariaSort('name')" @click="sortBy('name')" scope="col">
-              Class <span class="sort-arrow" x-text="arrow('name')"></span>
+              {{ tr("report.html.msg.class")|safe }} <span class="sort-arrow" x-text="arrow('name')"></span>
             </th>
             <template x-for="col in metricColumns" :key="col.key">
               <th class="px-3 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wide col-sort"
@@ -136,21 +135,21 @@ AST Metrics - Classes
             <tr>
               <td :colspan="metricColumns.length + 1" class="px-4 py-12 text-center text-gray-500 text-sm">
                 <template x-if="rows.length === 0">
-                  <span>No classes or structs were found in the analyzed code.</span>
+                  <span>{{ tr("report.html.msg.no_classes_or_structs_were_found_in_the_analyzed")|safe }}</span>
                 </template>
                 <template x-if="rows.length > 0">
-                  <span>No class matches the current filters.</span>
+                  <span>{{ tr("report.html.msg.no_class_matches_the_current_filters")|safe }}</span>
                 </template>
               </td>
             </tr>
           </template>
           <template x-for="r in paged" :key="r.id">
             <tr class="table-row" @click="openDetail(r)" @keydown.enter="openDetail(r)" tabindex="0"
-              :aria-label="'View details of ' + r.name">
+              :aria-label="t('report.html.js.classes.view_details', { name: r.name })">
               <td class="px-3 py-3">
                 <div class="font-medium text-gray-900 flex items-center gap-2">
                   <span x-text="r.shortName"></span>
-                  <span x-show="r.isTest" class="px-1.5 py-0.5 rounded bg-violet-50 text-violet-600 text-[10px] font-medium uppercase">test</span>
+                  <span x-show="r.isTest" class="px-1.5 py-0.5 rounded bg-violet-50 text-violet-600 text-[10px] font-medium uppercase">{{ tr("report.html.msg.test")|safe }}</span>
                 </div>
                 <div class="text-xs text-gray-500 truncate max-w-[320px]" x-text="r.file" :title="r.filePath"></div>
               </td>
@@ -175,12 +174,12 @@ AST Metrics - Classes
     <!-- Pagination -->
     <div class="flex items-center justify-between mt-4 pt-4 border-t border-gray-100" x-show="filtered.length > pageSize">
       <span class="text-xs text-gray-500"
-        x-text="`Showing ${page * pageSize + 1}-${Math.min((page + 1) * pageSize, filtered.length)} of ${filtered.length}`"></span>
+        x-text="t('report.html.js.classes.showing_range', { from: page * pageSize + 1, to: Math.min((page + 1) * pageSize, filtered.length), total: filtered.length })"></span>
       <div class="flex items-center gap-2">
         <button class="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          :disabled="page === 0" @click="page--">Previous</button>
+          :disabled="page === 0" @click="page--">{{ tr("report.html.msg.previous")|safe }}</button>
         <button class="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          :disabled="(page + 1) * pageSize >= filtered.length" @click="page++">Next</button>
+          :disabled="(page + 1) * pageSize >= filtered.length" @click="page++">{{ tr("report.html.msg.next")|safe }}</button>
       </div>
     </div>
   </div>
@@ -188,7 +187,7 @@ AST Metrics - Classes
   <!-- Detail slide-over -->
   <div x-show="detail" x-cloak>
     <div class="fixed inset-0 bg-black/30 z-50" style="backdrop-filter: blur(2px);" @click="detail = null"></div>
-    <div class="slide-over" role="dialog" aria-modal="true" :aria-label="'Details of ' + (detail?.name || '')"
+    <div class="slide-over" role="dialog" aria-modal="true" :aria-label="t('report.html.js.classes.details_of', { name: detail?.name || '' })"
       @keydown.escape.window="detail = null"
       x-transition:enter="transition ease-out duration-200"
       x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
@@ -204,11 +203,11 @@ AST Metrics - Classes
                 <p class="card-sub break-words" x-text="detail.name"></p>
                 <p class="text-xs text-gray-500 mt-2 flex items-center gap-2 flex-wrap">
                   <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600" x-text="detail.language"></span>
-                  <span x-show="detail.isTest" class="px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 uppercase text-[10px] font-medium">test</span>
+                  <span x-show="detail.isTest" class="px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 uppercase text-[10px] font-medium">{{ tr("report.html.msg.test")|safe }}</span>
                   <span x-text="detail.file"></span>
                 </p>
               </div>
-              <button @click="detail = null" aria-label="Close details"
+              <button @click="detail = null" aria-label="{{ tr("report.html.msg.close_details")|safe }}"
                 class="shrink-0 text-gray-500 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -217,7 +216,7 @@ AST Metrics - Classes
             </div>
             <a :href="explorerUrl + '?file=' + detail.pathHash"
               class="inline-flex items-center gap-1.5 mt-4 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">
-              Open file in explorer
+              {{ tr("report.html.msg.open_file_in_explorer")|safe }}
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
               </svg>
@@ -237,53 +236,53 @@ AST Metrics - Classes
             <div class="grid grid-cols-3 gap-3">
               <div class="stat-tile">
                 <div class="stat-tile-label">
-                  <span>Maintainable</span>
+                  <span>{{ tr("report.html.msg.maintainable")|safe }}</span>
                   <span class="dot" :class="'sev-' + dotLevel(miLevel(detail.mi))"></span>
                 </div>
                 <div class="stat-tile-value" :class="textClass(miLevel(detail.mi))" x-text="fmt(detail.mi, 0)"></div>
                 <div class="meter"><div class="meter-fill" :class="'sev-' + dotLevel(miLevel(detail.mi))"
                   :style="`width: ${Math.max(0, Math.min(128, detail.mi || 0)) / 128 * 100}%`"></div></div>
-                <div class="stat-tile-target">MI, target &ge; 85</div>
+                <div class="stat-tile-target">{{ tr("report.html.msg.mi_target_85")|safe }}</div>
               </div>
               <div class="stat-tile">
                 <div class="stat-tile-label">
-                  <span>Branching</span>
+                  <span>{{ tr("report.html.msg.branching")|safe }}</span>
                   <span class="dot" :class="'sev-' + dotLevel(ccClassLevel(detail.cc))"></span>
                 </div>
                 <div class="stat-tile-value" :class="textClass(ccClassLevel(detail.cc))" x-text="fmt(detail.cc, 0)"></div>
                 <div class="meter"><div class="meter-fill" :class="'sev-' + dotLevel(ccClassLevel(detail.cc))"
                   :style="`width: ${Math.max(0, Math.min(100, (detail.cc || 0) / 60 * 100))}%`"></div></div>
-                <div class="stat-tile-target">paths, keep under 20</div>
+                <div class="stat-tile-target">{{ tr("report.html.msg.paths_keep_under_20")|safe }}</div>
               </div>
               <div class="stat-tile">
                 <div class="stat-tile-label">
-                  <span>Focus</span>
+                  <span>{{ tr("report.html.msg.focus")|safe }}</span>
                   <span class="dot" :class="'sev-' + dotLevel(lcomLevel(detail.lcom4))"></span>
                 </div>
                 <div class="stat-tile-value" :class="textClass(lcomLevel(detail.lcom4))" x-text="fmt(detail.lcom4, 0)"></div>
                 <div class="meter"><div class="meter-fill" :class="'sev-' + dotLevel(lcomLevel(detail.lcom4))"
                   :style="`width: ${Math.max(0, Math.min(100, (detail.lcom4 || 0) / 5 * 100))}%`"></div></div>
-                <div class="stat-tile-target">LCOM4, 1 is ideal</div>
+                <div class="stat-tile-target">{{ tr("report.html.msg.lcom4_1_is_ideal")|safe }}</div>
               </div>
             </div>
 
             <!-- Maintainability -->
             <div>
-              <h3 class="section-title mb-1">Ease of maintenance</h3>
+              <h3 class="section-title mb-1">{{ tr("report.html.msg.ease_of_maintenance")|safe }}</h3>
               <div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Index
-                    <span tabindex="0" data-tip="Composite of Halstead volume, cyclomatic complexity and lines of code. Higher is better (max 128)." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.index")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.composite_of_halstead_volume_cyclomatic_complexi")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.mi, 1)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Without comments
-                    <span tabindex="0" data-tip="Same index computed while ignoring comments. A large gap with the main index means readability relies heavily on comments." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.without_comments")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.same_index_computed_while_ignoring_comments_a_la")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.miNoComments, 1)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Comment weight
-                    <span tabindex="0" data-tip="Contribution of comments to the Maintainability Index. Higher means comments help more." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.comment_weight")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.contribution_of_comments_to_the_maintainability_")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.commentWeight, 1)"></span>
                 </div>
               </div>
@@ -291,25 +290,25 @@ AST Metrics - Classes
 
             <!-- Size -->
             <div>
-              <h3 class="section-title mb-1">How much code</h3>
+              <h3 class="section-title mb-1">{{ tr("report.html.msg.how_much_code")|safe }}</h3>
               <div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Lines of code (LOC)
-                    <span tabindex="0" data-tip="Physical lines, including comments and blank lines." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.lines_of_code_loc")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.physical_lines_including_comments_and_blank_line")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.loc, 0)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Logical lines (LLOC)
-                    <span tabindex="0" data-tip="Statement lines only: the real amount of executable code." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.logical_lines_lloc")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.statement_lines_only_the_real_amount_of_executab")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.lloc, 0)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Comment lines (CLOC)
-                    <span tabindex="0" data-tip="Lines of comments." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.comment_lines_cloc")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.lines_of_comments")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.cloc, 0)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1">Methods</span>
+                  <span class="row-name flex-1">{{ tr("report.html.msg.methods")|safe }}</span>
                   <span class="row-value" x-text="fmt(detail.methods, 0)"></span>
                 </div>
               </div>
@@ -317,21 +316,21 @@ AST Metrics - Classes
 
             <!-- Coupling -->
             <div>
-              <h3 class="section-title mb-1">Links with the rest of the code</h3>
+              <h3 class="section-title mb-1">{{ tr("report.html.msg.links_with_the_rest_of_the_code")|safe }}</h3>
               <div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Depended upon by (Ca)
-                    <span tabindex="0" data-tip="Afferent coupling: how many other components depend on this class. High Ca means changes here ripple through the codebase." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.depended_upon_by_ca")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.afferent_coupling_how_many_other_components_depe")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.ca, 0)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Depends on (Ce)
-                    <span tabindex="0" data-tip="Efferent coupling: how many other components this class depends on. High Ce makes the class fragile to external changes." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.depends_on_ce")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.efferent_coupling_how_many_other_components_this")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.ce, 0)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Instability
-                    <span tabindex="0" data-tip="Ce / (Ce + Ca), between 0 and 1. Near 0: stable, many things depend on it. Near 1: volatile, depends on many things. Neither is wrong by itself; stable classes should also be abstract." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.instability")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.ce_ce_ca_between_0_and_1_near_0_stable_many_thin")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.instability, 2)"></span>
                 </div>
               </div>
@@ -339,42 +338,42 @@ AST Metrics - Classes
 
             <!-- Halstead -->
             <div>
-              <h3 class="section-title mb-0.5">Halstead measures</h3>
-              <p class="card-sub mb-1">Derived from the count of operators and operands. Relative indicators, not absolute truths.</p>
+              <h3 class="section-title mb-0.5">{{ tr("report.html.msg.halstead_measures")|safe }}</h3>
+              <p class="card-sub mb-1">{{ tr("report.html.msg.derived_from_the_count_of_operators_and_operands")|safe }}</p>
               <div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Vocabulary
-                    <span tabindex="0" data-tip="Number of distinct operators and operands used." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.vocabulary")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.number_of_distinct_operators_and_operands_used")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.hVocabulary, 0)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Length
-                    <span tabindex="0" data-tip="Total number of operators and operands." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.length")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.total_number_of_operators_and_operands")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.hLength, 0)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Volume
-                    <span tabindex="0" data-tip="Size of the implementation in bits: length times log2(vocabulary)." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.volume")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.size_of_the_implementation_in_bits_length_times_")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmtBig(detail.hVolume)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Difficulty
-                    <span tabindex="0" data-tip="How error-prone writing this code is, based on operator and operand reuse." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.difficulty")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.how_error_prone_writing_this_code_is_based_on_op")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.hDifficulty, 1)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Effort
-                    <span tabindex="0" data-tip="Mental effort to implement or understand: difficulty times volume." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.effort")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.mental_effort_to_implement_or_understand_difficu")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmtBig(detail.hEffort)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Time to program
-                    <span tabindex="0" data-tip="Theoretical implementation time: effort divided by 18 (Stroud number), in seconds." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.time_to_program")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.theoretical_implementation_time_effort_divided_b")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmtTime(detail.hTime)"></span>
                 </div>
                 <div class="data-row">
-                  <span class="row-name flex-1 flex items-center gap-1.5">Delivered bugs
-                    <span tabindex="0" data-tip="Theoretical number of latent defects: volume / 3000. A relative indicator to compare classes." class="text-gray-300 text-xs">ⓘ</span></span>
+                  <span class="row-name flex-1 flex items-center gap-1.5">{{ tr("report.html.msg.delivered_bugs")|safe }}
+                    <span tabindex="0" data-tip="{{ tr("report.html.msg.theoretical_number_of_latent_defects_volume_3000")|safe }}" class="text-gray-300 text-xs">ⓘ</span></span>
                   <span class="row-value" x-text="fmt(detail.bugs, 3)"></span>
                 </div>
               </div>
@@ -382,21 +381,21 @@ AST Metrics - Classes
 
             <!-- Methods -->
             <div>
-              <h3 class="section-title mb-1">Methods <span x-text="'(' + detail.methodList.length + ')'"></span></h3>
+              <h3 class="section-title mb-1">{{ tr("report.html.msg.methods")|safe }} <span x-text="'(' + detail.methodList.length + ')'"></span></h3>
               <template x-if="detail.methodList.length === 0">
-                <p class="text-sm text-gray-500">No method detected.</p>
+                <p class="text-sm text-gray-500">{{ tr("report.html.msg.no_method_detected")|safe }}</p>
               </template>
               <div>
                 <template x-for="m in detail.methodList" :key="m.name">
                   <div class="data-row">
                     <span class="row-name flex-1 font-mono text-xs break-all" x-text="m.name"></span>
                     <span :class="badgeClass(ccMethodLevel(m.cc))" class="px-2 py-0.5 rounded-md text-xs font-medium shrink-0 inline-flex items-center gap-1"
-                      :data-tip="'Cyclomatic complexity of this method. 1-5 simple, 6-10 moderate, 11-20 complex, above 20 very hard to test.'" tabindex="0">
+                      :data-tip="t('report.html.js.classes.method_cc_tip')" tabindex="0">
                       <span x-text="fmt(m.cc, 0)"></span>
                     </span>
                     <span x-show="m.cog !== null" :class="badgeClass(cogMethodLevel(m.cog))" class="px-2 py-0.5 rounded-md text-xs font-medium shrink-0 inline-flex items-center gap-1"
-                      :data-tip="'Cognitive complexity of this method: how hard it is to follow, nesting included. Up to 8 easy, up to 15 moderate, above 15 worth splitting.'" tabindex="0">
-                      <span x-text="'cog. ' + fmt(m.cog, 0)"></span>
+                      :data-tip="t('report.html.js.classes.method_cog_tip')" tabindex="0">
+                      <span x-text="t('report.html.js.classes.cog_prefix', { v: fmt(m.cog, 0) })"></span>
                     </span>
                   </div>
                 </template>
@@ -427,25 +426,25 @@ AST Metrics - Classes
       explorerUrl: 'explorer{{ scopeSuffix }}.html',
 
       presets: [
-        { key: 'maintainability', label: 'Least maintainable', sort: 'mi', asc: true, tip: 'Classes with the lowest Maintainability Index first.' },
-        { key: 'largest', label: 'Largest', sort: 'lloc', asc: false, tip: 'Classes with the most logical lines of code first.' },
-        { key: 'complex', label: 'Most complex', sort: 'cc', asc: false, tip: 'Classes with the highest total cyclomatic complexity first.' },
-        { key: 'cognitive', label: 'Hardest to follow', sort: 'cog', asc: false, tip: 'Classes with the highest total cognitive complexity first: the ones that take the most effort to read.' },
-        { key: 'cohesion', label: 'Least cohesive', sort: 'lcom4', asc: false, tip: 'Classes with the highest LCOM4 first: they group unrelated responsibilities.' },
-        { key: 'coupled', label: 'Most depended upon', sort: 'ca', asc: false, tip: 'Classes with the highest afferent coupling first: changing them has the widest impact.' },
-        { key: 'buggy', label: 'Most bug-prone', sort: 'bugs', asc: false, tip: 'Classes with the highest theoretical bug count (Halstead) first.' },
+        { key: 'maintainability', label: t('report.html.js.classes.preset_maintainability_label'), sort: 'mi', asc: true, tip: t('report.html.js.classes.preset_maintainability_tip') },
+        { key: 'largest', label: t('report.html.js.classes.preset_largest_label'), sort: 'lloc', asc: false, tip: t('report.html.js.classes.preset_largest_tip') },
+        { key: 'complex', label: t('report.html.js.classes.preset_complex_label'), sort: 'cc', asc: false, tip: t('report.html.js.classes.preset_complex_tip') },
+        { key: 'cognitive', label: t('report.html.js.classes.preset_cognitive_label'), sort: 'cog', asc: false, tip: t('report.html.js.classes.preset_cognitive_tip') },
+        { key: 'cohesion', label: t('report.html.js.classes.preset_cohesion_label'), sort: 'lcom4', asc: false, tip: t('report.html.js.classes.preset_cohesion_tip') },
+        { key: 'coupled', label: t('report.html.js.classes.preset_coupled_label'), sort: 'ca', asc: false, tip: t('report.html.js.classes.preset_coupled_tip') },
+        { key: 'buggy', label: t('report.html.js.classes.preset_buggy_label'), sort: 'bugs', asc: false, tip: t('report.html.js.classes.preset_buggy_tip') },
       ],
 
       metricColumns: [
-        { key: 'mi', label: 'MI', tip: 'Maintainability Index (0-128). Higher is better: aim for 85 or more, below 65 is a refactoring candidate.' },
-        { key: 'cc', label: 'Cyclo.', tip: 'Cyclomatic complexity of the whole class (sum over methods). Above 20 gets hard to test, above 50 the class likely does too much.' },
-        { key: 'cog', label: 'Cogn.', tip: 'Cognitive complexity of the whole class (sum over methods): how hard it is to follow, nesting included.' },
-        { key: 'lcom4', label: 'LCOM4', tip: 'Cohesion: number of unrelated method groups. 1 is ideal; 2 or more suggests the class could be split.' },
-        { key: 'ca', label: 'Ca', tip: 'Afferent coupling: number of components depending on this class. Open a class to see its instability.' },
-        { key: 'ce', label: 'Ce', tip: 'Efferent coupling: number of components this class depends on.' },
-        { key: 'lloc', label: 'LLOC', tip: 'Logical lines of code: statement lines only.' },
-        { key: 'methods', label: 'Methods', tip: 'Number of methods in the class.' },
-        { key: 'bugs', label: 'Bugs', tip: 'Halstead delivered bugs: theoretical latent defects, useful to compare classes with each other.' },
+        { key: 'mi', label: 'MI', tip: t('report.html.js.classes.col_mi_tip') },
+        { key: 'cc', label: t('report.html.js.classes.col_cc_label'), tip: t('report.html.js.classes.col_cc_tip') },
+        { key: 'cog', label: t('report.html.js.classes.col_cog_label'), tip: t('report.html.js.classes.col_cog_tip') },
+        { key: 'lcom4', label: 'LCOM4', tip: t('report.html.js.classes.col_lcom4_tip') },
+        { key: 'ca', label: 'Ca', tip: t('report.html.js.classes.col_ca_tip') },
+        { key: 'ce', label: 'Ce', tip: t('report.html.js.classes.col_ce_tip') },
+        { key: 'lloc', label: t('report.html.js.classes.col_lloc_label'), tip: t('report.html.js.classes.col_lloc_tip') },
+        { key: 'methods', label: t('report.html.msg.methods'), tip: t('report.html.js.classes.col_methods_tip') },
+        { key: 'bugs', label: t('report.html.js.classes.col_bugs_label'), tip: t('report.html.js.classes.col_bugs_tip') },
       ],
 
       init() {
@@ -461,7 +460,7 @@ AST Metrics - Classes
             const coup = a.coupling || {};
             const coh = a.classCohesion || {};
             const methodsRaw = c?.stmts?.stmtFunction || [];
-            const name = c?.name?.qualified || c?.name?.short || '(anonymous)';
+            const name = c?.name?.qualified || c?.name?.short || t('report.html.js.classes.anonymous');
             out.push({
               id: id++,
               name: name,
@@ -506,20 +505,16 @@ AST Metrics - Classes
 
         function num(v) { return (typeof v === 'number' && !Number.isNaN(v)) ? v : null; }
 
-        // A link can ask for a given quick view, e.g. classes.html?view=cohesion
-        // from the dashboard summary.
         try {
           const asked = new URLSearchParams(window.location.search).get('view');
           const preset = asked && this.presets.find(p => p.key === asked);
           if (preset) this.applyPreset(preset);
         } catch (e) { /* no query string support, keep the default view */ }
 
-        // Reset pagination whenever filters change
         this.$watch('query', () => { this.page = 0; });
         this.$watch('includeTests', () => { this.page = 0; });
       },
 
-      // Everything the page currently talks about, search excluded
       get scope() {
         return this.includeTests ? this.rows : this.rows.filter(r => !r.isTest);
       },
@@ -533,7 +528,6 @@ AST Metrics - Classes
         return list.slice().sort((a, b) => {
           if (key === 'name') return a.name.localeCompare(b.name) * dir;
           const va = a[key], vb = b[key];
-          // null values always sink to the bottom, whatever the direction
           if (va === null && vb === null) return 0;
           if (va === null) return 1;
           if (vb === null) return -1;
@@ -545,7 +539,16 @@ AST Metrics - Classes
         return this.filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize);
       },
 
-      // --- verdict ---------------------------------------------------------
+      isChinese() {
+        return String(((window.__AST_I18N__ || {}).lang || '')).toLowerCase().indexOf('zh') === 0;
+      },
+
+      finish(text) {
+        if (!text) return '';
+        if (this.isChinese()) return text + '。';
+        return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+      },
+
       get stats() {
         let below = 0, uncohesive = 0, split = 0, complex = 0, worst = null;
         const list = this.scope;
@@ -561,46 +564,45 @@ AST Metrics - Classes
 
       get verdictTitle() {
         const s = this.stats;
-        if (s.total === 0) return 'No class to look at here.';
-        if (s.below === 0 && s.uncohesive === 0) return 'Your classes are consistently healthy.';
-        if (s.below === 0) return `${s.total} classes, and none of them is hard to maintain.`;
-        if (s.below > s.total / 2) return `Most of your ${s.total} classes are hard to maintain.`;
-        return `${s.total} classes, and ${s.below} of them carry the weight.`;
+        if (s.total === 0) return t('report.html.js.classes.verdict_title_none');
+        if (s.below === 0 && s.uncohesive === 0) return t('report.html.js.classes.verdict_title_healthy');
+        if (s.below === 0) return t('report.html.js.classes.verdict_title_no_below', { total: s.total });
+        if (s.below > s.total / 2) return t('report.html.js.classes.verdict_title_most', { total: s.total });
+        return t('report.html.js.classes.verdict_title_weighted', { total: s.total, below: s.below });
       },
 
       get verdictSubtitle() {
         const s = this.stats;
-        if (s.total === 0) return 'The analyzer found no class or struct in this scope.';
-        if (s.below === 0 && s.uncohesive === 0) return 'Nothing here needs a second look.';
-        if (s.below === 0) return `${s.uncohesive} still mix unrelated responsibilities.`;
+        if (s.total === 0) return t('report.html.js.classes.verdict_subtitle_found_none');
+        if (s.below === 0 && s.uncohesive === 0) return t('report.html.js.classes.verdict_subtitle_healthy');
+        if (s.below === 0) return t('report.html.js.classes.verdict_subtitle_mix', { n: s.uncohesive });
         if (s.below > s.total / 2) {
           const ok = s.total - s.below;
-          return `Only ${ok} ${ok === 1 ? 'sits' : 'sit'} at or above the target of 85.`;
+          return t(ok === 1 ? 'report.html.js.classes.verdict_subtitle_only_one' : 'report.html.js.classes.verdict_subtitle_only', { ok: ok });
         }
-        return 'The rest stays inside the usual ranges.';
+        return t('report.html.js.classes.verdict_subtitle_rest');
       },
 
       get verdictLead() {
         const s = this.stats;
-        if (s.total === 0) return 'Nothing was measured: no class or struct was found in this scope.';
+        if (s.total === 0) return t('report.html.js.classes.verdict_lead_none');
         const parts = [];
         if (s.below > 0) {
-          parts.push(`<strong>${s.below} ${s.below === 1 ? 'class is' : 'classes are'}</strong> below the maintainability target of 85`);
+          parts.push(t(s.below === 1 ? 'report.html.js.classes.lead_below_one' : 'report.html.js.classes.lead_below_many', { n: s.below }));
         } else {
-          parts.push('every class is at or above the maintainability target of 85');
+          parts.push(t('report.html.js.classes.lead_every'));
         }
         if (s.split > 0) {
-          parts.push(`<strong>${s.split}</strong> ${s.split === 1 ? 'mixes' : 'mix'} more than three responsibilities`);
+          parts.push(t(s.split === 1 ? 'report.html.js.classes.lead_split_one' : 'report.html.js.classes.lead_split_many', { n: s.split }));
         } else if (s.uncohesive > 0) {
-          parts.push(`<strong>${s.uncohesive}</strong> ${s.uncohesive === 1 ? 'holds' : 'hold'} two or more unrelated groups of methods`);
+          parts.push(t(s.uncohesive === 1 ? 'report.html.js.classes.lead_uncohesive_one' : 'report.html.js.classes.lead_uncohesive_many', { n: s.uncohesive }));
         }
         if (s.complex > 0) {
-          parts.push(`<strong>${s.complex}</strong> ${s.complex === 1 ? 'goes' : 'go'} past 20 decision paths`);
+          parts.push(t(s.complex === 1 ? 'report.html.js.classes.lead_complex_one' : 'report.html.js.classes.lead_complex_many', { n: s.complex }));
         }
-        let text = this.sentence(parts) + '.';
-        text = text.charAt(0).toUpperCase() + text.slice(1);
+        let text = this.finish(this.sentence(parts));
         if (s.worst && s.worst.mi < 85) {
-          text += ` The hardest one to work with is <code class="ident">${this.esc(s.worst.shortName)}</code>, at MI <strong>${s.worst.mi.toFixed(0)}</strong>.`;
+          text += t('report.html.js.classes.lead_hardest', { name: this.esc(s.worst.shortName), mi: s.worst.mi.toFixed(0) });
         }
         return text;
       },
@@ -611,25 +613,24 @@ AST Metrics - Classes
 
       insightOf(r) {
         if (r.mi === null && r.cc === null && r.lcom4 === null) {
-          return { level: 'none', text: 'No metric could be computed for this class.' };
+          return { level: 'none', text: t('report.html.js.classes.insight_no_metric') };
         }
         const level = this.healthOf(r);
         const parts = [];
         if (r.mi !== null && r.mi < 85) {
-          parts.push(`<strong>MI ${r.mi.toFixed(0)}</strong> sits below the 85 target`);
+          parts.push(t('report.html.js.classes.insight_mi_below', { mi: r.mi.toFixed(0) }));
         }
         if (r.lcom4 !== null && r.lcom4 > 1) {
-          parts.push(`<strong>${r.lcom4} unrelated groups of methods</strong> share the class`);
+          parts.push(t('report.html.js.classes.insight_lcom', { lcom: r.lcom4 }));
         }
         if (r.cc !== null && r.cc > 20) {
-          parts.push(`its ${r.methods} methods total <strong>${r.cc} decision paths</strong>`);
+          parts.push(t('report.html.js.classes.insight_cc', { methods: r.methods, cc: r.cc }));
         }
         if (parts.length === 0) {
-          const mi = r.mi !== null ? `<strong>MI ${r.mi.toFixed(0)}</strong>` : 'No maintainability issue';
-          return { level: 'good', text: `${mi}, ${r.methods} ${r.methods === 1 ? 'method' : 'methods'}, one responsibility: this class reads as a single unit.` };
+          const mi = r.mi !== null ? t('report.html.js.classes.insight_good_mi', { mi: r.mi.toFixed(0) }) : t('report.html.js.classes.insight_no_mi');
+          return { level: 'good', text: t(r.methods === 1 ? 'report.html.js.classes.insight_good_one' : 'report.html.js.classes.insight_good_many', { mi: mi, methods: r.methods }) };
         }
-        let text = this.sentence(parts) + '.';
-        return { level: level, text: text.charAt(0).toUpperCase() + text.slice(1) };
+        return { level: level, text: this.finish(this.sentence(parts)) };
       },
 
       healthOf(r) {
@@ -641,7 +642,8 @@ AST Metrics - Classes
       sentence(parts) {
         if (parts.length === 0) return '';
         if (parts.length === 1) return parts[0];
-        return parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1];
+        const zh = this.isChinese();
+        return parts.slice(0, -1).join(zh ? '、' : ', ') + (zh ? '，并且 ' : ', and ') + parts[parts.length - 1];
       },
 
       esc(s) {
@@ -649,12 +651,10 @@ AST Metrics - Classes
           .replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       },
 
-      // sorting
       sortBy(key) {
         if (this.sortKey === key) { this.sortAsc = !this.sortAsc; }
         else {
           this.sortKey = key;
-          // metrics where "high" is the interesting value default to descending
           this.sortAsc = (key === 'name' || key === 'mi');
         }
         this.activePreset = null;
@@ -666,10 +666,9 @@ AST Metrics - Classes
         this.activePreset = p.key;
         this.page = 0;
       },
-      arrow(key) { return this.sortKey === key ? (this.sortAsc ? '↑' : '↓') : ''; },
+      arrow(key) { return this.sortKey === key ? (this.sortAsc ? '▲' : '▼') : ''; },
       ariaSort(key) { return this.sortKey === key ? (this.sortAsc ? 'ascending' : 'descending') : 'none'; },
 
-      // formatting
       fmt(v, digits) {
         if (v === null || v === undefined) return '-';
         return Number.isInteger(v) && digits === 0 ? String(v) : v.toFixed(digits);
@@ -682,40 +681,39 @@ AST Metrics - Classes
       },
       fmtTime(seconds) {
         if (seconds === null || seconds === undefined) return '-';
-        if (seconds < 60) return seconds.toFixed(0) + ' s';
-        if (seconds < 3600) return (seconds / 60).toFixed(0) + ' min';
-        if (seconds < 86400) return (seconds / 3600).toFixed(1) + ' h';
-        return (seconds / 86400).toFixed(1) + ' d';
+        if (seconds < 60) return t('report.html.js.classes.unit_sec', { v: seconds.toFixed(0) });
+        if (seconds < 3600) return t('report.html.js.classes.unit_min', { v: (seconds / 60).toFixed(0) });
+        if (seconds < 86400) return t('report.html.js.classes.unit_hour', { v: (seconds / 3600).toFixed(1) });
+        return t('report.html.js.classes.unit_day', { v: (seconds / 86400).toFixed(1) });
       },
 
-      // levels: 'good' | 'warn' | 'high' | 'bad' | 'none'
       miLevel(v) { if (v === null) return 'none'; if (v >= 85) return 'good'; if (v >= 65) return 'warn'; return 'bad'; },
       ccClassLevel(v) { if (v === null) return 'none'; if (v <= 10) return 'good'; if (v <= 20) return 'warn'; if (v <= 50) return 'high'; return 'bad'; },
       ccMethodLevel(v) { if (v === null) return 'none'; if (v <= 5) return 'good'; if (v <= 10) return 'warn'; if (v <= 20) return 'high'; return 'bad'; },
       cogMethodLevel(v) { if (v === null) return 'none'; if (v <= 8) return 'good'; if (v <= 15) return 'warn'; if (v <= 25) return 'high'; return 'bad'; },
       lcomLevel(v) { if (v === null || v === 0) return 'none'; if (v <= 1) return 'good'; if (v <= 2) return 'warn'; if (v <= 3) return 'high'; return 'bad'; },
 
-      // the shared design system knows three severities: good, warn, bad
       dotLevel(level) { return level === 'high' ? 'bad' : level; },
 
       miJudgment(v) {
-        if (v === null) return 'No maintainability data for this class.';
-        if (v >= 85) return `MI ${v.toFixed(0)}: comfortably maintainable (target is 85 or more).`;
-        if (v >= 65) return `MI ${v.toFixed(0)}: below the 85 target, keep an eye on it.`;
-        return `MI ${v.toFixed(0)}: below 65, this class is a refactoring candidate.`;
+        if (v === null) return t('report.html.js.classes.jmi_none');
+        const n = v.toFixed(0);
+        if (v >= 85) return t('report.html.js.classes.jmi_good', { v: n });
+        if (v >= 65) return t('report.html.js.classes.jmi_warn', { v: n });
+        return t('report.html.js.classes.jmi_bad', { v: n });
       },
       ccJudgment(v) {
-        if (v === null) return 'No complexity data for this class.';
-        if (v <= 10) return `Cyclomatic ${v}: simple, easy to test.`;
-        if (v <= 20) return `Cyclomatic ${v}: moderate; consider extracting logic.`;
-        if (v <= 50) return `Cyclomatic ${v}: complex; testing every path is getting hard.`;
-        return `Cyclomatic ${v}: very complex; this class probably has too many responsibilities.`;
+        if (v === null) return t('report.html.js.classes.jcc_none');
+        if (v <= 10) return t('report.html.js.classes.jcc_simple', { v: v });
+        if (v <= 20) return t('report.html.js.classes.jcc_moderate', { v: v });
+        if (v <= 50) return t('report.html.js.classes.jcc_complex', { v: v });
+        return t('report.html.js.classes.jcc_very', { v: v });
       },
       lcomJudgment(v) {
-        if (v === null || v === 0) return 'No cohesion data (class without measurable methods).';
-        if (v <= 1) return 'LCOM4 1: cohesive, the class forms a single unit.';
-        if (v <= 2) return `LCOM4 ${v}: two unrelated groups of methods; the class may hide two concepts.`;
-        return `LCOM4 ${v}: ${v} unrelated groups of methods; strong sign the class should be split.`;
+        if (v === null || v === 0) return t('report.html.js.classes.jlcom_none');
+        if (v <= 1) return t('report.html.js.classes.jlcom_one');
+        if (v <= 2) return t('report.html.js.classes.jlcom_two', { v: v });
+        return t('report.html.js.classes.jlcom_many', { v: v });
       },
 
       badgeClass(level) {

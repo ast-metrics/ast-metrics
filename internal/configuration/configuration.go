@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 	storage "github.com/ast-metrics/ast-metrics/internal/storage"
 )
 
@@ -15,6 +16,11 @@ type FileDiscoveryCache interface{}
 type Configuration struct {
 	// The path to the sources to analyze
 	SourcesToAnalyzePath []string `yaml:"sources"`
+
+	// Language is the language of the human-readable reports ("en" or "zh-CN").
+	// Empty means English. Set by the language field of the configuration file
+	// or by the --lang command line option.
+	Language string `yaml:"language,omitempty"`
 
 	// Exclude patterns (list of regular expressions. When a file matches one of these patterns, it is not analyzed)
 	ExcludePatterns []string `yaml:"exclude"`
@@ -206,6 +212,14 @@ type ConfigurationDefaultRule struct {
 // that a configuration keeping the defaults cannot alter another one.
 func defaultExcludePatterns() []string {
 	return []string{"/vendor/", "/node_modules/", "/.git/", "/.idea/", "/_ide_helper/", "/var/", "/.claude/", "/.venv/", "/__pycache__/"}
+}
+
+// Translator returns the translator for the configured report language.
+func (c *Configuration) Translator() *i18n.Translator {
+	if c == nil {
+		return i18n.Default()
+	}
+	return i18n.New(c.Language)
 }
 
 func NewConfiguration() *Configuration {

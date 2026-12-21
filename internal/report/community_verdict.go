@@ -57,15 +57,19 @@ func verdictLinks(text string, cm *analyzer.CommunityMetrics) string {
 		out = strings.ReplaceAll(out, "\x00"+string(rune('A'+i))+"\x00", link)
 	}
 	// "and N more" after the members of a cycle opens the table filtered on
-	// the communities caught in one.
-	if strings.Contains(escaped, "cycle") {
-		out = andMore.ReplaceAllString(out, `<a class="verdict-link" href="#communities" data-filter="cycle">$1</a>`)
+	// the communities caught in one. Both the English and the Chinese forms
+	// are recognized so localizing the verdict text needs no code change.
+	if strings.Contains(escaped, "cycle") || strings.Contains(escaped, "循环") {
+		out = andMore.ReplaceAllStringFunc(out, func(match string) string {
+			return `<a class="verdict-link" href="#communities" data-filter="cycle">` + match + `</a>`
+		})
 	}
 	return out
 }
 
-// andMore matches the "and N more" closing a list of names.
-var andMore = regexp.MustCompile(`\b(and \d+ more)\b`)
+// andMore matches the closing of a truncated list of names, in every
+// language the reports can be rendered in.
+var andMore = regexp.MustCompile(`\b(?:and \d+ more)\b|还有\s*\d+\s*个`)
 
 // issueOrder is the order the table's filters and pills follow, the same
 // as the findings: what is caught in a cycle first, then what has no

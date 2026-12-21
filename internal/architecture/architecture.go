@@ -15,6 +15,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/architecture/history"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/render"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/repo"
+	"github.com/ast-metrics/ast-metrics/internal/i18n"
 )
 
 // budget is how many components the map shows before it groups them.
@@ -41,6 +42,8 @@ type Options struct {
 	// Complexity gives the cognitive complexity of the files, by path from
 	// the root of the repository: with it the page tells the hotspots.
 	Complexity map[string]int
+	// Language selects the language of the architecture page (empty = en).
+	Language string
 }
 
 // Report is the architecture of a project, ready to be written.
@@ -106,10 +109,11 @@ func Read(path string, opts Options) (*Report, error) {
 	view := m.Map("", budget)
 	layers := view.Layers()
 	name := filepath.Base(r.Root)
+	tr := i18n.New(opts.Language)
 	report := &Report{Rules: render.Rules(view, layers), Stale: m.Stale, Rework: m.Rework}
 	m.Drift = Drift(r, report.Rules)
 	report.Drift = m.Drift
-	report.Lead, report.Insight, report.Size = render.Verdict(view, layers)
+	report.Lead, report.Insight, report.Size = render.VerdictForLanguage(view, layers, tr)
 	report.Map, report.Smells = render.Text(view, layers, false), view.Smells(layers)
 	if opts.History {
 		switch story, err := history.Run(r, history.Options{Points: points, Since: Year, Budget: budget, Pictures: true, Progress: opts.Progress}); {
@@ -126,12 +130,12 @@ func Read(path string, opts Options) (*Report, error) {
 				story.Head.Rework = m.Rework
 				story.Head.Drift = m.Drift
 			}
-			report.HTML = history.HTML(name, story)
+			report.HTML = history.HTMLForLanguage(name, story, tr)
 			report.Trend = trend(r, story, opts)
 			return report, nil
 		}
 	}
-	report.HTML = render.NewPage(name, time.Now().Format("2 January 2006"), m, budget).HTML()
+	report.HTML = render.NewPageForLanguage(name, time.Now().Format("2 January 2006"), m, budget, tr).HTML()
 	return report, nil
 }
 

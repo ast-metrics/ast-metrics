@@ -1,11 +1,11 @@
 {% extends "layout.html" %}
 
 {% block title %}
-Overview
+{{ tr("report.html.msg.overview")|safe }}
 {% endblock %}
 
 {% block pageTitle %}
-AST Metrics - Overview
+AST Metrics - {{ tr("report.html.msg.overview")|safe }}
 {% endblock %}
 
 {% block content %}
@@ -17,9 +17,9 @@ AST Metrics - Overview
 {% if currentView.Comparaison.ChangedFiles|length > 0 %}
 <div class="insight mb-6">
     <span class="dot sev-none" style="background-color:#3b82f6;"></span>
-    <span>Code has changed compared to <strong>{{ currentView.Comparaison.ComparedBranch }}</strong>.
+    <span>{{ tr("report.html.msg.code_has_changed_compared_to")|safe }} <strong>{{ currentView.Comparaison.ComparedBranch }}</strong>.
         <a href="compare{{ scopeSuffix }}.html"
-           class="text-blue-600 hover:underline font-medium">Explore the changes</a>.</span>
+           class="text-blue-600 hover:underline font-medium">{{ tr("report.html.msg.explore_the_changes")|safe }}</a>.</span>
 </div>
 {% endif %}
 {% endif %}
@@ -60,85 +60,87 @@ AST Metrics - Overview
         if (d.ccn > 0) {
           items.push({
             key: 'ccn', weight: 15,
-            label: 'Complexity per method',
+            label: t('report.html.js.index.label_ccn'),
             href: 'classes{{ scopeSuffix }}.html?view=complex',
-            detail: 'Cyclomatic complexity · target < 5',
-            help: 'Average number of independent execution paths per method. Below 5 methods stay easy to read and test.',
+            detail: t('report.html.js.index.detail_ccn'),
+            help: t('report.html.js.index.help_ccn'),
             display: d.ccn.toFixed(2),
             level: d.ccn < 5 ? 'good' : (d.ccn < 10 ? 'warn' : 'bad'),
             score: clamp((15 - d.ccn) / 13 * 100),
-            concern: d.ccn >= 10 ? 'methods are too complex' : null,
+            concern: d.ccn >= 10 ? t('report.html.js.index.concern_ccn_bad') : null,
           });
         }
         if (d.locPerMethod > 0) {
           items.push({
             key: 'size', weight: 10,
-            label: 'Method size',
+            label: t('report.html.js.index.label_size'),
             href: 'metrics{{ scopeSuffix }}.html',
-            detail: 'Average lines per method · target < 20',
-            help: 'Average number of lines per method. Short methods are easier to name, test and reuse.',
+            detail: t('report.html.js.index.detail_size'),
+            help: t('report.html.js.index.help_size'),
             display: d.locPerMethod.toFixed(0),
             level: d.locPerMethod < 20 ? 'good' : (d.locPerMethod < 40 ? 'warn' : 'bad'),
             score: clamp((60 - d.locPerMethod) / 50 * 100),
-            concern: d.locPerMethod >= 40 ? 'methods are too long' : null,
+            concern: d.locPerMethod >= 40 ? t('report.html.js.index.concern_size_bad') : null,
           });
         }
         if (d.lcom > 0) {
           items.push({
             key: 'lcom', weight: 10,
-            label: 'Focused classes',
+            label: t('report.html.js.index.label_lcom'),
             href: 'classes{{ scopeSuffix }}.html?view=cohesion',
-            detail: 'LCOM4 cohesion · target close to 1',
-            help: 'Average number of unrelated responsibility groups per class. 1 means each class does one thing.',
+            detail: t('report.html.js.index.detail_lcom'),
+            help: t('report.html.js.index.help_lcom'),
             display: d.lcom.toFixed(1),
             level: d.lcom <= 1.7 ? 'good' : (d.lcom <= 2.5 ? 'warn' : 'bad'),
             score: clamp((4 - d.lcom) / 3 * 100),
-            concern: d.lcom > 2.5 ? 'classes mix several responsibilities' : null,
+            concern: d.lcom > 2.5 ? t('report.html.js.index.concern_lcom_bad') : null,
           });
         }
         if (d.mi > 0) {
           items.push({
             key: 'mi', weight: 25,
-            label: 'Ease of maintenance',
+            label: t('report.html.js.index.label_mi'),
             href: 'classes{{ scopeSuffix }}.html?view=maintainability',
-            detail: 'Maintainability Index · target > 85',
-            help: 'Composite of size, complexity and Halstead volume (0-128). Above 85 the code is comfortable to work with.',
+            detail: t('report.html.js.index.detail_mi'),
+            help: t('report.html.js.index.help_mi'),
             display: d.mi.toFixed(0),
             level: d.mi >= 85 ? 'good' : (d.mi >= 65 ? 'warn' : 'bad'),
             score: clamp((d.mi - 40) / 60 * 100),
-            concern: d.mi < 65 ? 'maintainability is low' : (d.mi < 85 ? 'maintainability is slipping' : null),
+            concern: d.mi < 65 ? t('report.html.js.index.concern_mi_low') : (d.mi < 85 ? t('report.html.js.index.concern_mi_slipping') : null),
           });
         }
         if (d.isolation !== null && d.nbTestFiles > 0) {
+          const isoLabel = d.isolationLabel === 'Isolated' ? t('report.html.js.index.isolation_isolated')
+            : (d.isolationLabel === 'Semi-isolated' ? t('report.html.js.index.isolation_semi') : t('report.html.js.index.isolation_coupled'));
           const detail = [
-            d.isolationLabel,
-            `${d.nbTestFiles} test file${d.nbTestFiles === 1 ? '' : 's'}`,
-            (d.godTests > 0 ? `${d.godTests} touching five structures or more` : null),
+            isoLabel,
+            d.nbTestFiles === 1 ? t('report.html.js.index.test_file_one', { n: d.nbTestFiles }) : t('report.html.js.index.test_file_many', { n: d.nbTestFiles }),
+            (d.godTests > 0 ? t('report.html.js.index.god_tests', { n: d.godTests }) : null),
           ].filter(Boolean).join(' · ');
           items.push({
             key: 'tests', weight: 25,
-            label: 'Test isolation',
+            label: t('report.html.js.index.label_tests'),
             href: 'testquality{{ scopeSuffix }}.html',
-            detail: detail + ' · target ≥ 80',
-            help: 'How few structures a single test touches. A focused test tells you precisely what broke; a test that touches everything breaks for unrelated reasons.',
+            detail: detail + ' ' + t('report.html.js.index.detail_tests_target'),
+            help: t('report.html.js.index.help_tests'),
             display: d.isolation.toFixed(0),
             level: d.isolation >= 80 ? 'good' : (d.isolation >= 50 ? 'warn' : 'bad'),
             score: clamp(d.isolation),
-            concern: d.isolation < 50 ? 'the tests touch too much at once' : (d.isolation < 80 ? 'some tests touch too much at once' : null),
+            concern: d.isolation < 50 ? t('report.html.js.index.concern_tests_bad') : (d.isolation < 80 ? t('report.html.js.index.concern_tests_warn') : null),
           });
         }
         if (d.busFactor > 0) {
           const bf = d.busFactor;
           items.push({
             key: 'bus', weight: 15,
-            label: 'People who carry the project',
+            label: t('report.html.js.index.label_bus'),
             href: 'busfactor{{ scopeSuffix }}.html',
-            detail: 'Bus factor · target ≥ 3' + (d.topCommitterPct ? ` · top contributor: ${d.topCommitterPct.toFixed(0)}% of commits` : ''),
-            help: 'Minimum number of people whose departure would endanger the project. The higher, the safer.',
+            detail: t('report.html.js.index.detail_bus') + (d.topCommitterPct ? ' ' + t('report.html.js.index.top_contributor', { pct: d.topCommitterPct.toFixed(0) }) : ''),
+            help: t('report.html.js.index.help_bus'),
             display: String(bf),
             level: bf >= 3 ? 'good' : (bf === 2 ? 'warn' : 'bad'),
             score: bf >= 4 ? 100 : ({ 1: 15, 2: 50, 3: 80 }[bf] || 0),
-            concern: bf === 1 ? 'a single person carries it' : (bf === 2 ? 'only two people really know it' : null),
+            concern: bf === 1 ? t('report.html.js.index.concern_bus_one') : (bf === 2 ? t('report.html.js.index.concern_bus_two') : null),
           });
         }
 
@@ -152,13 +154,13 @@ AST Metrics - Overview
         const badCount = structural.filter(i => i.level === 'bad').length;
         const warnCount = structural.filter(i => i.level === 'warn').length;
         if (structural.length === 0) {
-          this.headline = 'Not enough data to judge this codebase.';
+          this.headline = t('report.html.js.index.headline_not_enough');
         } else if (badCount === 0 && warnCount <= 1) {
-          this.headline = 'Your code is in good shape.';
+          this.headline = t('report.html.js.index.headline_good');
         } else if (badCount === 0) {
-          this.headline = 'Your code is in decent shape.';
+          this.headline = t('report.html.js.index.headline_decent');
         } else {
-          this.headline = 'Your code needs attention.';
+          this.headline = t('report.html.js.index.headline_attention');
         }
 
         // Subline: the concerns, phrased as one sentence. Tests and bus factor
@@ -168,12 +170,13 @@ AST Metrics - Overview
           .map(k => items.find(i => i.key === k)?.concern)
           .filter(Boolean);
         if (concerns.length === 0) {
-          this.subline = items.length ? 'No weak point stands out.' : '';
+          this.subline = items.length ? t('report.html.js.index.subline_none') : '';
         } else {
+          const isChinese = String(((window.__AST_I18N__ || {}).lang || '')).toLowerCase().indexOf('zh') === 0;
           let sentence;
           if (concerns.length === 1) sentence = concerns[0];
-          else sentence = concerns.slice(0, -1).join(', ') + ', and ' + concerns[concerns.length - 1];
-          this.subline = sentence.charAt(0).toUpperCase() + sentence.slice(1) + '.';
+          else sentence = concerns.slice(0, -1).join(isChinese ? '、' : ', ') + (isChinese ? '，以及 ' : ', and ') + concerns[concerns.length - 1];
+          this.subline = isChinese ? (sentence + '。') : (sentence.charAt(0).toUpperCase() + sentence.slice(1) + '.');
         }
       },
 
@@ -192,8 +195,8 @@ AST Metrics - Overview
 
 <div x-data="codeSummary()" x-init="init()" class="page-hero animate-fade-in-up">
   <p class="page-kicker mb-3">
-    {{ currentView.ConcernedFiles|length }} {% if scopeKind != "all" %}{{ scopeLabel }} {% endif %}files
-    &middot; analyzed on {{ datetime }}
+    {{ currentView.ConcernedFiles|length }} {% if scopeKind != "all" %}{{ scopeLabel }} {% endif %}{{ tr("report.html.js.index.files")|safe }}
+    &middot; {{ tr("report.html.js.index.analyzed_on")|safe }} {{ datetime }}
   </p>
   <h1 class="verdict-title max-w-4xl" style="min-height:3.45em" x-ref="verdict">
     <span x-text="headline"></span>
@@ -204,7 +207,7 @@ AST Metrics - Overview
        while they load, so that nothing under them jumps. -->
   <div class="mt-8" style="min-height:{% if currentView.TopCommitters|length > 0 %}342{% else %}285{% endif %}px" x-ref="rows">
     <template x-if="items.length === 0">
-      <p class="text-sm text-gray-500 py-2">Not enough data to summarize this codebase.</p>
+      <p class="text-sm text-gray-500 py-2">{{ tr("report.html.msg.not_enough_data_to_summarize_this_codebase")|safe }}</p>
     </template>
     <template x-for="it in items" :key="it.key">
       <div class="summary-row">
@@ -218,7 +221,7 @@ AST Metrics - Overview
         <span class="text-slate-300 text-xs shrink-0" tabindex="0" :data-tip="it.help + ' ' + it.detail + '.'">&#9432;</span>
         {% if hasTrends and scopeKind == "all" %}
         <a href="trends.html" class="hidden md:block shrink-0 ml-auto mr-5 w-20 text-right" x-html="trend(it.key)"
-           :aria-label="'How ' + it.label.toLowerCase() + ' moved over the year'"></a>
+           :aria-label="t('report.html.js.index.trend_aria', { label: it.label })"></a>
         <div class="w-28 md:w-44 shrink-0 ml-auto md:ml-0">
         {% else %}
         <div class="w-28 md:w-44 shrink-0 ml-auto">
@@ -235,11 +238,11 @@ AST Metrics - Overview
   <!-- Who keeps this code alive -->
   {% if currentView.TopCommitters|length > 0 %}
   <div class="mt-8 pt-6 border-t border-slate-200/60 flex flex-wrap items-center gap-x-4 gap-y-3">
-    <p class="section-title">Team</p>
+    <p class="section-title">{{ tr("report.html.msg.team")|safe }}</p>
     <div class="flex items-center">
       {% for committer in currentView.TopCommitters %}
       <span class="contributor-chip" style="background-color: {{ committer.Name|contributorColor }};"
-            title="{{ committer.Name }} &mdash; {{ committer.Count }} commits ({{ committer.Percentage|floatformat:1 }}%)">
+            title="{{ committer.Name }} &mdash; {{ committer.Count }} {{ tr("report.html.js.index.commits_unit")|safe }} ({{ committer.Percentage|floatformat:1 }}%)">
         {% set avatar = committer.Email|gravatarUrl:64 %}
         {% if avatar %}<img src="{{ avatar }}" alt="" loading="lazy" decoding="async"
              onerror="this.remove()" class="contributor-chip-img">{% endif %}
@@ -249,9 +252,9 @@ AST Metrics - Overview
     </div>
     <p class="text-sm text-gray-600 min-w-0">
       <span class="font-semibold text-gray-900">{{ currentView.TopCommitters.0.Name }}</span>
-      signs <strong class="font-semibold text-gray-900">{{ currentView.TopCommitters.0.Percentage|floatformat:1 }}%</strong>
-      of the commits.
-      <a href="busfactor{{ scopeSuffix }}.html" class="text-blue-600 hover:underline font-medium whitespace-nowrap">See the team</a>
+      {{ tr("report.html.msg.signs")|safe }} <strong class="font-semibold text-gray-900">{{ currentView.TopCommitters.0.Percentage|floatformat:1 }}%</strong>
+      {{ tr("report.html.msg.of_the_commits")|safe }}
+      <a href="busfactor{{ scopeSuffix }}.html" class="text-blue-600 hover:underline font-medium whitespace-nowrap">{{ tr("report.html.msg.see_the_team")|safe }}</a>
     </p>
   </div>
   {% endif %}
@@ -263,7 +266,7 @@ AST Metrics - Overview
 <div id="home-trends" class="mt-6" style="display:none">
     <div class="flex items-baseline justify-between gap-4 mb-3 px-1">
         <p class="section-title" id="home-trends-title"></p>
-        <a href="trends.html" class="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">All trends</a>
+        <a href="trends.html" class="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">{{ tr("report.html.msg.all_trends")|safe }}</a>
     </div>
     <div class="grid gap-4 md:grid-cols-3" id="home-trends-grid"></div>
 </div>
@@ -273,7 +276,9 @@ AST Metrics - Overview
     if (!T || T.moments.length < 2) return;
     const movers = T.movers().slice(0, 3), box = document.getElementById('home-trends'), grid = document.getElementById('home-trends-grid');
     box.style.display = '';
-    document.getElementById('home-trends-title').textContent = (movers.length ? 'What moved since ' : 'Nothing moved since ') + T.month(T.moments[0].date);
+    document.getElementById('home-trends-title').textContent = movers.length
+        ? t('report.html.js.index.moved_since', { month: T.month(T.moments[0].date) })
+        : t('report.html.js.index.nothing_moved_since', { month: T.month(T.moments[0].date) });
     // With nothing that moved, the three numbers the code is judged on first.
     const shown = movers.length ? movers.map(x => x.s) : ['ccn', 'mi', 'against'].map(T.find).filter(s => T.points(s).length >= 2);
     for (const s of shown) {
@@ -283,7 +288,7 @@ AST Metrics - Overview
         card.style.padding = '1.125rem 1.25rem';
         card.innerHTML = '<div class="flex items-start justify-between gap-2"><span class="text-sm font-semibold text-slate-900 flex items-center gap-1.5">' + s.label + T.tip(s) + '</span>' + T.chip(s) + '</div>'
             + '<div class="flex items-baseline gap-2 mt-2 mb-2"><span class="font-mono text-2xl font-bold text-slate-900">' + s.show(m.to) + '</span>'
-            + '<span class="text-xs text-slate-500">was ' + s.show(m.from) + ' in ' + T.month(m.since) + '</span></div><div class="chart"></div>';
+            + '<span class="text-xs text-slate-500">' + t('report.html.js.index.was_in', { from: s.show(m.from), month: T.month(m.since) }) + '</span></div><div class="chart"></div>';
         grid.appendChild(card);
         T.chart(card.querySelector('.chart'), s, { height: 88 });
     }
@@ -298,15 +303,15 @@ AST Metrics - Overview
 <div class="soft-card animate-fade-in-up stagger-2 min-w-0">
     <div class="flex items-start justify-between gap-4 mb-5">
         <div>
-            <h2 class="card-title">Architecture</h2>
-            <p class="card-sub">The components, on the layers their imports give them.
-                <span class="text-slate-300 text-xs" tabindex="0" data-tip="What is above uses what is below. A dependency runs against the layers when a component imports one that is built on top of it: the red marks count them. The layers are computed from the imports, not from names.">&#9432;</span></p>
+            <h2 class="card-title">{{ tr("report.html.msg.architecture")|safe }}</h2>
+            <p class="card-sub">{{ tr("report.html.msg.the_components_on_the_layers_their_imports_give_")|safe }}
+                <span class="text-slate-300 text-xs" tabindex="0" data-tip="{{ tr("report.html.msg.what_is_above_uses_what_is_below_a_dependency_ru")|safe }}">&#9432;</span></p>
         </div>
         <a href="architecture{{ scopeSuffix }}.html"
-           class="shrink-0 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">Open the map</a>
+           class="shrink-0 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">{{ tr("report.html.msg.open_the_map")|safe }}</a>
     </div>
     <iframe id="architecture-glance" src="{{ architectureMap }}?glance=architecture{{ scopeSuffix }}.html"
-            title="The map of the architecture" scrolling="no"
+            title="{{ tr("report.html.msg.the_map_of_the_architecture")|safe }}" scrolling="no"
             style="display:block;width:100%;height:520px;border:0"></iframe>
     <script>
     // The frame says how tall its picture is; nothing else is taken from it.
@@ -324,11 +329,11 @@ AST Metrics - Overview
 <div class="soft-card animate-fade-in-up stagger-2 min-w-0">
     <div class="flex items-start justify-between gap-4 mb-4">
         <div>
-            <h2 class="card-title">Code map</h2>
-            <p class="card-sub">One bubble per class. Size = lines of code, color = complexity, ring = recent git activity.</p>
+            <h2 class="card-title">{{ tr("report.html.msg.code_map")|safe }}</h2>
+            <p class="card-sub">{{ tr("report.html.msg.one_bubble_per_class_size_lines_of_code_color_co")|safe }}</p>
         </div>
         <a href="classes{{ scopeSuffix }}.html"
-           class="shrink-0 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">Browse classes</a>
+           class="shrink-0 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline">{{ tr("report.html.msg.browse_classes")|safe }}</a>
     </div>
     <script id="bubble-explorer-url" type="application/json">"explorer{{ scopeSuffix }}.html"</script>
     {% include "componentBubbleChart.html" %}

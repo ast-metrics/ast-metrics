@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 
-{% block pageTitle %}Architecture{% endblock %}
+{% block pageTitle %}{{ tr("report.html.msg.architecture")|safe }}{% endblock %}
 
 {% block content %}
 <style>
@@ -9,7 +9,7 @@
     .report-canvas { padding: 0 !important; min-height: 0; }
     .architecture-frame { display: block; width: 100%; height: 100vh; border: 0; background: transparent; }
 </style>
-<iframe class="architecture-frame" id="architecture-frame" title="Architecture: {% if hasTrends %}map and history{% else %}map{% endif %}"></iframe>
+<iframe class="architecture-frame" id="architecture-frame" title="{% if hasTrends %}{{ tr("report.html.architecture.frame_map_history")|safe }}{% else %}{{ tr("report.html.architecture.frame_map")|safe }}{% endif %}"></iframe>
 <script>
 // A link to a date of the history (#<moment>) reaches the page it is for.
 document.getElementById('architecture-frame').src = '{{ architectureMap }}' + location.hash;

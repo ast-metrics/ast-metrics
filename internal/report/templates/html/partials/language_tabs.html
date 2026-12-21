@@ -5,7 +5,7 @@
      offered, so a single-language project still shows the distinction between
      the whole project and that language. -->
 <div class="flex flex-wrap items-center justify-end gap-x-5 gap-y-2 mb-6">
-    <div class="seg" role="tablist" aria-label="Filter by language">
+    <div class="seg" role="tablist" aria-label="{{ tr("report.html.msg.filter_by_language")|safe }}">
         {% for scope in scopes %}{% if scope.Kind != "directory" %}<a role="tab" href="{{ pageBase }}{{ scope.Suffix }}.html"
            class="seg-item {% if scope.IsActive %}seg-item--active{% endif %}"
            aria-selected="{% if scope.IsActive %}true{% else %}false{% endif %}"{% if scope.IsActive %} aria-current="page"{% endif %}>{{ scope.Label }}
@@ -13,8 +13,8 @@
     </div>
     {% if hasDirectoryScopes %}
     <div class="flex items-center gap-2">
-        <span class="section-title">Folder</span>
-        <div class="seg" role="tablist" aria-label="Filter by analyzed folder">
+        <span class="section-title">{{ tr("report.html.msg.folder")|safe }}</span>
+        <div class="seg" role="tablist" aria-label="{{ tr("report.html.msg.filter_by_analyzed_folder")|safe }}">
             {% for scope in scopes %}{% if scope.Kind == "directory" %}<a role="tab" href="{{ pageBase }}{{ scope.Suffix }}.html"
                class="seg-item {% if scope.IsActive %}seg-item--active{% endif %}"
                aria-selected="{% if scope.IsActive %}true{% else %}false{% endif %}"{% if scope.IsActive %} aria-current="page"{% endif %}>{{ scope.Label }}
