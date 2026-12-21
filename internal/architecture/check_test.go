@@ -75,7 +75,7 @@ func TestAnUncommittedImportThatClosesACycleIsTold(t *testing.T) {
 		t.Fatalf("%+v", fixed)
 	}
 	var html strings.Builder
-	if err := fixed.WriteHTML(&html); err != nil || !strings.Contains(html.String(), "<code>HEAD</code>") || strings.Contains(html.String(), "other/local.py") {
+	if err := fixed.WriteHTML(&html); err != nil || !strings.Contains(html.String(), "</svg>HEAD<small>") || strings.Contains(html.String(), "other/local.py") {
 		t.Fatal("incorrect target", err)
 	}
 	introduced, err := CheckBetween(root, "HEAD~2", "cycle", false)

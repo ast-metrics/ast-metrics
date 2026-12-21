@@ -61,8 +61,8 @@ Select a change to compare the same components before and after the edit.
 A solid highlighted arrow marks an added import. A dashed one marks a removal.
 **Save SVG** downloads the selected comparison as a standalone diagram.
 Check component names and file paths before sharing it.
-Use **Copy architecture summary** to copy the same Markdown as the CLI. A link to a
-change works for anyone with access to the same report file.
+A link to a change works for anyone with access to the same report file.
+For a pull request description, write the summary with `-o changes.md`.
 
 ## See what got harder to follow
 

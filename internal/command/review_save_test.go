@@ -38,7 +38,7 @@ func TestReviewNamesTheBranchAndSavesByExtension(t *testing.T) {
 		require.Contains(t, string(saved), want, name)
 		require.Contains(t, out.String(), "Saved "+cmd.Output)
 		if name == "out.html" {
-			require.Contains(t, string(saved), "<code>HEAD</code>")
+			require.Contains(t, string(saved), "</svg>HEAD<small>")
 		}
 	}
 

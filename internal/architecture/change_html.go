@@ -53,7 +53,7 @@ func (c *Change) WriteHTML(w io.Writer) error {
 		ShortSHA, Headline                                         string
 		Download, HistoryJS, ScoreJS, LinksJS, ShareJS, FindingsJS template.JS
 		Items                                                      []changePanel
-	}{Change: c, Download: template.JS(downloadScript), HistoryJS: template.JS(historyScript), ScoreJS: template.JS(scoreScript), LinksJS: template.JS(linkScript), ShareJS: template.JS(shareScript), FindingsJS: template.JS(findingsScript), Headline: c.headline(), ShortSHA: c.Sha[:min(8, len(c.Sha))]}
+	}{Change: c, Download: template.JS(downloadScript), HistoryJS: template.JS(historyScript), ScoreJS: template.JS(scoreScript), LinksJS: template.JS(linkScript), ShareJS: template.JS(shareScript), FindingsJS: template.JS(findingsScript), Headline: c.headline(), ShortSHA: c.Sha[:min(7, len(c.Sha))]}
 	for _, fact := range c.Facts {
 		data.Items = append(data.Items, panelFor(fact))
 	}
