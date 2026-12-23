@@ -277,7 +277,7 @@ func (v *AnalyzeCommand) Execute() error {
 	v.alreadyExecuted = true
 
 	// End screen (non-interactive reports summary)
-	if !v.isInteractive && len(generatedReports) > 0 {
+	if !v.isInteractive {
 		endScreen := cli.NewScreenEnd(v.isInteractive, allResults, projectAggregated, *v.Configuration, generatedReports)
 		endScreen.Render()
 	}
@@ -422,7 +422,8 @@ func (v *AnalyzeCommand) printSummary(allResults []*pb.File, projectAggregated a
 		}
 	}
 	if architectureSummary != "" {
-		fmt.Println("\n" + architectureSummary)
+		fmt.Println(architectureSummary)
+		fmt.Println()
 	}
 
 }

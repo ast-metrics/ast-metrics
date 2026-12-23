@@ -84,7 +84,24 @@ func (r *ScreenEnd) Render() {
 		}
 
 		fmt.Println("")
+	} else {
+		// The analysis produced a summary on stdout and nothing else. Say how to
+		// get a durable report rather than writing a file nobody asked for.
+		fmt.Println("\n💡 No report file was generated. Use --report-html=DIR, --report-json=FILE, or declare the reports you want in a configuration file.")
+		fmt.Println("")
 	}
+
+	// Tips if configuration file does not exist
+	if !r.Configuration.IsComingFromConfigFile {
+		fmt.Println("\n💡 We noticed that you haven't yet created a configuration file. You can create a .ast-metrics.yaml configuration file by running: ast-metrics init")
+		fmt.Println("")
+	}
+
+	// The lint verdict belongs to the summary report printed just above, so it
+	// is deliberately not repeated here.
+
+	fmt.Println("\n🌟 If you like AST Metrics, please consider starring the project on GitHub: https://github.com/ast-metrics/ast-metrics/. Thanks!")
+	fmt.Println("")
 }
 
 func (r *ScreenEnd) Reset(files []*pb.File, projectAggregated analyzer.ProjectAggregated) {
