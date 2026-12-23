@@ -90,7 +90,7 @@ and a suggested fix when possible. Use `--base HEAD` for uncommitted changes
 or `--base main` to include work on your branch. Use `--max-findings 0` to
 see every regression. The full JSON report also includes all improvements.
 
-If the Go, PHP or Ruby parser reports syntax errors in an added or modified file, review lists the affected paths and skips their file metrics. JSON reports include `parseErrors` and set `gate` to `incomplete` unless another finding already fails the gate. The default `--fail-on=never` keeps the review advisory. With `high`, `medium` or `any`, an incomplete review exits non-zero after writing the reports. Unchanged files stay quiet.
+If a parser reports a syntax error in a new or modified file, review lists the affected paths and skips their file metrics. This check covers all nine languages. A newer language feature can also trigger a parser error. JSON reports include `parseErrors` and set `gate` to `incomplete` unless another finding already fails the gate. The default `--fail-on=never` keeps the review advisory. With `high`, `medium` or `any`, an incomplete review exits non-zero after writing the reports. Unchanged files stay quiet.
 
 ➡️ [Reviewing your changes](https://ast-metrics.dev/getting-started/review-changes/)
 
@@ -121,6 +121,8 @@ The cache lives in `ast-metrics-review` under the Git common directory (usually 
 
 ## Trace the impact of a change
 
+See the [language examples and limits](docs/impact-languages.md) for how tests are selected.
+
 ```sh
 ast-metrics impact src/store.go
 ast-metrics impact
@@ -137,6 +139,10 @@ Use `--explain` to see one shortest dependency path per result, such as
 `(dependency found before the change)` explain dependencies that existed before a change, including
 deletions. Changed files are excluded from the dependent lists. Suggested tests
 come from static dependencies. Dynamic calls can be missed and no tests are run.
+
+Use `--tests-only` for a focused list of suggested tests. From a Go module root,
+`impact` also suggests a `go test` command for up to six affected packages
+within that module. The command includes packages beyond the display limit.
 
 Use `--max-depth 1` for direct dependencies only. Text shows up to ten entries
 per section by default. Use `--limit 0` for all entries or `--format json` for
@@ -184,7 +190,30 @@ It names the import that closes a cycle and the way back, and the lines the chan
 
 ➡️ [MCP server setup and tools](https://ast-metrics.dev/ai/mcp-server/)
 
+## Check your setup and open a report
+
+Run these commands from the project directory.
+
+```sh
+ast-metrics doctor
+ast-metrics doctor --imports
+ast-metrics analyze --report-html ast-metrics-html-report
+ast-metrics open ast-metrics-html-report
+```
+
+`doctor` shows the Git revision and review base, configuration, source paths,
+exclusions and HTML report location. It checks common coverage filenames
+without reading coverage percentages. Use `--imports` to scan the repository
+for imports without a local match. Third-party dependencies can appear here.
+
+`open` uses the HTML directory in your settings or `ast-metrics-html-report`
+by default. Pass another report directory or its `index.html` to open it.
+Use `open --print` to get the full path without launching a browser.
+
 ## Supported languages
+
+See the [language check matrix](docs/language-conformance.md) for examples,
+known limits and commands to reproduce the checks locally.
 
 Go, PHP, Python, Rust, Java, C#, TypeScript, C++ and Ruby.
 

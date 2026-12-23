@@ -69,7 +69,14 @@ func (r TypeScriptRunner) Parse(path string) (*pb.File, error) {
 		return &pb.File{Path: path, ProgrammingLanguage: "TypeScript"}, err
 	}
 
-	file, err := Treesitter.CachedVisit(r.Configuration, r.Name(), path, src, NewTreeSitterAdapter(src))
+	adapter := NewTreeSitterAdapter(src)
+	// Angle-bracket assertions are valid in plain TypeScript but ambiguous
+	// with JSX elements. Keep JSX for .tsx, .jsx and unknown extensions.
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".ts", ".mts", ".cts":
+		adapter.plain = true
+	}
+	file, err := Treesitter.CachedVisit(r.Configuration, r.Name(), path, src, adapter)
 	if err != nil {
 		return file, err
 	}

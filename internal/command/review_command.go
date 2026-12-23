@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/ast-metrics/ast-metrics/codegraph"
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
@@ -123,13 +124,7 @@ func (c *ReviewCommand) Execute() error {
 	config.FileDiscovery = nil
 	c.Configuration = &config
 
-	// Analyze the current working tree
-	headFiles, err := c.analyze(c.Configuration)
-	if err != nil {
-		return err
-	}
-
-	worktree, err := repository.AddWorktree(comparisonPoint)
+	headFiles, worktree, err := c.prepareComparison(&repository, comparisonPoint)
 	if err != nil {
 		return err
 	}
@@ -160,16 +155,56 @@ func (c *ReviewCommand) Execute() error {
 	}
 	result.AppendFindings(violations)
 
-	// What the change did to the architecture, and what it wrote twice
-	result.AppendFindings(architectureFindings(repository.Path, comparisonPoint))
-
-	// Where the change lands among the communities of the code. It comes
-	// last: reading the history writes the commits into the files, and no
-	// finding above must see them.
+	// Architecture reads the repository independently. History mutates the
+	// parsed files, so only start it once all other consumers are done.
+	var checks sync.WaitGroup
+	var architecture []review.Finding
+	checks.Go(func() { architecture = architectureFindings(repository.Path, comparisonPoint) })
 	result.Footprint = communityFootprint(&repository, headFiles, baseFiles, worktree, comparisonPoint, written)
+	checks.Wait()
+	result.AppendFindings(architecture)
 	result.AppendFindings(review.FootprintFindings(result.Footprint))
 
 	return c.finish(&result)
+}
+
+// Prepare the detached base while parsing the current files. Keep the two
+// parses sequential because the runners carry the active configuration.
+func (c *ReviewCommand) prepareComparison(repo *scm.GitRepository, ref string) ([]*pb.File, string, error) {
+	var checkout sync.WaitGroup
+	var worktree string
+	var checkoutErr error
+	add := func() { worktree, checkoutErr = repo.AddWorktree(ref) }
+	parallel := tempOutsideRepo(repo.Path)
+	if parallel {
+		checkout.Go(add)
+	}
+	files, err := c.analyze(c.Configuration)
+	checkout.Wait()
+	if err != nil {
+		if worktree != "" {
+			repo.RemoveWorktree(worktree)
+		}
+		return nil, "", err
+	}
+	if !parallel {
+		add()
+	}
+	return files, worktree, checkoutErr
+}
+
+// A checkout inside the source tree could be picked up by file discovery.
+func tempOutsideRepo(root string) bool {
+	tmp, err := filepath.Abs(os.TempDir())
+	if err != nil {
+		return false
+	}
+	tmp, err = filepath.EvalSymlinks(tmp)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(root, tmp)
+	return err == nil && !filepath.IsLocal(rel)
 }
 
 // Invalid sources must still be rejected by configurationForBase. Configured

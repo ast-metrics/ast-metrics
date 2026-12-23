@@ -382,19 +382,32 @@ func (v *Visitor) namespaceSeparator() string {
 	return "\\"
 }
 
+// prepareFile runs once on the root before descending. A script can
+// branch outside functions, so decision counts need the entire file.
+func (v *Visitor) prepareFile(node *sitter.Node) {
+	v.collected = true
+	// A recovered tree can still contain useful declarations. Keep it,
+	// but let review skip metric comparisons for this incomplete file.
+	if node.HasError() {
+		v.file.Errors = append(v.file.Errors, "Parse error")
+	}
+	// Some languages put unit tests in production files. Inspect the
+	// root while the tree is live so the result can be cached by content.
+	if classifier, ok := v.ad.(interface{ IsTestSource(*sitter.Node) bool }); ok {
+		v.file.IsTest = classifier.IsTestSource(node)
+	}
+	v.logicalLines = make([]bool, len(v.lines))
+	v.structureOnly = StructureOnly.Load()
+	if !v.structureOnly {
+		v.collectLogicalLines(node)
+		v.indexLogicalLines()
+		v.collectDecisions(node, v.file.Stmts)
+	}
+}
+
 func (v *Visitor) Visit(node *sitter.Node) {
-	// The first call receives the root node: collect logical lines and the
-	// file-level decisions (a script can branch outside of any function) for
-	// the whole file before descending.
 	if !v.collected {
-		v.collected = true
-		v.logicalLines = make([]bool, len(v.lines))
-		v.structureOnly = StructureOnly.Load()
-		if !v.structureOnly {
-			v.collectLogicalLines(node)
-			v.indexLogicalLines()
-			v.collectDecisions(node, v.file.Stmts)
-		}
+		v.prepareFile(node)
 	}
 
 	switch {
@@ -569,15 +582,7 @@ func (v *Visitor) Visit(node *sitter.Node) {
 				fn.Operands = append(fn.Operands, &pb.StmtOperand{Name: p})
 			}
 		}
-		// optional: extract method calls (e.g., this.foo, parent.bar) per adapter
-		if mc, ok := v.ad.(interface {
-			ExtractMethodCalls(src []byte, startLine, endLine int) []string
-		}); ok {
-			calls := mc.ExtractMethodCalls(v.joined, nodeStart, nodeEnd)
-			for _, m := range calls {
-				fn.MethodCalls = append(fn.MethodCalls, &pb.StmtMethodCall{Name: m})
-			}
-		}
+		fn.MethodCalls = v.methodCalls(body, nodeStart, nodeEnd)
 		v.popFunc()
 		return
 	}

@@ -112,3 +112,42 @@ func TestImpactGuidance(t *testing.T) {
 	require.Equal(t, 1, strings.Count(text, "--limit 0"))
 	require.NotContains(t, text, "b.go")
 }
+
+func TestImpactTestsOnly(t *testing.T) {
+	root := impactProject(t)
+	t.Chdir(root)
+	cmd := ImpactCommand{Root: ".", Format: "text", Files: []string{"store/get.go"}, TestsOnly: true}
+	var buf bytes.Buffer
+	require.NoError(t, cmd.Execute(&buf))
+	require.Contains(t, buf.String(), "go test ./api")
+	require.Contains(t, buf.String(), "api/show_test.go")
+	require.NotContains(t, buf.String(), "web/render.go")
+	require.NotContains(t, buf.String(), "Files that depend")
+	cmd.Format = "json"
+	require.ErrorContains(t, cmd.Execute(&buf), "--tests-only")
+}
+
+func TestGoTestSuggestionUsesOnlyLocalPackages(t *testing.T) {
+	root := impactProject(t)
+	t.Chdir(root)
+	cwd, err := os.Getwd()
+	require.NoError(t, err)
+	tests := []architecture.ImpactPath{{File: "api/show_test.go"}, {File: "api/list_test.go"}, {File: "root_test.go"}}
+	require.Equal(t, "go test ./api .", goTestCommand(cwd, tests))
+	writeIn(t, root, "other/go.mod", "module other")
+	for _, file := range []string{"a;echo/test_test.go", "../other/file_test.go", "other/file_test.go", "a/.../x_test.go", "api/test.py"} {
+		require.Empty(t, goTestCommand(cwd, []architecture.ImpactPath{{File: file}}))
+	}
+}
+
+func TestImpactListsTestsBeforeSources(t *testing.T) {
+	r := architecture.Impact{Targets: []string{"a.go", "b.go"}, Tests: []architecture.ImpactPath{{File: "check_test.go"}}}
+	cmd := ImpactCommand{Limit: 1}
+	out := cmd.text(&r)
+	require.Contains(t, out, "a.go")
+	require.Less(t, strings.Index(out, "check_test.go"), strings.Index(out, "a.go"))
+	cmd.TestsOnly = true
+	out = cmd.text(&r)
+	require.NotContains(t, out, "a.go")
+	require.NotContains(t, out, "--limit 0")
+}

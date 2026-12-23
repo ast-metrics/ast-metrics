@@ -97,9 +97,6 @@ func (r *GolangRunner) parseBytes(path string, src []byte, importPath string) (*
 	v.Visit(root)
 	file := v.Result()
 	file.ProgrammingLanguage = "Golang"
-	if root.HasError() {
-		file.Errors = append(file.Errors, "Parse error")
-	}
 	engine.RenameNamespace(file, importPath)
 
 	// Detect if file is a test file
