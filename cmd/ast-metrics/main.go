@@ -163,8 +163,13 @@ func main() {
 	runnerRuby := ruby.RubyRunner{}
 	runners := []engine.Engine{&runnerPhp, &runnerGolang, &runnerPython, &runnerRust, &runnerTypeScript, &runnerJava, &runnerCSharp, &runnerCpp, &runnerRuby}
 
-	if err := newRootCommand(runners).Run(context.Background(), os.Args); err != nil {
-		logrus.Error(err)
+	root := newRootCommand(runners)
+	if err := root.Run(context.Background(), os.Args); err != nil {
+		if args := root.Args(); args != nil && (args.First() == "review" || args.First() == "impact") {
+			fmt.Fprintf(os.Stderr, "ast-metrics %s: %v\n", args.First(), err)
+		} else {
+			logrus.Error(err)
+		}
 		os.Exit(1)
 	}
 }
@@ -270,6 +275,11 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						Name:     "exclude",
 						Usage:    "Regular expression to exclude files from analysis",
 						Category: "File selection",
+					},
+					&ucli.BoolFlag{
+						Name:     "detailed",
+						Usage:    "Show the full metric breakdown instead of the short summary",
+						Category: "Report",
 					},
 					// Summary report, printed on stdout. It is the report you
 					// get when you ask for no other one.
@@ -587,6 +597,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 
 					// Run command
 					command := command.NewAnalyzeCommand(config, outWriter, runners, isInteractive)
+					command.Brief = !c.Bool("detailed") && !c.Bool("ci")
 
 					// Watch mode
 					config.Watching = c.Bool("watch")
@@ -977,18 +988,30 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 				},
 			},
 			{
-				Name:  "review",
-				Usage: "Compare the current code with a base branch and report only new or worsened findings (PR-oriented)",
+				Name:      "review",
+				Usage:     "Find new or worsened issues in your changes",
+				ArgsUsage: "[path...]",
+				Description: `Review your branch and local edits against the point where you branched off.
+Use --base HEAD to review only uncommitted changes. Without paths, review
+uses the configured sources or the current directory.
+
+Examples
+  ast-metrics review --base HEAD
+  ast-metrics review --base main src/
+  ast-metrics review --fail-on high --report-markdown review.md
+
+By default, findings do not fail the command. With --fail-on high, medium
+or any, incomplete analysis also returns a nonzero exit code.`,
 				Flags: []ucli.Flag{
 					&ucli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose mode", Category: "Global options"},
 					&ucli.StringFlag{Name: "base", Usage: "Git branch or commit to compare against (default: origin/main, origin/master, main or master)", Category: "Review"},
 					&ucli.StringFlag{Name: "format", Usage: "Output format: text, markdown or json", Value: "text", Category: "Review"},
-					&ucli.StringFlag{Name: "fail-on", Usage: "Fail when a regression of at least this severity exists: high, medium, any or never", Value: "never", Category: "Review"},
-					&ucli.IntFlag{Name: "max-findings", Usage: "Maximum number of regressions displayed in text and markdown outputs", Value: 5, Category: "Review"},
+					&ucli.StringFlag{Name: "fail-on", Usage: "Exit with an error at this severity or higher (high, medium, any or never)", Value: "never", Category: "Review"},
+					&ucli.IntFlag{Name: "max-findings", Usage: "Regressions to show in text and Markdown (0 for all)", Value: 5, Category: "Review"},
 					&ucli.StringFlag{Name: "report-markdown", Usage: "Write the Markdown report to the given file", Category: "Report"},
 					&ucli.StringFlag{Name: "report-json", Usage: "Write the full JSON report to the given file", Category: "Report"},
 					&ucli.StringFlag{Name: "report-sarif", Usage: "Write regressions as SARIF 2.1.0 to the given file", Category: "Report"},
-					&ucli.StringFlag{Name: "sarif-max-level", Usage: "Cap the level of the SARIF results: error, warning or note. GitHub code scanning fails its own pull request check on new error level alerts, whatever --fail-on decided", Category: "Report"},
+					&ucli.StringFlag{Name: "sarif-max-level", Usage: "Highest SARIF level (error, warning or note). GitHub checks this separately from --fail-on", Category: "Report"},
 					&ucli.StringSliceFlag{Name: "exclude", Usage: "Regular expression to exclude files from analysis", Category: "File selection"},
 					&ucli.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
 					&ucli.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
@@ -1012,7 +1035,10 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					}
 					cfg, err := loader.Loads(config)
 					if err != nil {
-						cli.PrintError("Cannot load configuration file: " + err.Error())
+						return fmt.Errorf("cannot load configuration: %w", err)
+					}
+					if path := c.String("config"); path != "" && !cfg.IsComingFromConfigFile {
+						return fmt.Errorf("cannot open configuration %q. Check the path passed to --config", path)
 					}
 					// Paths from args, then configuration file, then current directory
 					pathsSlice := []string{}
@@ -1027,7 +1053,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						}
 					}
 					if err := cfg.SetSourcesToAnalyzePath(pathsSlice); err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					// Exclude patterns
@@ -1072,6 +1097,35 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						return ucli.Exit("", 1)
 					}
 					return err
+				},
+			},
+			{
+				Name:  "impact",
+				Usage: "Find files and tests that may be affected by a change",
+				Description: `With no arguments, check staged, unstaged and untracked files against HEAD.
+Pass file paths to explore a change before you make it. Tests are never run.
+
+Examples
+  ast-metrics impact
+  ast-metrics impact --base main
+  ast-metrics impact --explain src/store.go
+  ast-metrics impact --max-depth 1 --format json src/store.go`,
+				ArgsUsage: "[file...]",
+				Flags: []ucli.Flag{
+					&ucli.StringFlag{Name: "root", Value: ".", Usage: "Resolve file paths from this directory"},
+					&ucli.StringFlag{Name: "base", Usage: "Include changes since the branch split from this Git revision (default HEAD)"},
+					&ucli.StringFlag{Name: "format", Value: "text", Usage: "Output format: text or json"},
+					&ucli.BoolFlag{Name: "explain", Usage: "Show how each file depends on the change (always included in JSON)"},
+					&ucli.IntFlag{Name: "max-depth", Usage: "Follow dependencies up to this many steps (1 for direct only, 0 for all)"},
+					&ucli.IntFlag{Name: "limit", Value: 10, Usage: "Show this many items per section in text output (0 for all)"},
+				},
+				Action: func(ctx context.Context, c *ucli.Command) error {
+					cmd := command.ImpactCommand{
+						Explain: c.Bool("explain"),
+						Root:    c.String("root"), Files: c.Args().Slice(), Base: c.String("base"),
+						Format: c.String("format"), MaxDepth: c.Int("max-depth"), Limit: c.Int("limit"),
+					}
+					return cmd.Execute(os.Stdout)
 				},
 			},
 			{

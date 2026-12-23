@@ -104,7 +104,7 @@ func TestSummaryLeadsWithWhatTheToolKnows(t *testing.T) {
 	generator := &SummaryReportGenerator{}
 	rendered := generator.Render([]*pb.File{}, aggregatedForTest())
 
-	ordered := []string{"Maintainability", "Bug probability", "Coupling", "Complexity", "Size"}
+	ordered := []string{"Maintainability", "Halstead estimates", "Coupling", "Complexity", "Size"}
 	position := 0
 	for _, section := range ordered {
 		found := strings.Index(rendered[position:], section)
@@ -116,7 +116,7 @@ func TestSummaryLeadsWithWhatTheToolKnows(t *testing.T) {
 
 	expected := []string{
 		"71  (moderate)",     // maintainability index and its label
-		"12.40",              // estimated delivered bugs
+		"12.40",              // theoretical defects
 		"1204.00 / 18903.00", // Halstead volume
 		"4.10 / 38.00",       // efferent coupling
 		"0.53",               // instability
@@ -180,7 +180,7 @@ func TestSummaryReportsTestQuality(t *testing.T) {
 	generator := &SummaryReportGenerator{}
 	rendered := generator.Render([]*pb.File{}, aggregatedForTest())
 
-	for _, value := range []string{"60.0%  (6 / 10)", "71  (Semi-isolated)"} {
+	for _, value := range []string{"static references to classes and top-level functions", "Structures linked to tests", "60.0%  (6 / 10)", "71  (Semi-isolated)"} {
 		if !strings.Contains(rendered, value) {
 			t.Errorf("expected %q in the summary:\n%s", value, rendered)
 		}
@@ -241,7 +241,7 @@ func TestSummarySkipsWhatItDoesNotKnow(t *testing.T) {
 	rendered := generator.Render([]*pb.File{}, analyzer.ProjectAggregated{})
 
 	for _, section := range []string{
-		"Maintainability", "Bug probability", "Coupling", "Complexity",
+		"Maintainability", "Halstead estimates", "Coupling", "Complexity",
 		"Tests", "Hotspots", "Lint", "Languages",
 	} {
 		if strings.Contains(rendered, section) {
@@ -300,5 +300,30 @@ func TestSummaryWritesToTheStreamAndCreatesNoFile(t *testing.T) {
 
 	if out.Len() == 0 {
 		t.Error("nothing was written to the stream")
+	}
+}
+
+func TestTraceabilityDistinguishesZeroFromUnavailable(t *testing.T) {
+	project := aggregatedForTest()
+	q := project.Combined.TestQuality
+	jsonReport := &JsonReportGenerator{}
+	summary := &SummaryReportGenerator{}
+	got := jsonReport.buildReport(project).TestTraceability
+	if got == nil || *got != (testTraceability{TestFiles: 4, ProductionStructures: 10, LinkedStructures: 6, Percentage: 60}) {
+		t.Fatalf("unexpected traceability: %+v", got)
+	}
+	q.NbTestedClasses, q.TraceabilityPct = 0, 0
+	text := summary.Render(nil, project)
+	if !strings.Contains(text, "0.0%  (0 / 10)") || strings.Contains(text, "Isolation score") {
+		t.Fatal(text)
+	}
+	if got := jsonReport.buildReport(project).TestTraceability; got == nil || got.LinkedStructures != 0 {
+		t.Fatalf("missing zero matches: %+v", got)
+	}
+	for _, counts := range [][2]int{{0, 10}, {2, 0}} {
+		q.NbTestFiles, q.NbProdClasses = counts[0], counts[1]
+		if jsonReport.buildReport(project).TestTraceability != nil || strings.Contains(summary.Render(nil, project), "Structures linked") {
+			t.Errorf("unexpected traceability for %v", counts)
+		}
 	}
 }

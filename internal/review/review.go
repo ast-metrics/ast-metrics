@@ -46,6 +46,7 @@ type Finding struct {
 	Suggestion string   `json:"suggestion,omitempty"`
 	Before     float64  `json:"before"`
 	After      float64  `json:"after"`
+	CyclePath  []string `json:"cyclePath,omitempty"`
 }
 
 type Summary struct {
@@ -67,6 +68,7 @@ type Result struct {
 	Regressions        []Finding `json:"regressions"`
 	Improvements       []Finding `json:"improvements"`
 	Gate               string    `json:"gate"`
+	ParseErrors        []string  `json:"parseErrors,omitempty"`
 	// Footprint is what the change does to the communities of the code,
 	// nil when they could not be read.
 	Footprint *analyzer.CommunityFootprint `json:"footprint,omitempty"`
@@ -174,16 +176,25 @@ func CompareChange(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, 
 		seen[path] = true
 		base, exists := baseByPath[path]
 
-		if !exists {
+		if exists && head.Checksum != "" && head.Checksum == base.Checksum {
+			continue
+		}
+		if exists {
+			result.Summary.FilesChanged++
+		} else {
 			result.Summary.FilesAdded++
+		}
+
+		// A recovered syntax tree can make functions appear to have vanished
+		// or become simpler. Do not compare its metrics with the base.
+		if len(head.Errors) > 0 {
+			result.ParseErrors = append(result.ParseErrors, path)
+			continue
+		}
+		if !exists {
 			result.Regressions = append(result.Regressions, findingsForNewFile(head, path, written, opts)...)
 			continue
 		}
-
-		if head.Checksum != "" && head.Checksum == base.Checksum {
-			continue
-		}
-		result.Summary.FilesChanged++
 
 		regressions, improvements := findingsForModifiedFile(head, base, path, written, opts)
 		result.Regressions = append(result.Regressions, regressions...)
@@ -196,6 +207,7 @@ func CompareChange(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, 
 		}
 	}
 
+	sort.Strings(result.ParseErrors)
 	sortFindings(result.Regressions)
 	sortFindings(result.Improvements)
 	result.Summary.High = countBySeverity(result.Regressions, SeverityHigh)
@@ -396,8 +408,8 @@ func findingsForModifiedFile(head *pb.File, base *pb.File, path string, written 
 				Severity:   SeverityLow,
 				Rule:       "bugs-regression",
 				File:       path,
-				Message:    fmt.Sprintf("Estimated bugs (Halstead): %.2f -> %.2f", baseBugs, headBugs),
-				Suggestion: "This estimate grows with code volume and complexity; consider simplifying or splitting this file",
+				Message:    fmt.Sprintf("Halstead defect estimate: %.2f -> %.2f", baseBugs, headBugs),
+				Suggestion: "This estimate is code volume divided by 3,000. Check for duplicated logic.",
 				Before:     baseBugs,
 				After:      headBugs,
 			})
@@ -408,7 +420,7 @@ func findingsForModifiedFile(head *pb.File, base *pb.File, path string, written 
 				Severity: SeverityLow,
 				Rule:     "bugs-improvement",
 				File:     path,
-				Message:  fmt.Sprintf("Estimated bugs (Halstead): %.2f -> %.2f", baseBugs, headBugs),
+				Message:  fmt.Sprintf("Halstead defect estimate: %.2f -> %.2f", baseBugs, headBugs),
 				Before:   baseBugs,
 				After:    headBugs,
 			})

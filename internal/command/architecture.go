@@ -78,7 +78,7 @@ func (v *AnalyzeCommand) writeArchitecture(reporters []report.Reporter, today an
 		}
 		written = append(written, report.GeneratedReport{Path: target, Type: "file", Description: "The architecture as instructions for a team or a coding agent. Paste them in CLAUDE.md or AGENTS.md.", Icon: "📄"})
 	}
-	summary := "Architecture\n  " + read.Lead
+	summary := "Architecture by component\n  " + read.Lead
 	if read.Insight != "" {
 		summary += " " + read.Insight
 	}

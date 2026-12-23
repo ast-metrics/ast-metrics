@@ -3,7 +3,6 @@ package report
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"math"
 	"os"
 
@@ -47,7 +46,7 @@ func (j *JsonReportGenerator) Generate(files []*pb.File, projectAggregated analy
 	}
 
 	// This code writes the JSON report to a file
-	err = ioutil.WriteFile(j.ReportPath, jsonReport, os.ModePerm)
+	err = WriteFile(j.ReportPath, jsonReport, os.ModePerm)
 	if err != nil {
 		return nil, fmt.Errorf("can not save report to path %s err: %s", j.ReportPath, err.Error())
 	}
@@ -69,6 +68,12 @@ func (j *JsonReportGenerator) Generate(files []*pb.File, projectAggregated analy
 func (j *JsonReportGenerator) buildReport(projectAggregated analyzer.ProjectAggregated) *report {
 	r := &report{}
 	combined := projectAggregated.Combined
+	if q := combined.TestQuality; q != nil && q.NbTestFiles > 0 && q.NbProdClasses > 0 {
+		r.TestTraceability = &testTraceability{
+			TestFiles: q.NbTestFiles, ProductionStructures: q.NbProdClasses,
+			LinkedStructures: q.NbTestedClasses, Percentage: q.TraceabilityPct,
+		}
+	}
 
 	r.ConcernedFiles = make([]file, len(combined.ConcernedFiles))
 	for i, f := range combined.ConcernedFiles {

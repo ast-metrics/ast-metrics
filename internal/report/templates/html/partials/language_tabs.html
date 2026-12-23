@@ -4,7 +4,7 @@
      folders were given on the command line). The "All languages" view is always
      offered, so a single-language project still shows the distinction between
      the whole project and that language. -->
-<div class="flex flex-wrap items-center justify-end gap-x-5 gap-y-2 mb-6">
+<div class="scope-switcher flex flex-wrap items-center justify-end gap-x-5 gap-y-2 mb-6">
     <div class="seg" role="tablist" aria-label="Filter by language">
         {% for scope in scopes %}{% if scope.Kind != "directory" %}<a role="tab" href="{{ pageBase }}{{ scope.Suffix }}.html"
            class="seg-item {% if scope.IsActive %}seg-item--active{% endif %}"

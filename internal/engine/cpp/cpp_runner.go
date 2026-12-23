@@ -49,19 +49,26 @@ func (r CppRunner) Parse(path string) (*pb.File, error) {
 	if err != nil {
 		return &pb.File{Path: path, ProgrammingLanguage: "C++"}, err
 	}
-	src = maskSpecifierMacros(src)
-	adapter := NewTreeSitterAdapter(src)
-	parsed, err := Treesitter.Parse(adapter, src)
+	raw := src
+	src = maskSpecifierMacros(raw)
+	file, err := Treesitter.CachedFile(r.Configuration, r.Name(), path, "", raw, func() (*pb.File, error) {
+		adapter := NewTreeSitterAdapter(src)
+		parsed, err := Treesitter.Parse(adapter, src)
+		if err != nil {
+			return &pb.File{Path: path, ProgrammingLanguage: "C++"}, err
+		}
+		defer parsed.Close()
+		v := Treesitter.NewVisitor(adapter, path, src)
+		v.Visit(parsed.Root)
+		result := v.Result()
+		result.ProgrammingLanguage = "C++"
+		return result, nil
+	})
 	if err != nil {
-		return &pb.File{Path: path, ProgrammingLanguage: "C++"}, err
+		return file, err
 	}
-	defer parsed.Close()
-	v := Treesitter.NewVisitor(adapter, path, src)
-	v.Visit(parsed.Root)
-	result := v.Result()
-	result.ProgrammingLanguage = "C++"
-	result.IsTest = r.isTestFile(path, src)
-	return result, nil
+	file.IsTest = r.isTestFile(path, src)
+	return file, nil
 }
 
 // getFileList discovers the files once: claiming a .h means reading and

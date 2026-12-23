@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 
@@ -217,7 +216,7 @@ func writeSarifFile(reportPath string, outcomes []requirement.RuleOutcome, maxLe
 		log.Runs[0].Results = append(log.Runs[0].Results, res)
 	}
 
-	f, err := os.Create(reportPath)
+	f, err := createOutput(reportPath)
 	if err != nil {
 		return fmt.Errorf("cannot create SARIF report at %s: %w", reportPath, err)
 	}

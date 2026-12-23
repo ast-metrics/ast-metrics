@@ -651,6 +651,17 @@
 
         .seg-item--active:hover { background: white; }
 
+        /* Wrap only the report scope controls. Long folder names and mixed
+           language projects must fit without overlapping the menu button. */
+        .scope-switcher > div { max-width: 100%; min-width: 0; }
+        .scope-switcher .seg { min-width: 0; flex-wrap: wrap; border-radius: 1.25rem; }
+        .scope-switcher .seg-item { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+        .scope-switcher .seg-item span { white-space: nowrap; }
+        @media (max-width: 1023px) {
+            .scope-switcher { padding-left: 2.75rem; }
+            .scope-switcher .seg-item { padding: .5rem .75rem; }
+        }
+
         /* Section heading between two groups of cards */
         .section-title {
             font-size: 0.75rem;

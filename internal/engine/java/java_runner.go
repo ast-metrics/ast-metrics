@@ -53,20 +53,10 @@ func (r JavaRunner) Parse(path string) (*pb.File, error) {
 		return &pb.File{Path: path, ProgrammingLanguage: "Java"}, err
 	}
 
-	adapter := NewTreeSitterAdapter(src)
-	parsed, err := Treesitter.Parse(adapter, src)
+	file, err := Treesitter.CachedVisit(r.Configuration, r.Name(), path, src, NewTreeSitterAdapter(src))
 	if err != nil {
-		return &pb.File{Path: path, ProgrammingLanguage: "Java"}, err
+		return file, err
 	}
-	defer parsed.Close()
-	root := parsed.Root
-
-	v := Treesitter.NewVisitor(adapter, path, src)
-	v.Visit(root)
-
-	file := v.Result()
-	file.ProgrammingLanguage = "Java"
-
 	// Detect if file is a test file
 	file.IsTest = r.isTestFile(path, src)
 

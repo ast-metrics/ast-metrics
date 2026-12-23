@@ -1,6 +1,8 @@
 package report
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	pb "github.com/ast-metrics/ast-metrics/pb"
@@ -22,18 +24,21 @@ func TestGenerateOpenMetricsReports(t *testing.T) {
 	})
 
 	t.Run("Should generate report event when source code contains empty file", func(t *testing.T) {
-		v := &OpenMetricsReportGenerator{ReportPath: "test_report"}
+		path := filepath.Join(t.TempDir(), "build", "test_report")
+		v := &OpenMetricsReportGenerator{ReportPath: path}
 		files := []*pb.File{}
 		projectAggregated := analyzer.ProjectAggregated{}
 
 		reports, err := v.Generate(files, projectAggregated)
 		assert.Nil(t, err)
 		assert.Len(t, reports, 1)
-		assert.Equal(t, "test_report", reports[0].Path)
+		assert.Equal(t, path, reports[0].Path)
+		assert.FileExists(t, path)
 	})
 
 	t.Run("Should generate report are sources contain valid files", func(t *testing.T) {
-		v := &OpenMetricsReportGenerator{ReportPath: "test_report"}
+		path := filepath.Join(t.TempDir(), "build", "test_report")
+		v := &OpenMetricsReportGenerator{ReportPath: path}
 		files := []*pb.File{
 			{
 				Path: "file1",
@@ -62,11 +67,16 @@ func TestGenerateOpenMetricsReports(t *testing.T) {
 		reports, err := v.Generate(files, projectAggregated)
 		assert.Nil(t, err)
 		assert.Len(t, reports, 1)
-		assert.Equal(t, "test_report", reports[0].Path)
+		assert.Equal(t, path, reports[0].Path)
+		assert.FileExists(t, path)
 	})
 
 	t.Run("Should not generate report when path is incorrect", func(t *testing.T) {
-		v := &OpenMetricsReportGenerator{ReportPath: "/invalid_path/test_report"}
+		parent := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(parent, nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+		v := &OpenMetricsReportGenerator{ReportPath: filepath.Join(parent, "test_report")}
 		files := []*pb.File{}
 		projectAggregated := analyzer.ProjectAggregated{}
 

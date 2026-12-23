@@ -206,8 +206,8 @@ func TestFindingsAreSortedBySeverityThenFile(t *testing.T) {
 		newFile("/base/z.go", "z1", newFunction("Z", 8, 1)),
 	}
 	head := []*pb.File{
-		newFile("/head/a.go", "a2", newFunction("A", 12, 1)),  // medium
-		newFile("/head/z.go", "z2", newFunction("Z", 30, 1)),  // high
+		newFile("/head/a.go", "a2", newFunction("A", 12, 1)), // medium
+		newFile("/head/z.go", "z2", newFunction("Z", 30, 1)), // high
 	}
 
 	result := Compare(head, base, "/head", "/base", DefaultOptions())
@@ -270,7 +270,7 @@ func TestMarkdownOutput(t *testing.T) {
 	result.Gate = result.EvaluateGate("never")
 
 	md := result.Markdown(5)
-	assert.Contains(t, md, "AST Metrics found regressions")
+	assert.Contains(t, md, "1 regression to review")
 	assert.Contains(t, md, "Pay")
 	assert.Contains(t, md, "svc.go:10")
 	assert.Contains(t, md, "Complexity: +7")
@@ -289,7 +289,7 @@ func TestTextOutputCapsFindings(t *testing.T) {
 
 	text := result.Text(2)
 	assert.Contains(t, text, "and 1 more")
-	assert.Equal(t, 2, strings.Count(text, "Suggested action"))
+	assert.Equal(t, 2, strings.Count(text, "Move one branch"))
 }
 
 func TestJSONOutputIsComplete(t *testing.T) {
@@ -356,4 +356,30 @@ func TestLinesTouches(t *testing.T) {
 	assert.False(t, lines.touches("c.go", 1, 1000))
 	assert.True(t, lines.touches("c.go", 0, 0), "a function with no place is judged")
 	assert.True(t, Lines(nil).touches("c.go", 1, 2))
+}
+
+func TestParseErrorsDoNotGenerateMetricFindings(t *testing.T) {
+	bad := newFile("/head/b.go", "bad", newFunction("Broken", 50, 1))
+	bad.Errors = []string{"Parse error"}
+	a := newFile("/head/a.go", "bad")
+	a.Errors = bad.Errors
+	result := Compare([]*pb.File{bad, a}, nil, "/head", "/base", DefaultOptions())
+	assert.Equal(t, 2, result.Summary.FilesAdded)
+	assert.Empty(t, result.Regressions)
+	assert.Equal(t, []string{"a.go", "b.go"}, result.ParseErrors)
+	for _, format := range []string{result.Text(1), result.Markdown(1)} {
+		assert.Contains(t, format, "incomplete")
+		assert.Contains(t, format, "a.go")
+		assert.Contains(t, format, "and 1 more")
+		assert.NotContains(t, format, "no regression")
+		assert.NotContains(t, format, "No architectural change")
+	}
+	outcomes := result.ToRuleOutcomes()
+	if assert.Len(t, outcomes, 2) {
+		assert.Equal(t, "review.parse-error", outcomes[0].Rule)
+		assert.Equal(t, "a.go", outcomes[0].File)
+	}
+	result.AppendFindings([]Finding{{Severity: SeverityHigh, Kind: KindRegression}})
+	assert.Equal(t, "failed", result.EvaluateGate("high"))
+	assert.Equal(t, "incomplete", result.EvaluateGate("never"))
 }

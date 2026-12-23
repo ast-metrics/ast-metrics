@@ -85,7 +85,7 @@ func (v *MarkdownReportGenerator) Generate(files []*pb.File, projectAggregated a
 	}
 
 	// Write the result to the file
-	file, err := os.Create(v.ReportPath)
+	file, err := createOutput(v.ReportPath)
 	if err != nil {
 		log.Error(err)
 		return nil, err

@@ -65,25 +65,40 @@ or with the install script (any platform, downloads an `./ast-metrics` binary in
 curl -fsSL https://install.ast-metrics.dev | sh
 ```
 
-Then analyze your project:
+Run an analysis to see the file count, elapsed time and up to three suggestions based on architecture, hotspots and tests. Add `--detailed` for the full metrics table.
 
 ```console
 ast-metrics analyze /path/to/your/code
 ```
 
-You get a summary right in your terminal: maintainability, estimated bug probability, coupling, and the hotspots worth refactoring first. Add `--report-html=<dir>` when you want a full report, or `--tui` to explore the results in a full-screen dashboard. Nothing is written to disk unless you ask for it.
+You get a summary right in your terminal: maintainability, Halstead estimates, coupling, and the hotspots worth refactoring first. Add `--report-html=<dir>` when you want a full report, or `--tui` to explore the results in a full-screen dashboard. Nothing is written to disk unless you ask for it.
 
 > Docker image, npm, pip, Composer, `.deb`/`.rpm` packages and manual downloads: see the [installation instructions](https://ast-metrics.dev/getting-started/install/).
+
+Halstead’s theoretical defect estimate is volume divided by 3,000. It does not predict the probability of a bug. Test traceability counts production structures (classes and top-level functions) linked to test files by static analysis. Tests are never executed. JSON reports expose these counts under `testTraceability` when test files and production structures are available.
 
 ## Review a pull request, without the noise
 
 ```console
 ast-metrics review
+ast-metrics review --base HEAD
+ast-metrics review --base main --max-findings 3 src/
 ```
 
-It compares your branch with its base and reports only new or worsened findings: a new overly complex function, a coupling regression, a class that lost maintainability. Legacy code stays quiet. Unlike AI code reviewers, it is deterministic and free: same code, same verdict, no per-seat pricing. Add `--fail-on=high` when you want it to block the merge.
+Review shows new or worsened issues first, with the file, line when available,
+and a suggested fix when possible. Use `--base HEAD` for uncommitted changes
+or `--base main` to include work on your branch. Use `--max-findings 0` to
+see every regression. The full JSON report also includes all improvements.
+
+If the Go, PHP or Ruby parser reports syntax errors in an added or modified file, review lists the affected paths and skips their file metrics. JSON reports include `parseErrors` and set `gate` to `incomplete` unless another finding already fails the gate. The default `--fail-on=never` keeps the review advisory. With `high`, `medium` or `any`, an incomplete review exits non-zero after writing the reports. Unchanged files stay quiet.
 
 ➡️ [Reviewing your changes](https://ast-metrics.dev/getting-started/review-changes/)
+
+### Local review cache
+
+`review` reuses parsed files across the working tree, its base and subsequent runs. It checks file contents each time and recomputes metrics, dependencies and rules. Cache entries are specific to the parser build. Missing or damaged entries are rebuilt automatically.
+
+The cache lives in `ast-metrics-review` under the Git common directory (usually `.git`). It can contain identifiers and snippets from private or uncommitted code. Keep it local and delete that directory to reclaim space. Set `AST_METRICS_REVIEW_CACHE=off` to skip reading and writing this cache. The architecture graph has its own cache, controlled by `AST_METRICS_ARCHITECTURE_CACHE=off`.
 
 ## What you get
 
@@ -103,6 +118,29 @@ It compares your branch with its base and reports only new or worsened findings:
 <br />
 <i>The dependency graph: hubs, natural communities and circular dependencies at a glance.</i>
 </p>
+
+## Trace the impact of a change
+
+```sh
+ast-metrics impact src/store.go
+ast-metrics impact
+ast-metrics impact --base origin/main --format json
+```
+
+Pass one or more files relative to `--root` (default `.`) to inspect the current
+source graph. Without arguments, `impact` checks the whole Git working tree
+against HEAD, including staged changes and untracked files that Git does not
+ignore. Use `--base` to include changes since the common ancestor with a branch.
+
+Use `--explain` to see one shortest dependency path per result, such as
+`api/show_test.go → api/show.go → store/get.go`. Paths marked
+`(dependency found before the change)` explain dependencies that existed before a change, including
+deletions. Changed files are excluded from the dependent lists. Suggested tests
+come from static dependencies. Dynamic calls can be missed and no tests are run.
+
+Use `--max-depth 1` for direct dependencies only. Text shows up to ten entries
+per section by default. Use `--limit 0` for all entries or `--format json` for
+all paths within the requested depth and a list of skipped files.
 
 ## Lint your architecture
 
