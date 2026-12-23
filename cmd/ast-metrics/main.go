@@ -296,8 +296,8 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						Category: "File selection",
 					},
 					&ucli.BoolFlag{
-						Name:     "detailed",
-						Usage:    "Show the full metric breakdown instead of the short summary",
+						Name:     "brief",
+						Usage:    "Print a short summary with three places to start instead of every metric",
 						Category: "Report",
 					},
 					// Summary report, printed on stdout. It is the report you
@@ -615,7 +615,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 
 					// Run command
 					command := command.NewAnalyzeCommand(config, outWriter, runners, isInteractive)
-					command.Brief = !c.Bool("detailed") && !c.Bool("ci")
+					command.Brief = c.Bool("brief") && !c.Bool("ci")
 
 					// Watch mode
 					config.Watching = c.Bool("watch")

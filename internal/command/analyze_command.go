@@ -424,12 +424,5 @@ func (v *AnalyzeCommand) printSummary(allResults []*pb.File, projectAggregated a
 	if architectureSummary != "" {
 		fmt.Println("\n" + architectureSummary)
 	}
-	if v.Brief && projectAggregated.Combined.NbFiles > 0 {
-		if v.Configuration.Reports.Html == "" {
-			fmt.Println("\nUse --detailed for all metrics or --report-html=DIR to explore the report.")
-		} else {
-			fmt.Println("\nUse --detailed for all metrics.")
-		}
-	}
 
 }

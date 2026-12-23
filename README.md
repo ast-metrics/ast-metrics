@@ -71,7 +71,7 @@ Then analyze your project:
 ast-metrics analyze /path/to/your/code
 ```
 
-You get up to three places to start, right in your terminal. Add `--detailed` for every metric, `--report-html=<dir>` for a full report, or `--tui` to explore the results in a full-screen dashboard. Nothing is written to disk unless you ask for it.
+You get every metric right in your terminal. Add `--brief` for a short summary with three places to start, `--report-html=<dir>` for a full report, or `--tui` to explore the results in a full-screen dashboard. Nothing is written to disk unless you ask for it.
 
 > Docker image, npm, pip, Composer, `.deb`/`.rpm` packages and manual downloads: see the [installation instructions](https://ast-metrics.dev/getting-started/install/).
 
