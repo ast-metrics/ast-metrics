@@ -1,10 +1,9 @@
 package review
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"os"
 
+	"github.com/ast-metrics/ast-metrics/internal/engine"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
@@ -20,7 +19,6 @@ func FillChecksums(files []*pb.File) {
 		if err != nil {
 			continue
 		}
-		sum := sha256.Sum256(data)
-		file.Checksum = hex.EncodeToString(sum[:])
+		file.Checksum = engine.ContentChecksum(data)
 	}
 }
