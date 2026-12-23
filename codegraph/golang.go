@@ -29,13 +29,17 @@ const goLanguage = "Golang"
 // methods of a value are called without naming its type. When a name
 // cannot be placed, the whole package stays: an edge too many rather than
 // one too few.
-func refineGo(root string, graph *Graph) {
-	var paths []string
+func refineGo(root string, graph *Graph, testHelpers bool) {
+	var paths, tests []string
 	for _, f := range graph.Files {
 		if f.Language == goLanguage && !f.Test && !strings.HasSuffix(f.Path, "_test.go") {
 			paths = append(paths, f.Path)
+		} else if testHelpers && f.Language == goLanguage && strings.HasSuffix(f.Path, "_test.go") {
+			tests = append(tests, f.Path)
 		}
 	}
+	production := len(paths)
+	paths = append(paths, tests...)
 	if len(paths) == 0 {
 		return
 	}
@@ -56,12 +60,16 @@ func refineGo(root string, graph *Graph) {
 	}
 	close(jobs)
 	wg.Wait()
+	if len(tests) > 0 {
+		linkGoTests(graph, tests, read[production:])
+	}
 
 	// The packages: the files of a directory that say the same name.
 	type key struct{ dir, name string }
 	packages := map[key]*goPackage{}
 	of := map[string]*goFile{}
-	for i, rel := range paths {
+	// Resolve test references against production declarations, never the reverse.
+	for i, rel := range paths[:production] {
 		f := read[i]
 		if f == nil {
 			continue
@@ -122,9 +130,9 @@ func refineGo(root string, graph *Graph) {
 	}
 
 	modules := &goModules{root: root, found: map[string]string{}}
-	for _, rel := range paths {
-		f := of[rel]
-		if f == nil {
+	for i, rel := range paths {
+		f := read[i]
+		if f == nil || (i >= production && f.partial) {
 			continue
 		}
 		dir := path.Dir(rel)
@@ -132,6 +140,17 @@ func refineGo(root string, graph *Graph) {
 		// The files of other packages the import list led to, by directory.
 		others := map[string][]string{}
 		for _, to := range graph.Imports[rel] {
+			// The initial resolver may have linked a test to every file
+			// of its package. Rebuild those edges from the names below.
+			// Preserve side effects, test helpers and incomplete parses.
+			if target := of[to]; i >= production && target != nil {
+				if target.partial || target.declares["init"] {
+					kept[to] = true
+				}
+				if path.Dir(to) == dir && target.name == f.name {
+					continue
+				}
+			}
 			if of[to] == nil || path.Dir(to) == dir {
 				kept[to] = true
 				continue
@@ -154,6 +173,7 @@ func refineGo(root string, graph *Graph) {
 				}
 			}
 			if !placed {
+				graph.markGoPackageImport(rel, target)
 				for _, to := range files {
 					kept[to] = true
 				}
@@ -165,6 +185,15 @@ func refineGo(root string, graph *Graph) {
 		}
 		// Its own package: the names it uses and does not declare.
 		if own := packages[key{dir, f.name}]; own != nil {
+			// A receiver type declared in this file is already resolved by
+			// go/parser. Its methods may still live in another file.
+			for ref := range f.localMethods {
+				for _, held := range own.methods[ref.receiver] {
+					if held.names[ref.name] {
+						kept[held.file] = true
+					}
+				}
+			}
 			for name := range f.unresolved {
 				bring(f, own, name, kept)
 			}
@@ -198,8 +227,12 @@ type goMethods struct {
 	names map[string]bool
 }
 
+type methodRef struct{ receiver, name string }
+
 type goFile struct {
-	name string
+	partial      bool
+	localMethods map[methodRef]bool
+	name         string
 	// imports are the packages the file imports: the path of each, and
 	// the name the file gives it, empty when it gives none.
 	imports []goImport
@@ -348,7 +381,7 @@ func readGo(abs string) *goFile {
 	if tree == nil || err != nil && len(tree.Decls) == 0 {
 		return nil
 	}
-	f := &goFile{name: tree.Name.Name, declares: map[string]bool{}, selects: map[string]bool{}, methods: map[string]map[string]bool{}, returns: map[string][]string{}, uses: map[string]map[string]bool{}, unresolved: map[string]bool{}}
+	f := &goFile{partial: err != nil, name: tree.Name.Name, declares: map[string]bool{}, selects: map[string]bool{}, methods: map[string]map[string]bool{}, returns: map[string][]string{}, uses: map[string]map[string]bool{}, unresolved: map[string]bool{}}
 	for _, spec := range tree.Imports {
 		importPath := strings.Trim(spec.Path.Value, "`\"")
 		local := ""
@@ -415,6 +448,7 @@ func readGo(abs string) *goFile {
 	ast.Inspect(tree, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
 			f.selects[sel.Sel.Name] = true
+			f.recordLocalMethod(sel)
 			// pkg.Name: the name before the dot is no variable of the file.
 			if x, ok := sel.X.(*ast.Ident); ok && x.Obj == nil {
 				if f.uses[x.Name] == nil {
@@ -467,4 +501,14 @@ func typeName(expr ast.Expr) string {
 		return typeName(t.X)
 	}
 	return ""
+}
+
+func (g *Graph) markGoPackageImport(rel, target string) {
+	if g.GoPackageImports == nil {
+		g.GoPackageImports = map[string]map[string]bool{}
+	}
+	if g.GoPackageImports[rel] == nil {
+		g.GoPackageImports[rel] = map[string]bool{}
+	}
+	g.GoPackageImports[rel][target] = true
 }

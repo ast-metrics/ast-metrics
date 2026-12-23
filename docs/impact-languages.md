@@ -33,3 +33,44 @@ Rust permits production and test code in one module. The Rust fixture keeps
 with `#[cfg(test)]`. The classifier recognizes the `_test.rs` suffix and
 test-only declarations. Custom test macros and mixed helper files can be
 missed.
+
+## When Go imports a whole package
+
+A Go file can import a package for its side effects, for example
+`import _ "example.com/shop/drivers"`. The resolver keeps every candidate
+when it cannot narrow the import to files using names in the source.
+With `--explain`, a path through such an import looks like this.
+
+```text
+main.go → drivers/postgres.go
+  main.go imports package drivers. The exact file is uncertain.
+```
+
+The optional JSON array `packageImports` names the importing file (`from`)
+and the directory (`directory`) at each such step. The path's `snapshot`
+indicates which revision supplied the evidence. A missing annotation does
+not prove a call. This marker only covers Go's package fallback during
+name resolution. Test files and other languages can use different heuristics.
+
+## Go tests that share helpers
+
+If `basket_test.go` calls a helper declared in `helper_test.go` and that helper
+depends on `price.go`, both test files can appear in the suggestions. Use
+`--explain` to see the chain. A one-step limit excludes the indirect test.
+Helpers are matched by name in the same directory and Go package. The search
+includes package-level declarations in test files. It does not resolve calls
+through reflection, select a build configuration, or run individual tests.
+Normal architecture reports keep their own graph without these extra edges.
+
+[Replay historical edits](../scripts/check-impact-history.md) to check which
+co-edited tests appeared in the suggestions and where they ranked.
+
+## Go tests and package-wide matches
+
+The impact graph resolves the names used by each Go test against production
+declarations. A test of `Total` no longer appears for every other file in
+its package. Test helpers stay separate from the production index. The
+resolver preserves existing edges to files containing `init` functions,
+including registrations looked up dynamically by name. This is conservative.
+It cannot prove which registered function runs. Reflection, indirect method
+dispatch and package variable initialization can still hide dependencies.

@@ -86,6 +86,10 @@ type Graph struct {
 	Files []File
 	// Imports maps a file onto the files of the tree it imports, sorted.
 	Imports map[string][]string
+	// GoPackageImports records cases where refineGo retained a package
+	// because it could not narrow the import to specific files. Keys are
+	// importing file, then imported directory. Other edges are still static.
+	GoPackageImports map[string]map[string]bool `json:",omitempty"`
 	// Libraries maps a file onto the modules it imports that resolve to no
 	// file of the tree, spelled the way the import spells them.
 	Libraries map[string][]string
@@ -98,6 +102,8 @@ type Graph struct {
 
 // Options tunes Parse.
 type Options struct {
+	// TestHelpers connects Go tests to helpers declared in other test files.
+	TestHelpers bool
 	// CacheDir keeps the parsed form of every file, keyed by its content,
 	// its path and the manifests of the tree. Empty keeps nothing on disk.
 	CacheDir string
@@ -266,7 +272,7 @@ func Parse(root string, tree []string, opts Options) (*Graph, error) {
 		sort.Strings(rels)
 		graph.Imports[relative(root, from)] = rels
 	}
-	refineGo(root, graph)
+	refineGo(root, graph, opts.TestHelpers)
 	for from, modules := range resolved.Libraries {
 		list := append([]string(nil), modules...)
 		sort.Strings(list)

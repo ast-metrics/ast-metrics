@@ -12,26 +12,38 @@ import (
 // Impact describes potential dependents of source files. Paths follow import
 // direction from the dependent back to a target, never across revisions.
 type Impact struct {
-	Root     string       `json:"-"` // Local directory for commands suggested by the CLI.
-	MaxDepth int          `json:"maxDepth"`
-	Base     string       `json:"base,omitempty"`
-	Targets  []string     `json:"targets"`
-	Skipped  []string     `json:"skipped"`
-	Direct   []ImpactPath `json:"direct"`
-	Indirect []ImpactPath `json:"indirect"`
-	Tests    []ImpactPath `json:"tests"`
+	TypeScriptExports        []Export     `json:"typeScriptExports,omitempty"`
+	TypeScriptExportsSkipped []string     `json:"typeScriptExportsSkipped,omitempty"`
+	GoExports                []GoExport   `json:"goExports,omitempty"`
+	GoExportsSkipped         []string     `json:"goExportsSkipped,omitempty"`
+	Root                     string       `json:"-"` // Local directory for commands suggested by the CLI.
+	MaxDepth                 int          `json:"maxDepth"`
+	Base                     string       `json:"base,omitempty"`
+	Targets                  []string     `json:"targets"`
+	Skipped                  []string     `json:"skipped"`
+	Direct                   []ImpactPath `json:"direct"`
+	Indirect                 []ImpactPath `json:"indirect"`
+	Tests                    []ImpactPath `json:"tests"`
 }
 
 type ImpactPath struct {
 	File string   `json:"file"`
 	Path []string `json:"path"`
 	// Snapshot says which graph provides this evidence.
-	Snapshot string `json:"snapshot"`
+	Snapshot       string          `json:"snapshot"`
+	PackageImports []PackageImport `json:"packageImports,omitempty"`
+}
+
+// PackageImport marks a step of a path where the Go resolver could
+// identify the package but could not attribute the dependency to one file.
+type PackageImport struct {
+	From      string `json:"from"`
+	Directory string `json:"directory"`
 }
 
 // FileImpact accepts explicit files relative to dir. Without files it reads
 // the Git diff, including staged, unstaged and untracked source files.
-func FileImpact(dir string, names []string, base string, depth int) (*Impact, error) {
+func FileImpact(dir string, names []string, base string, depth int, testsOnly bool) (*Impact, error) {
 	if depth < 0 {
 		return nil, fmt.Errorf("use --max-depth 1 for direct dependencies or 0 for all levels")
 	}
@@ -43,6 +55,7 @@ func FileImpact(dir string, names []string, base string, depth int) (*Impact, er
 	if err != nil {
 		return nil, err
 	}
+	r.TestHelpers = true
 	head, previous, err := impactGraphs(r, targets, sha)
 	if err != nil {
 		return nil, err
@@ -52,6 +65,10 @@ func FileImpact(dir string, names []string, base string, depth int) (*Impact, er
 	result.Root = r.Root
 	if len(names) > 0 && len(result.Skipped) > 0 {
 		return nil, fmt.Errorf("cannot analyze %q. Check the path relative to %q and make sure the file is supported and not ignored by Git", result.Skipped[0], dir)
+	}
+	if !testsOnly && len(result.Targets) > 0 {
+		result.GoExports, result.GoExportsSkipped = goAPI.scan(result, r, head, previous)
+		result.TypeScriptExports, result.TypeScriptExportsSkipped = typeScriptAPI.scan(result, r, head, previous)
 	}
 	return result, nil
 }

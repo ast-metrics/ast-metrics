@@ -246,6 +246,9 @@ func TestGoResolvesTheNamesAFileUses(t *testing.T) {
 		"logging/logging.go": "package logging\n\nfunc Info(message string) {}\n",
 		"logging/levels.go":  "package logging\n\nconst Debug = 0\n",
 	})
+	if len(graph.GoPackageImports) > 0 {
+		t.Errorf("unexpected package imports: %v", graph.GoPackageImports)
+	}
 	expect(t, graph, map[string][]string{
 		// Amount and Zero are in amount.go, and Add, which cart.go calls,
 		// in math.go; currency.go and levels.go are not used, nor unused.go.
@@ -266,6 +269,9 @@ func TestGoKeepsThePackageWhenNoNameSaysWhichFile(t *testing.T) {
 		"drivers/pg.go":     "package drivers\n\nfunc init() {}\n",
 		"drivers/sqlite.go": "package drivers\n\nfunc init() {}\n",
 	})
+	if !graph.GoPackageImports["main.go"]["drivers"] {
+		t.Error("expected a package import for drivers")
+	}
 	expect(t, graph, map[string][]string{"main.go": {"drivers/pg.go", "drivers/sqlite.go"}})
 }
 
@@ -327,4 +333,26 @@ func TestRubyResolvesARelativeRequireAndAConstant(t *testing.T) {
 	if libs := graph.Libraries["lib/shop/cart.rb"]; !reflect.DeepEqual(libs, []string{"json"}) {
 		t.Errorf("json alone is a library of cart.rb, got %v", libs)
 	}
+}
+
+func TestGoTestHelpersAreScopedToOneTestPackage(t *testing.T) {
+	root := t.TempDir()
+	files := write(t, root, map[string]string{
+		"go.mod":                "module example.com/shop\n\ngo 1.22\n",
+		"api/helpers_test.go":   "package api\nfunc fixture() int{return 1}\n",
+		"api/call_test.go":      "package api\nfunc check()int{return fixture()+fixture()}\n",
+		"api/local_test.go":     "package api\nfunc local(){fixture:=func(){}; fixture()}\n",
+		"api/external_test.go":  "package api_test\nfunc fixture() int{return 0}\n",
+		"other/helpers_test.go": "package api\nfunc fixture() int{return 0}\n",
+	})
+	normal, err := Parse(root, files, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph, err := Parse(root, files, Options{TestHelpers: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect(t, graph, map[string][]string{"api/call_test.go": {"api/helpers_test.go"}, "api/local_test.go": nil})
+	expect(t, normal, map[string][]string{"api/call_test.go": nil})
 }

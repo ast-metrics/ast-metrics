@@ -140,9 +140,45 @@ Use `--explain` to see one shortest dependency path per result, such as
 deletions. Changed files are excluded from the dependent lists. Suggested tests
 come from static dependencies. Dynamic calls can be missed and no tests are run.
 
+When the Go resolver keeps a whole imported package because it cannot
+identify the exact file, `impact` marks the match as possible. Use `--explain`
+to see which step is uncertain. JSON lists those steps under `packageImports`
+on the affected paths. Among equally short paths in the same revision,
+`impact` prefers the one with fewer such steps. All paths are static estimates.
+
+For Go, look under **Changes to exported Go declarations** to see which
+functions, methods on exported types and named interfaces were added, changed
+or removed. Removed declarations point to the old file and line. Pass an
+explicit file to list its current declarations. For example, run
+`ast-metrics impact store/reader.go` before editing, then `ast-metrics impact`
+after editing. Use `--tests-only` to skip this check.
+
+The comparison uses declaration syntax. It ignores function bodies, parameter
+names, comments and moves within a package. It does not resolve type aliases,
+check compatibility, follow embedded interfaces or evaluate build tags.
+Structs, variables, constants and test files are outside this check. JSON
+includes `goExports` when there are results and `goExportsSkipped` for directories
+where a source could not be read or parsed, or a declaration was ambiguous.
+
+For TypeScript and TSX, `impact` lists exported interfaces, type aliases,
+functions and variables initialized with arrow functions or function expressions.
+It groups overloads, follows local export aliases and labels the default export
+`default`. Moving a declaration to another module changes its import path.
+Test files are excluded. JSON uses `typeScriptExports` and lists unreadable or
+invalid files under `typeScriptExportsSkipped`.
+
+This syntax check skips classes and re-exports from other modules. It ignores
+function bodies, so a change to an inferred return type can go unnoticed.
+Use the TypeScript compiler to check compatibility.
+
 Use `--tests-only` for a focused list of suggested tests. From a Go module root,
 `impact` also suggests a `go test` command for up to six affected packages
 within that module. The command includes packages beyond the display limit.
+
+Tests with shorter dependency paths come first. Among direct matches with
+the same number of uncertain imports, `impact` puts a nearby test with the
+same name first, such as `cart_test.go` for `cart.go` or `cart.spec.ts` for
+`cart.ts`. This only ranks tests already found through dependencies.
 
 Use `--max-depth 1` for direct dependencies only. Text shows up to ten entries
 per section by default. Use `--limit 0` for all entries or `--format json` for

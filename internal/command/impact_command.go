@@ -27,7 +27,7 @@ func (c ImpactCommand) Execute(out io.Writer) error {
 	if c.Limit < 0 {
 		return fmt.Errorf("use a positive --limit or 0 to show everything")
 	}
-	result, err := architecture.FileImpact(c.Root, c.Files, c.Base, c.MaxDepth)
+	result, err := architecture.FileImpact(c.Root, c.Files, c.Base, c.MaxDepth, c.TestsOnly)
 	if err != nil {
 		return err
 	}
@@ -49,6 +49,7 @@ func (c ImpactCommand) text(r *architecture.Impact) string {
 	}
 	b.writePaths(c.Explain, "Tests to run", r.Tests)
 	if !c.TestsOnly {
+		b.writeExports(r)
 		b.writePaths(c.Explain, "Files that depend directly on the change", r.Direct)
 		b.writePaths(c.Explain, "Files that depend indirectly on the change", r.Indirect)
 	}
@@ -61,7 +62,7 @@ func (c ImpactCommand) text(r *architecture.Impact) string {
 		b.writeFiles(r.Skipped)
 	}
 	if b.truncated {
-		b.WriteString("\nUse --limit 0 to show all files.\n")
+		b.WriteString("\nUse --limit 0 to show all results.\n")
 	}
 	return b.String()
 }
@@ -102,7 +103,7 @@ func (c ImpactCommand) writeOutcome(b *impactText, r *architecture.Impact) {
 		return
 	}
 	if len(r.Tests) > 0 {
-		b.WriteString("Tests suggested from imports. No tests were run.\n")
+		b.WriteString("Tests suggested from static dependencies. No tests were run.\n")
 	} else {
 		b.WriteString("No related tests found in the dependency graph.\n")
 		if c.TestsOnly {
@@ -110,7 +111,7 @@ func (c ImpactCommand) writeOutcome(b *impactText, r *architecture.Impact) {
 		}
 	}
 	if c.Explain {
-		b.WriteString("Each arrow means “depends on”.\n")
+		b.WriteString("Each arrow means “depends on”. Dynamic calls may be missing.\n")
 	} else {
 		b.WriteString("Use --explain to see why each file is listed.\n")
 	}

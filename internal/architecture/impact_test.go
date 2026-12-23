@@ -38,3 +38,30 @@ func TestImpactNeverJoinsPathsAcrossRevisions(t *testing.T) {
 	require.Equal(t, []ImpactPath{{File: "b", Path: []string{"b", "a"}, Snapshot: "base"}}, got.Direct)
 	require.Empty(t, got.Indirect)
 }
+
+func TestImpactPrefersSpecificPathAtEqualDistance(t *testing.T) {
+	g := &codegraph.Graph{
+		Files:            []codegraph.File{{Path: "pkg/lib.go"}, {Path: "a.go"}, {Path: "b.go"}, {Path: "test.go", Test: true}},
+		Imports:          map[string][]string{"test.go": {"a.go", "b.go"}, "a.go": {"pkg/lib.go"}, "b.go": {"pkg/lib.go"}},
+		GoPackageImports: map[string]map[string]bool{"a.go": {"pkg": true}},
+	}
+	got := traceImpact(g, nil, []string{"pkg/lib.go"}, 0)
+	require.Equal(t, []string{"test.go", "b.go", "pkg/lib.go"}, got.Tests[0].Path)
+	require.Empty(t, got.Tests[0].PackageImports)
+	require.Equal(t, []PackageImport{{From: "a.go", Directory: "pkg"}}, got.Direct[0].PackageImports)
+	g.Imports["test.go"] = []string{"a.go"}
+	got = traceImpact(g, nil, []string{"pkg/lib.go"}, 0)
+	require.Equal(t, got.Direct[0].PackageImports, got.Tests[0].PackageImports)
+}
+
+func TestImpactPackageImportEvidenceBelongsToOneSnapshot(t *testing.T) {
+	base := &codegraph.Graph{Files: []codegraph.File{{Path: "pkg/old.go"}, {Path: "main.go"}}, Imports: map[string][]string{"main.go": {"pkg/old.go"}}, GoPackageImports: map[string]map[string]bool{"main.go": {"pkg": true}}}
+	head := &codegraph.Graph{Files: []codegraph.File{{Path: "main.go"}}}
+	got := traceImpact(head, base, []string{"pkg/old.go"}, 0)
+	require.Equal(t, "base", got.Direct[0].Snapshot)
+	require.Equal(t, []PackageImport{{From: "main.go", Directory: "pkg"}}, got.Direct[0].PackageImports)
+	head.Imports = base.Imports
+	got = traceImpact(head, base, []string{"pkg/old.go"}, 0)
+	require.Equal(t, "working", got.Direct[0].Snapshot)
+	require.Empty(t, got.Direct[0].PackageImports)
+}

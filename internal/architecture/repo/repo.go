@@ -22,6 +22,8 @@ type Repo struct {
 	Root   string
 	Git    bool
 	common string
+	// TestHelpers adds test-to-test edges for impact analysis only.
+	TestHelpers bool
 }
 
 // Open finds the repository a path belongs to.
@@ -132,7 +134,7 @@ func (r *Repo) Tree() (*codegraph.Graph, error) {
 			return nil
 		})
 	}
-	return codegraph.Parse(r.Root, files, codegraph.Options{CacheDir: r.cacheDir()})
+	return codegraph.Parse(r.Root, files, codegraph.Options{TestHelpers: r.TestHelpers, CacheDir: r.cacheDir()})
 }
 
 // At parses a revision. The files are laid out in a tree of their own under
@@ -148,7 +150,11 @@ func (r *Repo) At(sha, slot string) (*codegraph.Graph, error) {
 	// pass for a change of the project.
 	kept := ""
 	if build := codegraph.BuildID(); r.cacheDir() != "" && build != "" {
-		kept = filepath.Join(r.common, "graphs", build, graphVersion+"-"+sha+".json")
+		version := graphVersion
+		if r.TestHelpers {
+			version += "-tests"
+		}
+		kept = filepath.Join(r.common, "graphs", build, version+"-"+sha+".json")
 		if data, err := os.ReadFile(kept); err == nil {
 			graph := &codegraph.Graph{}
 			if json.Unmarshal(data, graph) == nil {
@@ -162,7 +168,7 @@ func (r *Repo) At(sha, slot string) (*codegraph.Graph, error) {
 	if err != nil {
 		return nil, err
 	}
-	graph, err := codegraph.Parse(tree, files, codegraph.Options{CacheDir: r.cacheDir(), Contents: blobs})
+	graph, err := codegraph.Parse(tree, files, codegraph.Options{TestHelpers: r.TestHelpers, CacheDir: r.cacheDir(), Contents: blobs})
 	if err == nil && kept != "" {
 		if data, err := json.Marshal(graph); err == nil && os.MkdirAll(filepath.Dir(kept), 0o755) == nil {
 			_ = os.WriteFile(kept, data, 0o644)
@@ -283,7 +289,7 @@ func (r *Repo) Layout(sha, slot string) (string, error) {
 }
 
 // graphVersion changes when what is read from a commit does.
-const graphVersion = "4"
+const graphVersion = "5"
 
 // Purge removes everything that is kept beside the repository's own data.
 func (r *Repo) Purge() error {
