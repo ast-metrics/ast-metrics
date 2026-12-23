@@ -26,3 +26,21 @@ func TestFillChecksums(t *testing.T) {
 	assert.Empty(t, missing.Checksum)
 	assert.Equal(t, "already", preset.Checksum)
 }
+
+// On Windows, git checks the base out with CRLF while the working copy may
+// keep LF: the file did not change.
+func TestAFileReadsTheSameWhateverItsLineEndings(t *testing.T) {
+	dir := t.TempDir()
+	lf, crlf := filepath.Join(dir, "lf.go"), filepath.Join(dir, "crlf.go")
+	if err := os.WriteFile(lf, []byte("package a\nfunc A() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(crlf, []byte("package a\r\nfunc A() {}\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	files := []*pb.File{{Path: lf}, {Path: crlf}}
+	FillChecksums(files)
+	if files[0].Checksum == "" || files[0].Checksum != files[1].Checksum {
+		t.Fatalf("%q != %q", files[0].Checksum, files[1].Checksum)
+	}
+}
