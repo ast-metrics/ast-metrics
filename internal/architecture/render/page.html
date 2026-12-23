@@ -278,11 +278,37 @@ h2.moment small a:hover{text-decoration:underline}
 /* A large project keeps to the height of a card: the rest is a click away. */
 .glance #stage.cut{max-height:430px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
 .glance .cover{position:fixed;inset:0;z-index:9}
+
+html:not(.glance):not(.stream) .hero{padding-top:28px}
+html:not(.glance):not(.stream) .hero h1{font-size:clamp(32px,4vw,54px);max-width:28ch}
+html:not(.glance):not(.stream) .bar{padding-top:15px;min-height:0}
+#finder:not([hidden]){display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:24px;padding:16px;background:var(--tile);border-radius:16px}
+#finder label{flex:1 1 190px;font-size:12px;font-weight:600;min-width:0}
+#finder input,#finder button{height:40px;padding:0 12px;border-radius:9px;font-size:14px}
+#finder input{width:100%;margin-top:5px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#finder button{cursor:pointer;background:var(--bg);border:1px solid var(--line)}
+#finder button[type=submit]{background:var(--ink);color:var(--bg);font-weight:600}
+#route-result:not(:empty){flex:1 1 70%;font-size:14px;overflow-wrap:anywhere}
+.route-steps{padding-left:20px;overflow-wrap:anywhere}
+.route-steps li{margin-bottom:20px}
+.route-steps code{display:block;color:var(--soft);font-size:12px;padding-top:6px}
+#finder .route-footer{width:100%;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#finder .route-footer:has(output:empty){display:none}
+#stage [data-omit]{display:none!important}
+#finder:not([hidden])+main{padding-top:24px}
+@media(max-width:640px){#finder input{font-size:16px}#finder label{flex-basis:100%}#finder button{flex:auto}}
+.files{margin:16px 0;font-size:14px}
+.files summary{cursor:pointer;font-weight:600}
+.files input{width:100%;margin:12px 0 4px;padding:8px;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.files ul{list-style:none;padding:0}
+.files li{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.files code{user-select:all;font-size:13px}
+.files small{display:block}
 </style></head>
 <body>
 <div class="wrap" id="wrap">
 <header class="hero"><p class="kicker" id="kicker"></p><h1 id="lead"></h1></header>
-<div class="bar"><div class="tabs" id="tabs" role="tablist"></div><button class="pill" id="rules" title="The bands and their debt, as instructions for a team or a coding agent. Paste them in CLAUDE.md or AGENTS.md.">Copy the rules for your agent</button></div>
+<div class="bar"><div class="tabs" id="tabs" role="tablist"></div><button class="pill" id="grouping" hidden></button><button class="pill" id="rules" title="The bands and their debt, as instructions for a team or a coding agent. Paste them in CLAUDE.md or AGENTS.md.">Copy the rules for your agent</button></div>
 <div class="card" id="past"><section id="time"></section>
 <section id="story"></section></div>
 <div class="card" id="board">
@@ -290,6 +316,18 @@ h2.moment small a:hover{text-decoration:underline}
 <h2 id="moment" class="moment"></h2>
 <p id="insight"></p>
 <p id="meta"></p>
+<form id="finder" role="search" aria-label="Find a component or dependency path" hidden>
+<label>From<input type="search" id="origin" list="components" autocomplete="off" placeholder="Find a component" required></label>
+<label>To (optional)<input type="search" id="destination" list="components" autocomplete="off" placeholder="Trace a dependency"></label>
+<datalist id="components"></datalist>
+<button type="submit">Find</button>
+<button type="button" id="reverse">Swap</button>
+<button type="button" id="reset-route">Clear</button>
+<div class="route-footer">
+<output id="route-result" aria-live="polite"></output>
+<button type="button" id="isolate" aria-pressed="false" hidden>Show path only</button>
+</div>
+</form>
 <main>
 <section id="stage"></section>
 <aside id="panel"></aside>
@@ -560,9 +598,11 @@ function twins() {
 }
 function look(key) {
   lens = key;
+  const keep = selection();
   const was = calm; calm = true;
   selected = null; drawn = '';
   build(); overview(); rest();
+  if (keep) explorer.restore(keep);
   calm = was;
 }
 
@@ -707,6 +747,7 @@ function draw(lines, lit, self) {
   tiles.forEach((t, i) => { t.classList.toggle('lit', lit !== null && lit.has(i)); t.classList.toggle('self', i === self); });
 }
 function focus(i) {
+  if (explorer.path()) return;
   let mine = [];
   const lit = new Set([i]);
   view.lines.forEach((l, k) => { if (l.from === i || l.to === i) { mine.push(k); lit.add(l.from); lit.add(l.to); } });
@@ -721,6 +762,7 @@ function show(edges) {
   draw(edges, lit, -1);
 }
 function rest() {
+  if (explorer.path()) { show(explorer.path()); return; }
   if (selected !== null) { focus(selected); return; }
   draw([], null, -1);
   const svg = $('arcs');
@@ -753,11 +795,12 @@ function tabs() {
   const bar = $('tabs');
   bar.innerHTML = list.map(([key, label, count]) => '<button role="tab" aria-selected="' + (key === current) + '" data-t="' + key + '" class="' + (key === current ? 'on' : '') + '">' + label + (count === '' ? '' : '<i>' + count + '</i>') + '</button>').join('');
   bar.style.visibility = list.length > 1 ? '' : 'hidden';
-  bar.querySelectorAll('button').forEach(b => b.onclick = () => tab(b.dataset.t));
+  bar.querySelectorAll('button').forEach(b => b.onclick = () => { explorer.remember(); tab(b.dataset.t); });
 }
 function tab(name) {
   current = name;
   tabs();
+  explorer.prepare();
   ['map', 'way', 'story'].forEach(t => $('wrap').classList.toggle('t-' + t, t === current));
   selected = null; drawn = '';
   if (current === 'story') { timeline(); return; }
@@ -887,6 +930,7 @@ function overview() {
 
 /* the side when a component is picked: why it sits there */
 function select(i) {
+  explorer.picked(i);
   selected = i;
   const n = view.nodes[i], [path, name] = split(n.label);
   let h = '<div class="sheet"><button class="close" title="Close">×</button><h3>' + (path ? '<small class="mono">' + esc(path) + '</small>' : '') + esc(name) + '</h3>'
@@ -902,6 +946,7 @@ function select(i) {
   if (n.written >= 300 && n.rewritten) facts.push(share(n) + ' of the ' + kilo(n.written) + ' lines written here over the year were rewritten within two weeks.');
   if (facts.length) h += '<p class="why">' + facts.join(' ') + '</p>';
   if (n.open) h += '<button class="open">Look inside</button>';
+  if (n.members?.length) h += '<details class="files"><summary>Browse ' + n.members.length + (n.members.length === 1 ? ' file' : ' files') + '</summary></details>';
   if (n.speaks) h += '<h2>What it does</h2><ul class="does-list">' + n.speaks.map(s => '<li>' + esc(cap(s.what)) + '<span class="mono">' + esc(s.libraries.join(', ')) + '</span></li>').join('') + '</ul>';
   const uses = [], used = [];
   view.lines.forEach((l, k) => { if (l.from === i) uses.push([k, l.to]); if (l.to === i) used.push([k, l.from]); });
@@ -915,20 +960,28 @@ function select(i) {
     li.onmouseleave = () => rest();
     li.onclick = () => li.classList.toggle('on');
   });
+  const files = panel.querySelector('.files');
+  if (files) files.addEventListener('toggle', () => browseFiles(files, n.members), {once:true});
   panel.querySelector('.close').onclick = clear;
   const open = panel.querySelector('.open');
   if (open) open.onclick = () => go(n.id);
   focus(i);
 }
-function clear() { selected = null; overview(); rest(); }
+function clear() { selected = null; explorer.reset(); explorer.remember(); overview(); rest(); }
 
 function go(id) {
-  if (!data.views[id]) return;
-  if (decodeURIComponent(location.hash.slice(1)) !== id) { location.hash = encodeURIComponent(id); return; }
+  if (!Object.hasOwn(data.views, id)) return;
+  const hash = id === '' ? '?view=' : encodeURIComponent(id);
+  if (location.hash.slice(1) !== hash) { location.hash = hash; return; }
   render(id);
 }
 function render(id) {
   view = data.views[id]; viewId = id; selected = null; drawn = '';
+  const group = $('grouping'), top = data.views[data.root];
+  const grouped = id === data.root;
+  group.hidden = !(data.home === '@map' && (id === data.home || grouped) && top?.nodes.length >= 2 && top.nodes.length < data.views[data.home].nodes.length);
+  group.textContent = grouped ? 'Detailed map' : 'Group by folder';
+  group.onclick = () => go(grouped ? data.home : data.root);
   const told = !!(data.timeline && data.headline) && data.timeline.some(m => m.id === id);
   if (told) data.home = id;
   $('wrap').classList.toggle('told', told);
@@ -951,9 +1004,23 @@ function render(id) {
   tab(current);
   if (!told) window.scrollTo(0, 0);
 }
+{{explorer}}
+const explorer = createExplorer();
+function selection() {
+  return location.hash.startsWith('#?') ? new URLSearchParams(location.hash.slice(2)) : null;
+}
 function route() {
-  const asked = decodeURIComponent(location.hash.slice(1));
-  render(asked && data.views[asked] ? asked : data.home);
+  const params = selection();
+  let asked;
+  try { asked = params ? params.get('view') : decodeURIComponent(location.hash.slice(1)); }
+  catch { asked = null; }
+  if (params && params.has('from')) {
+    current = 'map';
+    if (LENSES.some(l => l[0] === params.get('lens'))) lens = params.get('lens');
+  }
+  render(asked !== null && (asked || params) && Object.hasOwn(data.views, asked) ? asked : data.home);
+  explorer.restore(params);
+  if (framed && !glance && !alone) parent.postMessage({architectureSelection: location.hash}, '*');
 }
 $('rules').onclick = () => {
   const button = $('rules'), text = data.views[data.home].rules, label = button.textContent;
@@ -961,13 +1028,13 @@ $('rules').onclick = () => {
   const old = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, old); else old();
 };
-stage.onclick = () => { if (selected !== null) clear(); };
+stage.onclick = () => { if (selected !== null || explorer.path()) clear(); };
 window.onhashchange = route;
 let wide = window.innerWidth;
-window.onresize = () => { if (window.innerWidth !== wide) { wide = window.innerWidth; const keep = selected; calm = true; tab(current); calm = false; if (keep !== null && current !== 'story') select(keep); } };
+window.onresize = () => { if (window.innerWidth !== wide) { wide = window.innerWidth; const keep = selected; calm = true; tab(current); calm = false; if (keep !== null && current !== 'story') select(keep); else explorer.restore(selection()); } };
 document.onkeydown = e => {
   if (e.key !== 'Escape') return;
-  if (selected !== null) { clear(); return; }
+  if (selected !== null || explorer.path() || $('finder').contains(e.target)) { clear(); return; }
   if (viewId === data.home) return;
   let up = viewId;
   do { up = up.includes('/') ? up.slice(0, up.lastIndexOf('/')) : data.home; } while (up !== data.home && !data.views[up]);
@@ -975,7 +1042,7 @@ document.onkeydown = e => {
 };
 route();
 const asked = new URLSearchParams(location.search).get('lens');
-if (asked && LENSES.some(l => l[0] === asked)) look(asked);
+if (!selection() && asked && LENSES.some(l => l[0] === asked)) look(asked);
 /* what a word means is said in one box that follows the pointer and stays
    on the screen: drawn inside the panel, it was cut where the panel ends */
 const tip = document.body.appendChild(Object.assign(document.createElement('div'), {id: 'tip'}));
@@ -994,6 +1061,6 @@ document.addEventListener('mouseover', explain);
 document.addEventListener('click', explain);
 document.addEventListener('scroll', () => { tip.style.display = 'none'; }, true);
 const pick = new URLSearchParams(location.search).get('pick');
-if (pick) { const i = view.nodes.findIndex(n => n.label === pick); if (i >= 0) select(i); }
+if (pick && !selection()) { const i = view.nodes.findIndex(n => n.label === pick); if (i >= 0) select(i); }
 </script>
 </body></html>
