@@ -38,7 +38,9 @@ func (c PlanCommand) Execute(out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	here, err := os.Getwd()
+	// Patterns apply to paths inside the analyzed directory: from anywhere
+	// else, an absolute path such as /var/www/app would match "/var/".
+	here, err := filepath.Abs(c.Root)
 	if err != nil {
 		return err
 	}

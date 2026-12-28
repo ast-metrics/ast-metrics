@@ -78,6 +78,10 @@ func TestOpenSaysWhenGitRefusesTheRepository(t *testing.T) {
 	if out, err := exec.Command("git", "init", "-q", root).CombinedOutput(); err != nil {
 		t.Fatal(string(out))
 	}
+	// CI runners trust every directory (safe.directory = *), which would
+	// silence the ownership check: read no machine configuration.
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
 	if _, err := Open(root); err == nil {
 		t.Fatal("a repository git refuses to read is not a missing repository")

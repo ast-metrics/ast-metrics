@@ -63,7 +63,7 @@ func TestPlanScopeAndUnreadableFiles(t *testing.T) {
 	if err := os.Symlink("/etc/hostname", filepath.Join(root, "b/link.ts")); err != nil {
 		t.Skip(err)
 	}
-	p, err := RefactoringPlan(filepath.Join(root, "b"), 10, func(file string) bool { return strings.Contains(file, "/old/") })
+	p, err := RefactoringPlan(filepath.Join(root, "b"), 10, func(file string) bool { return strings.Contains(filepath.ToSlash(file), "/old/") })
 	if err != nil {
 		t.Fatal(err)
 	}

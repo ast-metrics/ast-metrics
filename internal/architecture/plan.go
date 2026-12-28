@@ -106,10 +106,16 @@ func RefactoringPlan(dir string, limit int, skip func(string) bool) (*Plan, erro
 	if err != nil {
 		return nil, err
 	}
+	// skip sees real paths, like the directory a caller resolves its
+	// patterns from.
+	real, err := filepath.EvalSymlinks(r.Root)
+	if err != nil {
+		return nil, err
+	}
 	paths := make([]string, 0, len(m.Files))
 	s := survey{items: map[string]*Intervention{}, authors: map[string]map[string]int{}}
 	for _, f := range m.Files {
-		if (prefix == "." || strings.HasPrefix(f.Path, prefix+"/")) && (skip == nil || !skip(filepath.Join(r.Root, f.Path))) {
+		if (prefix == "." || strings.HasPrefix(f.Path, prefix+"/")) && (skip == nil || !skip(filepath.Join(real, f.Path))) {
 			paths = append(paths, f.Path)
 		}
 		s.items[f.Path] = &Intervention{File: f.Path}
