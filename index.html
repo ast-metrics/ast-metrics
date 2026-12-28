@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open source code analyzer for PHP, Go, Python, Rust, Java, C# and TypeScript. On every pull request, ast-metrics review flags only what got worse. One binary, no server, no account.">
+        <meta name="description" content="Static analysis for nine languages. Measure complexity, explore dependencies and follow architecture changes through Git history in a local HTML report.">
       
       
         <meta name="author" content="Jean-François Lépine">
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="assets/images/logo-no-text.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="assets/stylesheets/extra.css">
     
-    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1529,21 +1529,58 @@
     <div class="lp-hero-inner fade-up">
       <div class="lp-hero-copy">
         <h1 class="lp-title">
-          AI writes code faster than you can review it.<br>
-          <em>Catch what got worse, in seconds.</em>
+          Static analysis for nine languages.<br>
+          <em>From functions to architecture.</em>
         </h1>
         <p class="lp-lead">
-          AST Metrics measures complexity, coupling, architecture, bus factor and test
-          quality for PHP, Go, Python, Rust, Java, C# and TypeScript. On a pull request,
-          <code>ast-metrics review</code> flags only what got worse. No server, no noise,
-          same code, same verdict.
+          AST Metrics measures code complexity, traces dependencies across modules
+          and uses Git history to show how your project evolved.
+          Run it locally and explore the results in your browser.
         </p>
+        <div class="review-links">
+          <a href="https://demo.ast-metrics.dev/">Explore the live report →</a>
+          <a href="#install">Install AST Metrics</a>
+        </div>
       </div>
-      <!-- Pixel scene: a code window parsed into its graph, with the one
-           node the review would flag -->
-      <div class="lp-hero-art" aria-hidden="true">
-        <svg class="lp-hero-art-svg" viewBox="0 0 60 59" shape-rendering="crispEdges" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="1" height="1" fill="#f0e9d9"/><rect x="4" y="10" width="1" height="1" fill="#f0e9d9"/><rect x="4" y="16" width="1" height="1" fill="#f0e9d9"/><rect x="4" y="22" width="1" height="1" fill="#f0e9d9"/><rect x="4" y="28" width="1" height="1" fill="#f0e9d9"/><rect x="4" y="34" width="1" height="1" fill="#f0e9d9"/><rect x="4" y="40" width="1" height="1" fill="#f0e9d9"/><rect x="4" y="46" width="1" height="1" fill="#f0e9d9"/><rect x="4" y="52" width="1" height="1" fill="#f0e9d9"/><rect x="10" y="4" width="1" height="1" fill="#f0e9d9"/><rect x="10" y="10" width="1" height="1" fill="#f0e9d9"/><rect x="10" y="16" width="1" height="1" fill="#f0e9d9"/><rect x="10" y="22" width="1" height="1" fill="#f0e9d9"/><rect x="10" y="28" width="1" height="1" fill="#f0e9d9"/><rect x="10" y="34" width="1" height="1" fill="#f0e9d9"/><rect x="10" y="40" width="1" height="1" fill="#f0e9d9"/><rect x="10" y="46" width="1" height="1" fill="#f0e9d9"/><rect x="10" y="52" width="1" height="1" fill="#f0e9d9"/><rect x="16" y="4" width="1" height="1" fill="#f0e9d9"/><rect x="16" y="10" width="1" height="1" fill="#f0e9d9"/><rect x="16" y="16" width="1" height="1" fill="#f0e9d9"/><rect x="16" y="22" width="1" height="1" fill="#f0e9d9"/><rect x="16" y="28" width="1" height="1" fill="#f0e9d9"/><rect x="16" y="34" width="1" height="1" fill="#f0e9d9"/><rect x="16" y="40" width="1" height="1" fill="#f0e9d9"/><rect x="16" y="46" width="1" height="1" fill="#f0e9d9"/><rect x="16" y="52" width="1" height="1" fill="#f0e9d9"/><rect x="22" y="4" width="1" height="1" fill="#f0e9d9"/><rect x="22" y="10" width="1" height="1" fill="#f0e9d9"/><rect x="22" y="16" width="1" height="1" fill="#f0e9d9"/><rect x="22" y="22" width="1" height="1" fill="#f0e9d9"/><rect x="22" y="28" width="1" height="1" fill="#f0e9d9"/><rect x="22" y="34" width="1" height="1" fill="#f0e9d9"/><rect x="22" y="40" width="1" height="1" fill="#f0e9d9"/><rect x="22" y="46" width="1" height="1" fill="#f0e9d9"/><rect x="22" y="52" width="1" height="1" fill="#f0e9d9"/><rect x="28" y="4" width="1" height="1" fill="#f0e9d9"/><rect x="28" y="10" width="1" height="1" fill="#f0e9d9"/><rect x="28" y="16" width="1" height="1" fill="#f0e9d9"/><rect x="28" y="22" width="1" height="1" fill="#f0e9d9"/><rect x="28" y="28" width="1" height="1" fill="#f0e9d9"/><rect x="28" y="34" width="1" height="1" fill="#f0e9d9"/><rect x="28" y="40" width="1" height="1" fill="#f0e9d9"/><rect x="28" y="46" width="1" height="1" fill="#f0e9d9"/><rect x="28" y="52" width="1" height="1" fill="#f0e9d9"/><rect x="34" y="4" width="1" height="1" fill="#f0e9d9"/><rect x="34" y="10" width="1" height="1" fill="#f0e9d9"/><rect x="34" y="16" width="1" height="1" fill="#f0e9d9"/><rect x="34" y="22" width="1" height="1" fill="#f0e9d9"/><rect x="34" y="28" width="1" height="1" fill="#f0e9d9"/><rect x="34" y="34" width="1" height="1" fill="#f0e9d9"/><rect x="34" y="40" width="1" height="1" fill="#f0e9d9"/><rect x="34" y="46" width="1" height="1" fill="#f0e9d9"/><rect x="34" y="52" width="1" height="1" fill="#f0e9d9"/><rect x="40" y="4" width="1" height="1" fill="#f0e9d9"/><rect x="40" y="10" width="1" height="1" fill="#f0e9d9"/><rect x="40" y="16" width="1" height="1" fill="#f0e9d9"/><rect x="40" y="22" width="1" height="1" fill="#f0e9d9"/><rect x="40" y="28" width="1" height="1" fill="#f0e9d9"/><rect x="40" y="34" width="1" height="1" fill="#f0e9d9"/><rect x="40" y="40" width="1" height="1" fill="#f0e9d9"/><rect x="40" y="46" width="1" height="1" fill="#f0e9d9"/><rect x="40" y="52" width="1" height="1" fill="#f0e9d9"/><rect x="46" y="4" width="1" height="1" fill="#f0e9d9"/><rect x="46" y="10" width="1" height="1" fill="#f0e9d9"/><rect x="46" y="16" width="1" height="1" fill="#f0e9d9"/><rect x="46" y="22" width="1" height="1" fill="#f0e9d9"/><rect x="46" y="28" width="1" height="1" fill="#f0e9d9"/><rect x="46" y="34" width="1" height="1" fill="#f0e9d9"/><rect x="46" y="40" width="1" height="1" fill="#f0e9d9"/><rect x="46" y="46" width="1" height="1" fill="#f0e9d9"/><rect x="46" y="52" width="1" height="1" fill="#f0e9d9"/><rect x="52" y="4" width="1" height="1" fill="#f0e9d9"/><rect x="52" y="10" width="1" height="1" fill="#f0e9d9"/><rect x="52" y="16" width="1" height="1" fill="#f0e9d9"/><rect x="52" y="22" width="1" height="1" fill="#f0e9d9"/><rect x="52" y="28" width="1" height="1" fill="#f0e9d9"/><rect x="52" y="34" width="1" height="1" fill="#f0e9d9"/><rect x="52" y="40" width="1" height="1" fill="#f0e9d9"/><rect x="52" y="46" width="1" height="1" fill="#f0e9d9"/><rect x="52" y="52" width="1" height="1" fill="#f0e9d9"/><rect x="12" y="14" width="35" height="1" fill="#ece4d0"/><rect x="46" y="4" width="1" height="11" fill="#ece4d0"/><rect x="11" y="2" width="34" height="12" fill="#1e1e2e"/><rect x="10" y="3" width="36" height="10" fill="#1e1e2e"/><rect x="11" y="2" width="34" height="1" fill="#2f2f45"/><rect x="10" y="3" width="1" height="10" fill="#2f2f45"/><rect x="11" y="13" width="34" height="1" fill="#14141f"/><rect x="45" y="3" width="1" height="10" fill="#14141f"/><rect x="12" y="4" width="1" height="1" fill="#f7768e"/><rect x="14" y="4" width="1" height="1" fill="#e0af68"/><rect x="16" y="4" width="1" height="1" fill="#9ece6a"/><rect x="12" y="7" width="3" height="1" fill="#bb9af7" class="px-code" style="animation-delay:0.00s"/><rect x="16" y="7" width="6" height="1" fill="#7aa2f7" class="px-code" style="animation-delay:0.45s"/><rect x="23" y="7" width="4" height="1" fill="#565f89" class="px-code" style="animation-delay:0.90s"/><rect x="14" y="9" width="2" height="1" fill="#7aa2f7" class="px-code" style="animation-delay:1.35s"/><rect x="17" y="9" width="8" height="1" fill="#9ece6a" class="px-code" style="animation-delay:1.80s"/><rect x="36" y="9" width="5" height="1" fill="#565f89" class="px-code" style="animation-delay:2.25s"/><rect x="14" y="11" width="5" height="1" fill="#bb9af7" class="px-code" style="animation-delay:2.70s"/><rect x="20" y="11" width="3" height="1" fill="#f0c96c" class="px-code" style="animation-delay:3.15s"/><rect x="32" y="11" width="7" height="1" fill="#7aa2f7" class="px-code" style="animation-delay:3.60s"/><rect x="28" y="14" width="1" height="4" fill="#a99e83"/><rect x="28" y="28" width="1" height="4" fill="#a99e83"/><rect x="9" y="31" width="39" height="1" fill="#a99e83"/><rect x="9" y="32" width="1" height="2" fill="#a99e83"/><rect x="8" y="34" width="3" height="1" fill="#a99e83"/><rect x="9" y="35" width="1" height="1" fill="#a99e83"/><rect x="28" y="32" width="1" height="2" fill="#a99e83"/><rect x="27" y="34" width="3" height="1" fill="#a99e83"/><rect x="28" y="35" width="1" height="1" fill="#a99e83"/><rect x="47" y="32" width="1" height="1" fill="#a99e83"/><rect x="9" y="45" width="1" height="3" fill="#a99e83"/><rect x="8" y="48" width="3" height="1" fill="#a99e83"/><rect x="9" y="49" width="1" height="1" fill="#a99e83"/><rect x="28" y="44" width="1" height="4" fill="#a99e83"/><rect x="27" y="48" width="3" height="1" fill="#a99e83"/><rect x="28" y="49" width="1" height="1" fill="#a99e83"/><rect x="33" y="39" width="1" height="1" fill="#a99e83"/><rect x="35" y="39" width="1" height="1" fill="#a99e83"/><rect x="37" y="39" width="1" height="1" fill="#a99e83"/><rect x="39" y="39" width="1" height="1" fill="#a99e83"/><rect x="41" y="39" width="1" height="1" fill="#c66753"/><rect x="23" y="28" width="12" height="1" fill="#ece4d0"/><rect x="34" y="20" width="1" height="9" fill="#ece4d0"/><rect x="22" y="18" width="11" height="10" fill="#2563eb"/><rect x="21" y="19" width="13" height="8" fill="#2563eb"/><rect x="22" y="18" width="11" height="1" fill="#5b8bf5"/><rect x="21" y="19" width="1" height="8" fill="#5b8bf5"/><rect x="22" y="27" width="11" height="1" fill="#1d4ed8"/><rect x="33" y="19" width="1" height="8" fill="#1d4ed8"/><rect x="22" y="19" width="2" height="1" fill="#93c5fd"/><rect x="22" y="20" width="1" height="1" fill="#93c5fd"/><rect x="23" y="21" width="4" height="1" fill="#1d4ed8"/><rect x="23" y="23" width="3" height="1" fill="#1d4ed8"/><rect x="23" y="25" width="5" height="1" fill="#1d4ed8"/><rect x="7" y="45" width="8" height="1" fill="#ece4d0"/><rect x="14" y="38" width="1" height="8" fill="#ece4d0"/><rect x="6" y="36" width="7" height="9" fill="#7fb69a"/><rect x="5" y="37" width="9" height="7" fill="#7fb69a"/><rect x="6" y="36" width="7" height="1" fill="#9fcab2"/><rect x="5" y="37" width="1" height="7" fill="#9fcab2"/><rect x="6" y="44" width="7" height="1" fill="#639b81"/><rect x="13" y="37" width="1" height="7" fill="#639b81"/><rect x="6" y="37" width="2" height="1" fill="#c9e3d4"/><rect x="6" y="38" width="1" height="1" fill="#c9e3d4"/><rect x="7" y="39" width="4" height="1" fill="#639b81"/><rect x="7" y="41" width="3" height="1" fill="#639b81"/><rect x="7" y="43" width="5" height="1" fill="#639b81"/><rect x="11" y="42" width="4" height="1" fill="#cfc6b0" class="px-check" style="animation-delay:0.0s"/><rect x="10" y="43" width="6" height="3" fill="#cfc6b0" class="px-check" style="animation-delay:0.0s"/><rect x="11" y="46" width="4" height="1" fill="#cfc6b0" class="px-check" style="animation-delay:0.0s"/><rect x="11" y="43" width="4" height="3" fill="#ffffff" class="px-check" style="animation-delay:0.0s"/><rect x="11" y="44" width="1" height="1" fill="#16a34a" class="px-check" style="animation-delay:0.0s"/><rect x="12" y="45" width="1" height="1" fill="#16a34a" class="px-check" style="animation-delay:0.0s"/><rect x="13" y="44" width="1" height="1" fill="#16a34a" class="px-check" style="animation-delay:0.0s"/><rect x="14" y="43" width="1" height="1" fill="#16a34a" class="px-check" style="animation-delay:0.0s"/><rect x="26" y="44" width="7" height="1" fill="#ece4d0"/><rect x="32" y="38" width="1" height="7" fill="#ece4d0"/><rect x="25" y="36" width="6" height="8" fill="#a9c5e6"/><rect x="24" y="37" width="8" height="6" fill="#a9c5e6"/><rect x="25" y="36" width="6" height="1" fill="#c9daee"/><rect x="24" y="37" width="1" height="6" fill="#c9daee"/><rect x="25" y="43" width="6" height="1" fill="#8fb2dc"/><rect x="31" y="37" width="1" height="6" fill="#8fb2dc"/><rect x="25" y="37" width="2" height="1" fill="#e4ecf7"/><rect x="25" y="38" width="1" height="1" fill="#e4ecf7"/><rect x="26" y="39" width="3" height="1" fill="#8fb2dc"/><rect x="26" y="41" width="2" height="1" fill="#8fb2dc"/><rect x="29" y="41" width="4" height="1" fill="#cfc6b0" class="px-check" style="animation-delay:1.2s"/><rect x="28" y="42" width="6" height="3" fill="#cfc6b0" class="px-check" style="animation-delay:1.2s"/><rect x="29" y="45" width="4" height="1" fill="#cfc6b0" class="px-check" style="animation-delay:1.2s"/><rect x="29" y="42" width="4" height="3" fill="#ffffff" class="px-check" style="animation-delay:1.2s"/><rect x="29" y="43" width="1" height="1" fill="#16a34a" class="px-check" style="animation-delay:1.2s"/><rect x="30" y="44" width="1" height="1" fill="#16a34a" class="px-check" style="animation-delay:1.2s"/><rect x="31" y="43" width="1" height="1" fill="#16a34a" class="px-check" style="animation-delay:1.2s"/><rect x="32" y="42" width="1" height="1" fill="#16a34a" class="px-check" style="animation-delay:1.2s"/><rect x="45" y="44" width="8" height="1" fill="#ece4d0"/><rect x="52" y="37" width="1" height="8" fill="#ece4d0"/><rect x="44" y="35" width="7" height="9" fill="#e2846e" class="px-hot"/><rect x="43" y="36" width="9" height="7" fill="#e2846e" class="px-hot"/><rect x="44" y="35" width="7" height="1" fill="#eda28f" class="px-hot"/><rect x="43" y="36" width="1" height="7" fill="#eda28f" class="px-hot"/><rect x="44" y="43" width="7" height="1" fill="#c66753" class="px-hot"/><rect x="51" y="36" width="1" height="7" fill="#c66753" class="px-hot"/><rect x="44" y="36" width="2" height="1" fill="#f6cabe" class="px-hot"/><rect x="44" y="37" width="1" height="1" fill="#f6cabe" class="px-hot"/><rect x="41" y="33" width="3" height="1" fill="#111827" class="px-target"/><rect x="41" y="33" width="1" height="3" fill="#111827" class="px-target"/><rect x="51" y="33" width="3" height="1" fill="#111827" class="px-target"/><rect x="53" y="33" width="1" height="3" fill="#111827" class="px-target"/><rect x="41" y="45" width="3" height="1" fill="#111827" class="px-target"/><rect x="41" y="43" width="1" height="3" fill="#111827" class="px-target"/><rect x="51" y="45" width="3" height="1" fill="#111827" class="px-target"/><rect x="53" y="43" width="1" height="3" fill="#111827" class="px-target"/><rect x="44" y="36" width="1" height="1" fill="#111827" class="px-bug"/><rect x="50" y="36" width="1" height="1" fill="#111827" class="px-bug"/><rect x="46" y="37" width="3" height="1" fill="#111827" class="px-bug"/><rect x="45" y="38" width="5" height="1" fill="#111827" class="px-bug"/><rect x="44" y="39" width="7" height="1" fill="#111827" class="px-bug"/><rect x="45" y="40" width="5" height="1" fill="#111827" class="px-bug"/><rect x="45" y="41" width="1" height="1" fill="#111827" class="px-bug"/><rect x="49" y="41" width="1" height="1" fill="#111827" class="px-bug"/><rect x="46" y="39" width="1" height="1" fill="#f0c96c" class="px-bug"/><rect x="48" y="38" width="1" height="1" fill="#f0c96c" class="px-bug"/><rect x="8" y="56" width="5" height="1" fill="#ece4d0"/><rect x="12" y="52" width="1" height="5" fill="#ece4d0"/><rect x="7" y="50" width="4" height="6" fill="#a9c5e6"/><rect x="6" y="51" width="6" height="4" fill="#a9c5e6"/><rect x="7" y="50" width="4" height="1" fill="#c9daee"/><rect x="6" y="51" width="1" height="4" fill="#c9daee"/><rect x="7" y="55" width="4" height="1" fill="#8fb2dc"/><rect x="11" y="51" width="1" height="4" fill="#8fb2dc"/><rect x="7" y="51" width="1" height="1" fill="#e4ecf7"/><rect x="27" y="56" width="5" height="1" fill="#ece4d0"/><rect x="31" y="52" width="1" height="5" fill="#ece4d0"/><rect x="26" y="50" width="4" height="6" fill="#7fb69a"/><rect x="25" y="51" width="6" height="4" fill="#7fb69a"/><rect x="26" y="50" width="4" height="1" fill="#9fcab2"/><rect x="25" y="51" width="1" height="4" fill="#9fcab2"/><rect x="26" y="55" width="4" height="1" fill="#639b81"/><rect x="30" y="51" width="1" height="4" fill="#639b81"/><rect x="26" y="51" width="1" height="1" fill="#c9e3d4"/><rect x="55" y="8" width="1" height="1" fill="#f0c96c" class="px-spark" style="animation-delay:0.0s"/><rect x="3" y="22" width="1" height="1" fill="#8ea3f2" class="px-spark" style="animation-delay:1.1s"/><rect x="56" y="30" width="1" height="1" fill="#7fb69a" class="px-spark" style="animation-delay:2.2s"/><rect x="2" y="48" width="1" height="1" fill="#f0c96c" class="px-spark" style="animation-delay:3.3s"/><rect x="28" y="14" width="1" height="1" fill="#f0c96c" class="px-feed" style="animation-delay:0s"/><rect x="28" y="14" width="1" height="1" fill="#93c5fd" class="px-feed" style="animation-delay:2.3s"/></svg>
-      </div>
+      <div class="cycle-demo">
+  <div class="cycle-source">
+    <div>payments/pay.ts</div>
+    <div class="cycle-import">+ import { checkout } from '../checkout/submit';</div>
+  </div>
+  <div class="cycle-controls">
+    <strong aria-live="polite">New cycle</strong>
+    <button type="button" hidden>Remove import</button>
+  </div>
+  <svg viewBox="0 0 450 210" role="img" aria-labelledby="cycle-title">
+    <title id="cycle-title">Payments imports checkout, which depends on orders, which imports payments.</title>
+    <defs>
+      <marker id="cycle-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 0L10 5 0 10Z" fill="#62708a"/>
+      </marker>
+      <marker id="cycle-added" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 0L10 5 0 10Z" fill="#cb3e46"/>
+      </marker>
+    </defs>
+    <g fill="none" stroke="#62708a" stroke-width="2.5" marker-end="url(#cycle-arrow)">
+      <path d="M365 71V123Q365 163 325 163H297"/>
+      <path d="M153 163H125Q85 163 85 123V73"/>
+    </g>
+    <g class="cycle-edge">
+      <path d="M155 45H293" stroke="#cb3e46" stroke-width="3" marker-end="url(#cycle-added)"/>
+      <text x="225" y="31" fill="#b5323c" font-size="15" font-weight="700" text-anchor="middle">+ import</text>
+    </g>
+    <g fill="#edf3ff" stroke="#8eb1fc" stroke-width="1.5">
+      <rect x="15" y="19" width="140" height="52" rx="8"/>
+      <rect x="295" y="19" width="140" height="52" rx="8"/>
+      <rect x="155" y="137" width="140" height="52" rx="8"/>
+    </g>
+    <g fill="#1749ae" font-family="JetBrains Mono, monospace" font-weight="700" font-size="18" text-anchor="middle">
+      <text x="85" y="51">payments</text>
+      <text x="365" y="51">checkout</text>
+      <text x="225" y="169">orders</text>
+    </g>
+  </svg>
+</div>
     </div>
   </section>
 
@@ -1552,47 +1589,39 @@
     <svg class="pixel-band-svg" viewBox="0 0 1440 168" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><rect x="0" y="84" width="36" height="84" fill="#e4ecf7"/><rect x="36" y="96" width="36" height="72" fill="#e4ecf7"/><rect x="72" y="84" width="36" height="84" fill="#e4ecf7"/><rect x="108" y="108" width="36" height="60" fill="#e4ecf7"/><rect x="144" y="120" width="36" height="48" fill="#e4ecf7"/><rect x="180" y="132" width="36" height="36" fill="#e4ecf7"/><rect x="216" y="120" width="36" height="48" fill="#e4ecf7"/><rect x="252" y="144" width="72" height="24" fill="#e4ecf7"/><rect x="324" y="156" width="72" height="12" fill="#e4ecf7"/><rect x="396" y="144" width="36" height="24" fill="#e4ecf7"/><rect x="432" y="132" width="36" height="36" fill="#e4ecf7"/><rect x="468" y="144" width="72" height="24" fill="#e4ecf7"/><rect x="540" y="156" width="36" height="12" fill="#e4ecf7"/><rect x="576" y="144" width="36" height="24" fill="#e4ecf7"/><rect x="612" y="156" width="144" height="12" fill="#e4ecf7"/><rect x="756" y="144" width="36" height="24" fill="#e4ecf7"/><rect x="792" y="156" width="180" height="12" fill="#e4ecf7"/><rect x="972" y="144" width="36" height="24" fill="#e4ecf7"/><rect x="1008" y="156" width="216" height="12" fill="#e4ecf7"/><rect x="1224" y="144" width="36" height="24" fill="#e4ecf7"/><rect x="1260" y="156" width="144" height="12" fill="#e4ecf7"/><rect x="1404" y="132" width="36" height="36" fill="#e4ecf7"/><rect x="0" y="108" width="24" height="60" fill="#c9daee"/><rect x="24" y="96" width="24" height="72" fill="#c9daee"/><rect x="48" y="84" width="120" height="84" fill="#c9daee"/><rect x="168" y="96" width="48" height="72" fill="#c9daee"/><rect x="216" y="108" width="48" height="60" fill="#c9daee"/><rect x="264" y="84" width="96" height="84" fill="#c9daee"/><rect x="360" y="96" width="24" height="72" fill="#c9daee"/><rect x="384" y="108" width="24" height="60" fill="#c9daee"/><rect x="408" y="96" width="24" height="72" fill="#c9daee"/><rect x="432" y="108" width="24" height="60" fill="#c9daee"/><rect x="456" y="96" width="24" height="72" fill="#c9daee"/><rect x="480" y="108" width="24" height="60" fill="#c9daee"/><rect x="504" y="84" width="48" height="84" fill="#c9daee"/><rect x="552" y="108" width="24" height="60" fill="#c9daee"/><rect x="576" y="120" width="24" height="48" fill="#c9daee"/><rect x="600" y="108" width="24" height="60" fill="#c9daee"/><rect x="624" y="96" width="24" height="72" fill="#c9daee"/><rect x="648" y="84" width="72" height="84" fill="#c9daee"/><rect x="720" y="96" width="24" height="72" fill="#c9daee"/><rect x="744" y="108" width="48" height="60" fill="#c9daee"/><rect x="792" y="84" width="24" height="84" fill="#c9daee"/><rect x="816" y="96" width="24" height="72" fill="#c9daee"/><rect x="840" y="120" width="48" height="48" fill="#c9daee"/><rect x="888" y="96" width="48" height="72" fill="#c9daee"/><rect x="936" y="84" width="48" height="84" fill="#c9daee"/><rect x="984" y="108" width="24" height="60" fill="#c9daee"/><rect x="1008" y="84" width="48" height="84" fill="#c9daee"/><rect x="1056" y="96" width="24" height="72" fill="#c9daee"/><rect x="1080" y="108" width="24" height="60" fill="#c9daee"/><rect x="1104" y="84" width="24" height="84" fill="#c9daee"/><rect x="1128" y="108" width="72" height="60" fill="#c9daee"/><rect x="1200" y="120" width="48" height="48" fill="#c9daee"/><rect x="1248" y="108" width="24" height="60" fill="#c9daee"/><rect x="1272" y="96" width="24" height="72" fill="#c9daee"/><rect x="1296" y="84" width="24" height="84" fill="#c9daee"/><rect x="1320" y="96" width="24" height="72" fill="#c9daee"/><rect x="1344" y="108" width="24" height="60" fill="#c9daee"/><rect x="1368" y="84" width="72" height="84" fill="#c9daee"/><rect x="0" y="156" width="24" height="12" fill="#a9c5e6"/><rect x="24" y="144" width="48" height="24" fill="#a9c5e6"/><rect x="72" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="96" y="120" width="72" height="48" fill="#a9c5e6"/><rect x="168" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="192" y="144" width="24" height="24" fill="#a9c5e6"/><rect x="216" y="156" width="120" height="12" fill="#a9c5e6"/><rect x="336" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="360" y="144" width="72" height="24" fill="#a9c5e6"/><rect x="432" y="156" width="48" height="12" fill="#a9c5e6"/><rect x="480" y="144" width="24" height="24" fill="#a9c5e6"/><rect x="504" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="528" y="120" width="24" height="48" fill="#a9c5e6"/><rect x="552" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="576" y="156" width="24" height="12" fill="#a9c5e6"/><rect x="600" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="624" y="120" width="96" height="48" fill="#a9c5e6"/><rect x="720" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="744" y="120" width="48" height="48" fill="#a9c5e6"/><rect x="792" y="144" width="48" height="24" fill="#a9c5e6"/><rect x="840" y="156" width="48" height="12" fill="#a9c5e6"/><rect x="888" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="912" y="144" width="24" height="24" fill="#a9c5e6"/><rect x="936" y="156" width="24" height="12" fill="#a9c5e6"/><rect x="960" y="144" width="24" height="24" fill="#a9c5e6"/><rect x="984" y="156" width="120" height="12" fill="#a9c5e6"/><rect x="1104" y="144" width="24" height="24" fill="#a9c5e6"/><rect x="1128" y="156" width="72" height="12" fill="#a9c5e6"/><rect x="1200" y="144" width="24" height="24" fill="#a9c5e6"/><rect x="1224" y="156" width="48" height="12" fill="#a9c5e6"/><rect x="1272" y="144" width="24" height="24" fill="#a9c5e6"/><rect x="1296" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="1320" y="120" width="24" height="48" fill="#a9c5e6"/><rect x="1344" y="132" width="24" height="36" fill="#a9c5e6"/><rect x="1368" y="144" width="24" height="24" fill="#a9c5e6"/><rect x="1392" y="120" width="48" height="48" fill="#a9c5e6"/><rect x="732" y="60" width="12" height="12" fill="#f0c96c"/><rect x="120" y="24" width="12" height="12" fill="#7fb69a"/><rect x="1140" y="60" width="12" height="12" fill="#f0c96c"/><rect x="732" y="36" width="12" height="12" fill="#7fb69a"/><rect x="312" y="60" width="12" height="12" fill="#f0c96c"/><rect x="216" y="84" width="12" height="12" fill="#7fb69a"/><rect x="1164" y="84" width="12" height="12" fill="#f0c96c"/><rect x="984" y="36" width="12" height="12" fill="#f0c96c"/><rect x="792" y="36" width="12" height="12" fill="#e2846e"/><rect x="540" y="24" width="12" height="12" fill="#f0c96c"/><rect x="972" y="24" width="12" height="12" fill="#e2846e"/><rect x="1236" y="60" width="12" height="12" fill="#8ea3f2"/><rect x="1128" y="48" width="12" height="12" fill="#e2846e"/><rect x="792" y="48" width="12" height="12" fill="#f0c96c"/><rect x="1116" y="12" width="12" height="12" fill="#7fb69a"/><rect x="1212" y="72" width="12" height="12" fill="#8ea3f2"/><rect x="396" y="48" width="12" height="12" fill="#f0c96c"/><rect x="684" y="36" width="12" height="12" fill="#f0c96c"/><rect x="120" y="24" width="12" height="12" fill="#7fb69a"/><rect x="348" y="48" width="12" height="12" fill="#e2846e"/><rect x="516" y="24" width="12" height="12" fill="#8ea3f2"/><rect x="948" y="60" width="12" height="12" fill="#7fb69a"/><rect x="732" y="48" width="12" height="12" fill="#7fb69a"/><rect x="1272" y="24" width="12" height="12" fill="#8ea3f2"/><rect x="1200" y="60" width="12" height="12" fill="#8ea3f2"/><rect x="1356" y="48" width="12" height="12" fill="#8ea3f2"/></svg>
   </div>
 
-  <!-- Install card, floating over the band -->
-  <section class="lp-install-wrap">
-    <div class="lp-install-card fade-up">
-      <h2 class="lp-install-title">
-        Install with
-        <span class="lp-roller">
-          <span class="lp-roller-track">
-            <span data-command="brew install ast-metrics/tap/ast-metrics">brew</span>
-            <span data-command="npx ast-metrics analyze src">npx</span>
-            <span data-command="pipx run ast-metrics analyze src">pipx</span>
-            <span data-command="curl -fsSL https://install.ast-metrics.dev | sh">curl</span>
-            <span data-command="composer require --dev ast-metrics/ast-metrics">composer</span>
-            <span data-command="docker run --rm -v $(pwd):/src ghcr.io/ast-metrics/ast-metrics:latest analyze /src">docker</span>
-            <span data-command="go install github.com/ast-metrics/ast-metrics/cmd/ast-metrics@latest">go</span>
-          </span>
-        </span>
-      </h2>
-      <p class="lp-install-sub">
-        The whole tool is a single self-contained binary.
-      </p>
+  <section class="lp-install-wrap" id="install">
+    <div class="lp-install-card">
+      <h2 class="lp-install-title">Analyze your project</h2>
+      <p>Run these commands from the root of your project.</p>
+      <label class="install-choice" hidden>Method
+        <select>
+          <option value="brew install ast-metrics/tap/ast-metrics">Homebrew</option>
+          <option data-prefix="./ast-metrics" value="curl -fsSL https://install.ast-metrics.dev | sh">Shell script</option>
+          <option data-prefix="php vendor/bin/ast-metrics" value="composer require --dev ast-metrics/ast-metrics">Composer</option>
+          <option value="go install github.com/ast-metrics/ast-metrics/cmd/ast-metrics@latest">Go</option>
+          <option data-run value='npx ast-metrics'>Run with npx</option>
+          <option data-run value='pipx run ast-metrics'>Run with pipx</option>
+          <option data-run value='docker run --rm -v "$(pwd):/src" -w /src ghcr.io/ast-metrics/ast-metrics:latest'>Run with Docker</option>
+        </select>
+      </label>
       <div class="install-terminal">
         <span class="install-prompt" aria-hidden="true">$</span>
         <code class="install-command" aria-live="polite">brew install ast-metrics/tap/ast-metrics</code>
-        <button type="button" class="install-copy" aria-label="Copy install command">
+        <button type="button" hidden class="install-copy" aria-label="Copy command">
           <svg class="install-copy-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
           </svg>
-          <svg class="install-copied-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
-            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round">
-            <polyline points="20 6 9 17 4 12"></polyline>
-          </svg>
         </button>
       </div>
-      <ul class="lp-checks">
-        <li>No runtime, no dependencies</li>
-        <li>Analysis runs locally</li>
-      </ul>
+      <div class="install-terminal analysis-step">
+        <span class="install-prompt" aria-hidden="true">$</span>
+        <code class="install-command analysis-command">ast-metrics analyze --report-html=report .</code>
+      </div>
+      <span role="status" class="install-status"></span>
+      <p>Open <code>report/index.html</code> in your browser. The report works offline.</p>
       <div class="lp-card-links">
         <a href="getting-started/install/">All installation methods (Linux packages, Windows, binaries)</a>
         <a href="getting-started/first-execution/">Quickstart guide</a>
@@ -1603,11 +1632,11 @@
   <!-- One command, the real report -->
   <section class="lp-section">
     <div class="lp-container lp-narrow fade-up">
-      <p class="lp-eyebrow">One command</p>
-      <h2 class="lp-h2">Run it once.<br><em>Read your project like a map.</em></h2>
+      <p class="lp-eyebrow">Project analysis</p>
+      <h2 class="lp-h2">Explore the whole repository</h2>
       <p class="lp-section-lead">
-        <code>ast-metrics analyze --report-html=report .</code> builds this report:
-        a plain-language verdict, then every metric behind it.
+        Follow imports across components to find cycles. Add <code>--history</code>
+        to see when components split or merged and which commits introduced new dependencies.
       </p>
     </div>
     <div class="lp-container fade-up">
@@ -1625,8 +1654,7 @@
         </div>
       </a>
       <p class="lp-try">
-        <a href="https://demo.ast-metrics.dev/" target="_blank" rel="noopener">Open the demo</a>,
-        or <a href="https://analyze.ast-metrics.dev" target="_blank" rel="noopener">analyze your own repository online</a>.
+        <a href="https://demo.ast-metrics.dev/" target="_blank" rel="noopener">Open the demo</a>
       </p>
     </div>
   </section>
@@ -1635,7 +1663,7 @@
   <section class="lp-section lp-section-alt">
     <div class="lp-container">
       <div class="lp-section-head fade-up">
-        <h2 class="lp-h2">What it measures.</h2>
+        <h2 class="lp-h2">What AST Metrics measures</h2>
       </div>
       <div class="lp-grid fade-up">
         <a class="lp-card" href="metrics/architecture-map/">
@@ -1643,21 +1671,21 @@
             <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="2" width="6" height="6" fill="#2563eb"/><rect x="14" y="4" width="6" height="6" fill="#a9c5e6"/><rect x="8" y="14" width="6" height="6" fill="#7fb69a"/><rect x="8" y="6" width="2" height="2" fill="#94a3b8"/><rect x="10" y="8" width="2" height="2" fill="#94a3b8"/><rect x="12" y="10" width="2" height="2" fill="#94a3b8"/></svg>
           </span>
           <h3>Architecture map</h3>
-          <p>Communities, layers and cycles, detected from real dependencies. Not the architecture you drew, the one you have.</p>
+          <p>Follow imports between modules and see where a dependency loops back.</p>
         </a>
         <a class="lp-card" href="metrics/bus-factor/">
           <span class="lp-px" aria-hidden="true">
             <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="6" y="2" width="6" height="6" fill="#2563eb"/><rect x="4" y="10" width="10" height="8" fill="#a9c5e6"/><rect x="16" y="2" width="4" height="4" fill="#e2846e"/><rect x="16" y="8" width="4" height="2" fill="#e2846e"/></svg>
           </span>
           <h3>Bus factor</h3>
-          <p>Find the files only one person can touch, before that person leaves.</p>
+          <p>See which files have a single frequent contributor in Git.</p>
         </a>
         <a class="lp-card" href="metrics/risk/">
           <span class="lp-px" aria-hidden="true">
             <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="16" width="4" height="4" fill="#a9c5e6"/><rect x="7" y="12" width="4" height="8" fill="#a9c5e6"/><rect x="12" y="7" width="4" height="13" fill="#7fb69a"/><rect x="17" y="2" width="4" height="18" fill="#e2846e"/></svg>
           </span>
           <h3>Risk hotspots</h3>
-          <p>Complexity crossed with change frequency. The few files where bugs actually live.</p>
+          <p>Find complex files that change often.</p>
         </a>
         <a class="lp-card" href="metrics/coupling/">
           <span class="lp-px" aria-hidden="true">
@@ -1671,7 +1699,7 @@
             <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="10" width="3" height="3" fill="#7fb69a"/><rect x="5" y="13" width="3" height="3" fill="#7fb69a"/><rect x="8" y="16" width="3" height="3" fill="#7fb69a"/><rect x="11" y="12" width="3" height="4" fill="#2563eb"/><rect x="14" y="8" width="3" height="4" fill="#2563eb"/><rect x="17" y="4" width="3" height="4" fill="#2563eb"/></svg>
           </span>
           <h3>Test quality</h3>
-          <p>Isolation, traceability, god tests and orphan classes. Tests that actually protect you.</p>
+          <p>Check which classes have linked tests and which tests depend on many classes.</p>
         </a>
         <a class="lp-card" href="ci/linting-architecture/">
           <span class="lp-px" aria-hidden="true">
@@ -1684,15 +1712,40 @@
     </div>
   </section>
 
+  <section class="lp-section" id="sample">
+    <div class="lp-install-card">
+      <h2 class="lp-install-title">Review a pull request</h2>
+      <p>Run <code>ast-metrics review --base main -o review.html</code> to compare
+        your branch with <code>main</code>. <a href="review.html#change-0">Open the sample review</a>
+        or follow the <a href="getting-started/review-changes/">review guide</a>.</p>
+
+      <h3>One import closes a loop across three modules</h3>
+      <p>In the sample shop, checkout already depends on payments through orders.
+        This line in <code>payments/pay.ts</code> adds the way back.</p>
+      <div class="review-code"><ins>+ import { checkout } from '../checkout/submit';</ins></div>
+      <p><a href="review.html#change-0">Trace the cycle</a> through
+        <code>payments → checkout → orders → payments</code>.</p>
+
+      <h3>Three nested conditions add six points</h3>
+      <p>The cognitive complexity of <code>shippingFee</code> rose
+        from <strong>1 to 7</strong>. The innermost condition accounts for three of those points.</p>
+      <div class="review-code"><ins>+ if (express) {</ins><ins>+   if (zone &gt; 2) {</ins><ins>+     if (total &lt; 50) return 20;</ins></div>
+      <p><a href="review.html#complexity-4-cognitive">See the score for each line</a></p>
+
+      <h3>A test worth checking</h3>
+      <p>The payment limit went from 10 to 11. The test file still expects 10.
+        <a href="review.html#watch-0-0">See why AST Metrics suggested checking it</a>.</p>
+    </div>
+  </section>
+
   <!-- CI -->
   <section class="lp-section">
     <div class="lp-container lp-narrow fade-up">
       <p class="lp-eyebrow">Continuous integration</p>
-      <h2 class="lp-h2">One line of YAML,<br><em>zero noise in your reviews.</em></h2>
+      <h2 class="lp-h2">Run the review in CI</h2>
       <p class="lp-section-lead">
         On every pull request, the action runs <code>ast-metrics review</code> and
-        comments with only the new or worsened findings. Legacy code stays quiet,
-        and <code>fail-on</code> decides what blocks the merge.
+        comments on new or worsened findings. The option <code>fail-on</code> decides what blocks the merge.
       </p>
       <div class="lp-ci-grid">
         <a class="lp-card lp-card-row" href="ci/github-actions/">
@@ -1723,7 +1776,7 @@
   <section class="lp-dark">
     <div class="lp-container lp-narrow fade-up">
       <p class="lp-eyebrow lp-eyebrow-light">MCP server</p>
-      <h2 class="lp-h2 lp-h2-light">Your metrics, readable by AI agents.</h2>
+      <h2 class="lp-h2 lp-h2-light">Query the project from your editor</h2>
       <p class="lp-section-lead lp-lead-light">
         The built-in MCP server lets Claude, Cursor and other coding agents query
         complexity, coupling and architecture directly. Start it with
@@ -1745,14 +1798,14 @@
   <!-- Metrics guide CTA -->
   <section class="lp-section lp-final">
     <div class="lp-container lp-narrow fade-up">
-      <h2 class="lp-h2">Curious what these metrics <em>actually mean?</em></h2>
+      <h2 class="lp-h2">How to read the metrics</h2>
       <p class="lp-section-lead">
         Every metric has its own page: what it measures, how to read it, and how to improve it.
         Or learn by doing: the tutorial walks you through a real analysis of Monolog, number by number.
       </p>
       <a href="metrics/" class="lp-btn lp-btn-dark">Explore the metrics guide</a>
       <p class="lp-try">
-        Ten minutes to spare?
+
         <a href="getting-started/your-first-analysis/">Follow the hands-on tutorial</a>
       </p>
     </div>
@@ -1827,10 +1880,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.footer", "content.action.edit", "content.code.copy", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "toc.integrate"], "search": "assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.footer", "content.action.edit", "content.code.copy", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "toc.integrate"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="assets/javascripts/landing.js"></script>
       
