@@ -198,7 +198,7 @@ h6 {
   margin: 0 0 1.1rem;
 }
 
-/* --- Hero: copy on the left, pixel map on the right --- */
+/* --- Hero: review example --- */
 .lp-hero {
   padding: 5rem 1.5rem 3rem;
 }
@@ -207,7 +207,7 @@ h6 {
   max-width: 1080px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+  grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
   gap: 3.5rem;
   align-items: center;
 }
@@ -237,95 +237,71 @@ h6 {
   margin: 0 0 1.6rem;
 }
 
-/* --- Hero pixel map --- */
-.lp-hero-art-svg {
+/* Interactive excerpt from the sample shop. */
+.cycle-demo {
+  width: 100%;
+  max-width: 500px;
+  min-width: 0;
+  margin: auto;
+  text-align: left;
+  border: 1px solid var(--lp-border);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 14px 32px -24px rgba(17, 24, 39, .3);
+  overflow: hidden;
+}
+
+.cycle-source {
+  padding: 18px;
+  background: var(--am-code-bg);
+  color: var(--am-code-fg);
+  font: 13px/1.7 var(--md-code-font);
+  overflow-wrap: anywhere;
+}
+
+.cycle-import {
+  margin-top: 6px;
+  color: #a9e3be;
+}
+
+.cycle-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.cycle-controls strong { color: #b5323c; }
+.cycle-controls button {
+  background: #edf3ff;
+  color: #1749ae;
+  font: 700 14px/1.4 var(--md-text-font);
+  padding: 9px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  min-width: 135px;
+}
+
+.cycle-controls button:hover,
+.cycle-controls button:focus-visible {
+  color: white;
+  background: var(--am-blue);
+}
+
+.cycle-demo svg {
   display: block;
   width: 100%;
-  max-width: 440px;
-  height: auto;
-  margin: 0 auto;
+  padding: 0 6px 6px;
 }
 
-/* A light wave scans the code lines in the window (delays are inline) */
-.lp-hero-art-svg .px-code {
-  opacity: 0.5;
-  animation: px-scan 5.4s ease-in-out infinite;
-}
-
-@keyframes px-scan {
-  0%, 24%, 100% { opacity: 0.5; }
-  10% { opacity: 1; }
-}
-
-/* Feed pixels: parsed code flowing down the spine of the graph */
-.lp-hero-art-svg .px-feed {
-  opacity: 0;
-  animation: px-feed 4.6s linear infinite;
-}
-
-@keyframes px-feed {
-  0% { transform: translateY(0); opacity: 0; }
-  8% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { transform: translateY(33px); opacity: 0; }
-}
-
-/* The bug crawls in place, one pixel at a time */
-.lp-hero-art-svg .px-bug {
-  animation: px-crawl 2.8s linear infinite;
-}
-
-@keyframes px-crawl {
-  0%, 24% { transform: translate(0, 0); }
-  25%, 49% { transform: translate(1px, 0); }
-  50%, 74% { transform: translate(1px, 1px); }
-  75%, 100% { transform: translate(0, 1px); }
-}
-
-/* The check badges breathe slowly (delays are inline, per chip) */
-.lp-hero-art-svg .px-check {
-  animation: px-stamp 6s ease-in-out infinite;
-}
-
-@keyframes px-stamp {
-  0%, 30%, 100% { opacity: 1; }
-  15% { opacity: 0.55; }
-}
-
-/* Stray pixels twinkle now and then */
-.lp-hero-art-svg .px-spark {
-  animation: px-twinkle 6s ease-in-out infinite;
-}
-
-@keyframes px-twinkle {
-  0%, 24%, 100% { opacity: 0.3; }
-  12% { opacity: 1; }
-}
-
-/* The selection brackets around the hotspot breathe */
-.lp-hero-art-svg .px-target {
-  animation: px-target 2.4s ease-in-out infinite;
-}
-
-@keyframes px-target {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-hero-art-svg .px-spark,
-  .lp-hero-art-svg .px-target,
-  .lp-hero-art-svg .px-code,
-  .lp-hero-art-svg .px-bug,
-  .lp-hero-art-svg .px-check {
-    animation: none;
-  }
-
-  /* Without their travel, the feed pixels would sit as stray dots on an edge */
-  .lp-hero-art-svg .px-feed {
-    animation: none;
-    opacity: 0;
-  }
+.cycle-demo.without-import .cycle-edge { visibility: hidden; }
+.cycle-demo.without-import .cycle-controls strong { color: #25724c; }
+.cycle-demo.without-import .cycle-import {
+  text-decoration: line-through;
+  color: #a6afc3;
 }
 
 /* The two excerpts come from the sample shop used for review.html. */
@@ -463,7 +439,6 @@ h6 {
 .review-step { margin-top: .6rem; }
 #install { padding-inline: 1rem; }
 .landing-page .lp-title { text-wrap: balance; }
-.landing-page .lp-hero-art-svg { margin: auto; }
 
 .install-terminal {
   display: flex;
@@ -796,29 +771,29 @@ h6 {
     margin: 0 auto 1.6rem;
   }
 
-  .lp-hero-art-svg {
-    max-width: 340px;
-  }
+
 }
 
 @media (max-width: 768px) {
   .review-code { font-size: .66rem; }
+  .cycle-controls { padding: 12px; font-size: 13px; }
+  .cycle-source { padding: 12px; font-size: 12px; }
+  .cycle-controls button { font-size: 12px; padding: 9px; min-width: 116px; }
+
+  .lp-hero-inner { gap: 1.4rem; }
 
   .lp-hero {
     padding: 1.8rem 1rem 1.4rem;
   }
 
   .landing-page .lp-title {
-    font-size: 1.95rem;
-  }
-
-  .landing-page .lp-hero-art-svg {
-    max-width: 215px;
-    margin: auto;
+    font-size: clamp(1.5rem, 9.5vw, 1.95rem);
+    margin-bottom: 1rem;
   }
 
   .landing-page .lp-lead {
-    font-size: 1rem;
+    font-size: .9rem;
+    margin-bottom: 1rem;
   }
 
   .landing-page .lp-h2 {

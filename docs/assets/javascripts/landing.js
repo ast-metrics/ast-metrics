@@ -15,6 +15,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
   document.querySelectorAll(".fade-up").forEach(el => observer.observe(el));
 
+  const demo = document.querySelector(".cycle-demo");
+  if (demo) {
+    const button = demo.querySelector("button");
+    const status = demo.querySelector("strong");
+    const title = demo.querySelector("title");
+    const cycle = { status: status.textContent, title: title.textContent };
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const removed = demo.classList.toggle("without-import");
+      button.textContent = removed ? "Add import" : "Remove import";
+      status.textContent = removed ? "No cycle" : cycle.status;
+      title.textContent = removed ? "Checkout imports orders, which imports payments." : cycle.title;
+      demo.querySelector(".cycle-import").setAttribute("aria-hidden", String(removed));
+    });
+  }
+
   const card = document.querySelector("#install .lp-install-card");
   if (!card) return;
 
