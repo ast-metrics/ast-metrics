@@ -58,7 +58,7 @@ Use `--brief` for a short summary or `--tui` for an interactive terminal view.
 
 [![Terminal analysis and the HTML project report](docs/demo.gif)](https://demo.ast-metrics.dev/)
 
-[Explore the live project report](https://demo.ast-metrics.dev/) · [Analyze a public repository online](https://analyze.ast-metrics.dev/)
+[Explore the live project report](https://demo.ast-metrics.dev/)
 
 ## What you get
 
@@ -74,7 +74,7 @@ Use `--brief` for a short summary or `--tui` for an interactive terminal view.
 | **MCP server** | Give AI coding agents architectural awareness |
 
 <p align="center" style="text-align:center">
-<a href="https://analyze.ast-metrics.dev/ast-metrics/ast-metrics"><img alt="The interactive dependency graph: hubs, natural communities and circular dependencies at a glance" src="https://raw.githubusercontent.com/ast-metrics/ast-metrics/main/docs/report-dependencies.png" /></a>
+<img alt="The interactive dependency graph: hubs, natural communities and circular dependencies at a glance" src="https://raw.githubusercontent.com/ast-metrics/ast-metrics/main/docs/report-dependencies.png" />
 <br />
 <i>The dependency graph: hubs, natural communities and circular dependencies at a glance.</i>
 </p>
