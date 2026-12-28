@@ -2,6 +2,7 @@
 package complexity
 
 import (
+	"cmp"
 	"path"
 	"strings"
 
@@ -55,9 +56,22 @@ func adapter(name string, src []byte) treesitter.LangAdapter {
 // Parse one revision in memory. An invalid tree must not look like a set
 // of deletions or a decrease in complexity.
 func measure(name string, src []byte) functions {
+	scores := functions{}
+	if !each(name, src, scores.add) {
+		return nil
+	}
+	return scores
+}
+
+// Measure scores the functions of a file by name, Class::method for a method.
+// A name declared twice has a nil score. Nil when the file cannot be parsed.
+func Measure(name string, src []byte) map[string]*Score { return measure(name, src) }
+
+// each visits the scored functions of a file. False when it cannot be parsed.
+func each(name string, src []byte, visit func(key string, score *Score)) bool {
 	ad := adapter(name, src)
 	if ad == nil {
-		return nil
+		return false
 	}
 	if _, ok := ad.(*cpp.TreeSitterAdapter); ok {
 		src = cpp.MaskSpecifierMacros(src)
@@ -65,51 +79,59 @@ func measure(name string, src []byte) functions {
 	}
 	tree, err := treesitter.Parse(ad, src)
 	if err != nil {
-		return nil
+		return false
 	}
 	defer tree.Close()
 	if tree.Root.HasError() {
-		return nil
+		return false
 	}
 	visitor := treesitter.NewVisitor(ad, name, src)
 	visitor.CognitiveSteps = make(map[*pb.StmtFunction][]treesitter.CognitiveStep)
 	visitor.VisitWithMetrics(tree.Root)
 	file := visitor.Result()
-	scores := functions{}
+	give := func(scope string, fn *pb.StmtFunction) {
+		if s := score(fn, visitor.CognitiveSteps[fn]); s != nil {
+			visit(scope+fn.GetName().GetShort(), s)
+		}
+	}
 	for _, fn := range engine.GetFunctionsOutsideClassesInFile(file) {
-		scores.add("", fn, visitor.CognitiveSteps[fn])
+		give("", fn)
 	}
 	for _, class := range engine.GetClassesInFile(file) {
 		for _, fn := range class.GetStmts().GetStmtFunction() {
-			scores.add(class.GetName().GetShort()+"::", fn, visitor.CognitiveSteps[fn])
+			give(class.GetName().GetShort()+"::", fn)
 		}
 	}
-	return scores
+	return true
 }
 
-func (scores functions) add(scope string, fn *pb.StmtFunction, steps []treesitter.CognitiveStep) {
-	name := fn.GetName().GetShort()
-	if name == "" || fn.CognitiveComplexity == nil {
-		return
-	}
-	key := scope + name
+func (scores functions) add(key string, s *Score) {
 	if _, seen := scores[key]; seen {
 		// Overloads and repeated declarations cannot be matched by name alone.
 		scores[key] = nil
 		return
 	}
-	var visitor metric.CyclomaticComplexityVisitor
-	scores[key] = &Score{Line: int(fn.GetLocation().GetStartLine()), Cognitive: int(fn.GetCognitiveComplexity()), Cyclomatic: 1 + int(visitor.DecisionPoints(fn.Stmts)), Steps: steps, Branches: branches(fn)}
+	scores[key] = s
 }
 
-// Focus returns the most cognitively complex unambiguous function in a file.
-func Focus(file string, src []byte) (string, *Score) {
+func score(fn *pb.StmtFunction, steps []treesitter.CognitiveStep) *Score {
+	if fn.GetName().GetShort() == "" || fn.CognitiveComplexity == nil {
+		return nil
+	}
+	var visitor metric.CyclomaticComplexityVisitor
+	return &Score{Line: int(fn.GetLocation().GetStartLine()), Cognitive: int(fn.GetCognitiveComplexity()), Cyclomatic: 1 + int(visitor.DecisionPoints(fn.Stmts)), Steps: steps, Branches: branches(fn)}
+}
+
+// Focus returns the most cognitively complex function of a file, overloads
+// included: one revision needs no name to match. The last result is false
+// when the file could not be parsed.
+func Focus(file string, src []byte) (string, *Score, bool) {
 	var name string
 	var best *Score
-	for key, s := range measure(file, src) {
-		if s != nil && (best == nil || s.Cognitive > best.Cognitive || s.Cognitive == best.Cognitive && (s.Cyclomatic > best.Cyclomatic || s.Cyclomatic == best.Cyclomatic && key < name)) {
+	parsed := each(file, src, func(key string, s *Score) {
+		if best == nil || cmp.Or(cmp.Compare(s.Cognitive, best.Cognitive), cmp.Compare(s.Cyclomatic, best.Cyclomatic), cmp.Compare(name, key), cmp.Compare(best.Line, s.Line)) > 0 {
 			name, best = key, s
 		}
-	}
-	return name, best
+	})
+	return name, best, parsed
 }

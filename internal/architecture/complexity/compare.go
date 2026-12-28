@@ -22,6 +22,18 @@ type Report struct {
 	Message             string
 }
 
+// Harder counts the functions that existed and gained cognitive or cyclomatic
+// complexity.
+func (r *Report) Harder() int {
+	n := 0
+	for _, row := range r.Rows {
+		if row.Before != nil && row.After != nil && (row.After.Cognitive > row.Before.Cognitive || row.After.Cyclomatic > row.Before.Cyclomatic) {
+			n++
+		}
+	}
+	return n
+}
+
 func Compare(r *repo.Repo, sha, target string, base, head *codegraph.Graph) *Report {
 	result := &Report{}
 	revisions := sha

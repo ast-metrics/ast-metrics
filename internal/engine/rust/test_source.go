@@ -1,6 +1,7 @@
 package rust
 
 import (
+	"regexp"
 	"strings"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
@@ -38,11 +39,10 @@ func (a *TreeSitterAdapter) IsTestSource(root *sitter.Node) bool {
 	return found
 }
 
+// testMark accepts #[test], the attribute of an async runtime such as
+// #[tokio::test(flavor = "...")], and the configuration of a test build.
+var testMark = regexp.MustCompile(`^#(\[(\w+::)*test(\(.*\))?\]|!?\[cfg\(test\)\])$`)
+
 func testAttribute(raw string) bool {
-	attr := strings.Join(strings.Fields(raw), "")
-	switch attr {
-	case "#[test]", "#[cfg(test)]", "#![cfg(test)]":
-		return true
-	}
-	return false
+	return testMark.MatchString(strings.Join(strings.Fields(raw), ""))
 }

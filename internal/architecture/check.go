@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -20,11 +21,16 @@ import (
 type Change struct {
 	Scores *complexity.Report `json:"-"`
 	Watch  *historyReview     `json:"-"`
+	// Findings are those of the review, when it is what asked for the page.
+	Findings *Findings `json:"-"`
 	// Since is the revision the code is compared with, and Sha its commit.
 	Since     string `json:"since"`
 	To        string `json:"to,omitempty"`
 	TargetSHA string `json:"targetSha,omitempty"`
 	Sha       string `json:"sha"`
+	// Moved tells that Since went on after the branch left it: the comparison
+	// starts at the fork, which Sha names.
+	Moved bool `json:"-"`
 	// Before and After count the dependencies that run against the layers.
 	Before int `json:"againstBefore"`
 	After  int `json:"againstAfter"`
@@ -38,6 +44,9 @@ type Change struct {
 	// Copied how many they are.
 	Copies []arch.Paste `json:"copies,omitempty"`
 	Copied int          `json:"copiedLines,omitempty"`
+	// Scope is the directory of the repository the comparison was asked
+	// about, empty for its root. Every name is spelled from there.
+	Scope string `json:"scope,omitempty"`
 }
 
 // Check compares the working tree of the project a path belongs to with a
@@ -52,7 +61,8 @@ func CheckForReport(path, since string) (*Change, error) {
 	return CheckBetween(path, since, "", true)
 }
 
-// CheckBetween compares exact revisions. An empty target selects local files.
+// CheckBetween compares two exact revisions. An empty target selects the local
+// files, compared with the point where they left since.
 func CheckBetween(path, since, to string, withHistory bool) (*Change, error) {
 	r, err := repo.Open(path)
 	if err != nil {
@@ -64,100 +74,129 @@ func CheckBetween(path, since, to string, withHistory bool) (*Change, error) {
 	if since == "" {
 		since = "HEAD"
 	}
-	sha, err := r.Resolve(since)
-	if err != nil {
+	change := &Change{Since: since, To: to, Scope: scopeOf(r, path)}
+	if err := change.resolve(r); err != nil {
 		return nil, err
 	}
-	target := ""
-	if to != "" {
-		target, err = r.Resolve(to)
-		if err != nil {
-			return nil, err
-		}
-	}
-	before, err := r.At(sha, "check")
-	if err != nil {
-		return nil, err
-	}
-	var after *codegraph.Graph
-	if target == "" {
-		after, err = r.Tree()
-	} else {
-		after, err = r.At(target, "target")
-	}
+	before, after, err := change.graphs(r)
 	if err != nil {
 		return nil, err
 	}
 	base, head := arch.Build(before, arch.Options{}), arch.Build(after, arch.Options{})
-	against := func(m *arch.Model) int {
-		if len(m.Files) == 0 {
-			return 0
-		}
-		view := m.Map("", budget)
-		return len(render.Against(view, view.Layers()))
+	change.compare(base, head)
+	if err := change.findCopies(r, head); err != nil {
+		return nil, err
 	}
-	change := &Change{Since: since, To: to, TargetSHA: target, Sha: sha, Before: against(base), After: against(head)}
+	if withHistory {
+		change.Scores = complexity.Compare(r, change.Sha, change.TargetSHA, before, after)
+		change.Watch = reviewHistory(r, change.Sha, change.TargetSHA, before, after)
+	}
+	change.localDetails()
+	return change, nil
+}
+
+// resolve finds the commits to compare.
+func (c *Change) resolve(r *repo.Repo) (err error) {
+	if c.Sha, err = r.Resolve(c.Since); err != nil {
+		return err
+	}
+	if c.To != "" {
+		c.TargetSHA, err = r.Resolve(c.To)
+		return err
+	}
+	// What landed on the base after the branch left it is not this change's
+	// doing. Two named revisions are compared as they are, and so are two
+	// histories with nothing in common.
+	if fork, err := r.MergeBase(c.Sha, "HEAD"); err == nil {
+		c.Moved, c.Sha = fork != c.Sha, fork
+	}
+	return nil
+}
+
+func (c *Change) graphs(r *repo.Repo) (before, after *codegraph.Graph, err error) {
+	if before, err = r.At(c.Sha, "check"); err != nil {
+		return nil, nil, err
+	}
+	if c.TargetSHA == "" {
+		after, err = r.Tree()
+	} else {
+		after, err = r.At(c.TargetSHA, "target")
+	}
+	return before, after, err
+}
+
+func (c *Change) compare(base, head *arch.Model) {
+	c.Before, c.After = against(base), against(head)
 	for _, fact := range arch.Diff(base, head) {
 		// What happens between the files of one directory is the inside of
 		// a component, not the shape of the project.
-		if fact.Local {
+		if fact.Local || wiring(fact) || !c.concerns(fact) {
 			continue
 		}
 		if fact.Kind == arch.Cycle {
-			change.Cycles++
+			c.Cycles++
 		}
-		change.Facts = append(change.Facts, spelled(fact))
+		c.Facts = append(c.Facts, c.localFact(spelled(fact)))
 	}
 	switch {
-	case change.Cycles > 0:
-		change.Verdict = fmt.Sprintf("%s. Move the code rather than keep the import.", count(change.Cycles, "new dependency closes a cycle", "new dependencies close a cycle"))
-	case change.After > change.Before:
-		change.Verdict = fmt.Sprintf("The dependencies against the layers went from %d to %d.", change.Before, change.After)
-	case len(change.Facts) == 0:
-		change.Verdict = "Nothing changed in the architecture."
-	case change.After < change.Before:
-		change.Verdict = fmt.Sprintf("The dependencies against the layers went from %d down to %d.", change.Before, change.After)
+	case c.Cycles > 0:
+		c.Verdict = fmt.Sprintf("%s. Move the code rather than keep the import.", count(c.Cycles, "new dependency closes a cycle", "new dependencies close a cycle"))
+	case c.After > c.Before:
+		c.Verdict = fmt.Sprintf("The dependencies against the layers went from %d to %d.", c.Before, c.After)
+	case len(c.Facts) == 0:
+		c.Verdict = "Nothing changed in the architecture."
+	case c.After < c.Before:
+		c.Verdict = fmt.Sprintf("The dependencies against the layers went from %d down to %d.", c.Before, c.After)
 	default:
-		change.Verdict = "The architecture changed, and no cycle was added."
+		c.Verdict = "The architecture changed, and no cycle was added."
 	}
-	if written := added(r, sha, target); len(written) > 0 {
-		if target != "" {
-			if err := readCommittedCopies(r, head, target); err != nil {
-				return nil, err
-			}
-		} else {
-			head.ReadCopies(func(path string) []byte {
-				content, err := os.ReadFile(filepath.Join(r.Root, filepath.FromSlash(path)))
-				if err != nil {
-					return nil
-				}
-				return content
-			})
+}
+
+// against counts the dependencies that run against the layers.
+func against(m *arch.Model) int {
+	if len(m.Files) == 0 {
+		return 0
+	}
+	view := m.Map("", budget)
+	return len(render.Against(view, view.Layers()))
+}
+
+// findCopies looks for the lines the change wrote that exist elsewhere.
+func (c *Change) findCopies(r *repo.Repo, head *arch.Model) error {
+	written := added(r, c.Sha, c.TargetSHA)
+	if len(written) == 0 {
+		return nil
+	}
+	if c.TargetSHA != "" {
+		if err := readCommittedCopies(r, head, c.TargetSHA); err != nil {
+			return err
 		}
-		change.Copies = head.Pasted(func(path string, line int) bool {
-			spans, whole := written[path]
-			if whole && spans == nil {
-				return true
+	} else {
+		head.ReadCopies(func(path string) []byte {
+			content, err := os.ReadFile(filepath.Join(r.Root, filepath.FromSlash(path)))
+			if err != nil {
+				return nil
 			}
-			for _, span := range spans {
-				if line >= span[0] && line <= span[1] {
-					return true
-				}
-			}
-			return false
+			return content
 		})
-		for _, paste := range change.Copies {
-			change.Copied += paste.Lines
-		}
-		if change.Copied > 0 {
-			change.Verdict += fmt.Sprintf(" %s of this change already exist elsewhere: use what is there rather than a copy.", count(change.Copied, "line", "lines"))
-		}
 	}
-	if withHistory {
-		change.Scores = complexity.Compare(r, sha, target, before, after)
-		change.Watch = reviewHistory(r, sha, target, before, after)
+	c.Copies = head.Pasted(written.holds)
+	for _, paste := range c.Copies {
+		c.Copied += paste.Lines
 	}
-	return change, nil
+	if c.Copied > 0 {
+		c.Verdict += fmt.Sprintf(" %s of this change already exist elsewhere: use what is there rather than a copy.", count(c.Copied, "line", "lines"))
+	}
+	return nil
+}
+
+// lines are the spans a change wrote, per file. A file with no span is new:
+// all of it was written.
+type lines map[string][][2]int
+
+func (l lines) holds(path string, line int) bool {
+	spans, written := l[path]
+	return written && (spans == nil || slices.ContainsFunc(spans, func(s [2]int) bool { return s[0] <= line && line <= s[1] }))
 }
 
 // spelled names the parts of a fact the way the map does: what holds the own
@@ -182,8 +221,8 @@ func spelled(f arch.Fact) arch.Fact {
 // added reads the lines the working tree holds that a revision did not:
 // per file, the spans of lines written since, first and last included. A
 // file that did not exist is there with no span: all of it is new.
-func added(r *repo.Repo, sha, target string) map[string][][2]int {
-	written := map[string][][2]int{}
+func added(r *repo.Repo, sha, target string) lines {
+	written := lines{}
 	if target != "" {
 		sha += ".." + target
 	} else if out, err := r.Git_("ls-files", "-z", "--others", "--exclude-standard"); err == nil {
@@ -255,7 +294,11 @@ func (c *Change) Text() string {
 	if c.To != "" {
 		fmt.Fprintf(&b, "Architecture from %s to %s (%s)\n  %s\n", c.Since, c.To, c.TargetSHA[:min(8, len(c.TargetSHA))], c.Verdict)
 	} else {
-		fmt.Fprintf(&b, "Architecture since %s\n  %s\n", c.Since, c.Verdict)
+		from := c.Since
+		if c.Moved {
+			from += " (from " + c.Sha[:min(8, len(c.Sha))] + ", where the branch left it)"
+		}
+		fmt.Fprintf(&b, "Architecture since %s\n  %s\n", from, c.Verdict)
 	}
 	if c.Before != c.After || c.After > 0 {
 		fmt.Fprintf(&b, "  Dependencies against the layers: %d before, %d now.\n", c.Before, c.After)

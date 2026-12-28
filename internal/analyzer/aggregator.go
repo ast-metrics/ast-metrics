@@ -630,10 +630,14 @@ func (r *Aggregator) mapSums(file *pb.File, specificAggregation Aggregated) Aggr
 		result.NbTestFiles++
 	}
 
-	// deal with errors
+	// A syntax error the parser recovered from leaves a usable tree: one line
+	// its grammar does not know yet must not take the whole file out of the
+	// totals. The file is still named, since its metrics are partial.
 	if len(file.Errors) > 0 {
 		result.ErroredFiles = append(result.ErroredFiles, file)
-		return result
+		if file.GetStmts().GetAnalyze() == nil {
+			return result
+		}
 	}
 
 	// Test files are not production code: they are kept in ConcernedFiles (the

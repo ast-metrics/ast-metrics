@@ -44,3 +44,23 @@ func TestArchitectureVisualChanges(t *testing.T) {
 	require.Len(t, panels[1].Links, 1)
 	require.Equal(t, "removed", panels[0].Links[0].State)
 }
+
+func TestChangePageListsTheFindingsOfAReview(t *testing.T) {
+	c := Change{Since: "main", Sha: "0123456789", Cycles: 1, Watch: &historyReview{}}
+	var plain, out bytes.Buffer
+	require.NoError(t, c.WriteHTML(&plain))
+	require.NotContains(t, plain.String(), `id="findings"`)
+	require.Contains(t, plain.String(), "<h1>1 new dependency closes a cycle</h1>")
+
+	c.Findings = &Findings{Headline: "2 regressions to review", Total: 2, High: 1, Low: 1, ParseErrors: []string{"broken.go"}, Files: []FileFindings{
+		{File: "a.go", Findings: []Finding{{Severity: "high", Subject: "<b>A</b>", Line: 3, Message: "worse"}, {Severity: "low", Message: "longer"}}},
+	}}
+	require.NoError(t, c.WriteHTML(&out))
+	page := out.String()
+	require.Contains(t, page, "<h1>2 regressions to review</h1>")
+	require.Contains(t, page, `<a href="#architecture">1 new dependency closes a cycle</a>`)
+	require.Contains(t, page, `<a href="#findings">Findings <b>2</b></a>`)
+	require.Contains(t, page, "&lt;b&gt;A&lt;/b&gt;")
+	require.Contains(t, page, "broken.go")
+	require.NotContains(t, page, `<button data-severity="medium"`)
+}

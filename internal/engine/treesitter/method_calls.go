@@ -36,7 +36,8 @@ func SelfCalls(body *sitter.Node, src []byte, call, member, receiver, method str
 			return
 		}
 		switch n.Kind() {
-		case "function_definition", "function_item", "class_definition", "impl_item", "lambda", "closure_expression":
+		// A lambda or a closure runs on the object of the method around it.
+		case "function_definition", "function_item", "class_definition", "impl_item":
 			return
 		case call:
 			fn := n.ChildByFieldName("function")

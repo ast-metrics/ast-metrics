@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/ast-metrics/ast-metrics/codegraph"
 	"github.com/ast-metrics/ast-metrics/internal/analyzer"
@@ -34,6 +35,11 @@ type ReviewCommand struct {
 	// FailOn makes the command exit with an error when a regression of at
 	// least this severity exists: high, medium, any or never (default)
 	FailOn string
+	// Output is a file to save the review to. Its extension selects the format,
+	// .html being the page that compares the architecture and the functions.
+	Output string
+	// root is the repository under review
+	root string
 	// MaxFindings caps text and markdown outputs (json and sarif are complete)
 	MaxFindings int
 
@@ -63,12 +69,15 @@ func (c *ReviewCommand) validateOptions() error {
 		return err
 	}
 	if c.MaxFindings < 0 {
-		return fmt.Errorf("use a positive --max-findings or 0 to show all regressions")
+		return fmt.Errorf("use a positive --limit or 0 to show all regressions")
 	}
 	switch strings.ToLower(strings.TrimSpace(c.Format)) {
 	case "", "text", "terminal", "markdown", "json":
 	default:
 		return fmt.Errorf("unknown format %q. Use --format text, markdown or json", c.Format)
+	}
+	if c.Output != "" && !reviewOutputs[strings.ToLower(filepath.Ext(c.Output))] {
+		return fmt.Errorf("cannot save the review to %q. Use a file ending in .html, .md, .json, .sarif or .txt", c.Output)
 	}
 	if len(c.Configuration.SourcesToAnalyzePath) == 0 {
 		return fmt.Errorf("please provide a path to analyze")
@@ -112,6 +121,7 @@ func (c *ReviewCommand) Execute() error {
 		if mergeBase == headSha && c.canSkipComparison(repository.Path) && repository.MatchesTree(mergeBase) {
 			result := review.Compare(nil, nil, "", "", review.DefaultOptions())
 			result.BaseRef, result.BaseSha, result.HeadSha = baseRef, comparisonPoint, headSha
+			c.root = repository.Path
 			return c.finish(&result)
 		}
 	} else {
@@ -119,11 +129,13 @@ func (c *ReviewCommand) Execute() error {
 	}
 
 	// Keep the cache local to review, even if the caller reuses its configuration.
+	c.root = repository.Path
 	config := *c.Configuration
 	config.ReviewCacheDir = reviewCacheDir(&repository)
 	config.FileDiscovery = nil
 	c.Configuration = &config
 
+	defer scm.RemoveWorktreesOnInterrupt()()
 	headFiles, worktree, err := c.prepareComparison(&repository, comparisonPoint)
 	if err != nil {
 		return err
@@ -164,6 +176,7 @@ func (c *ReviewCommand) Execute() error {
 	checks.Wait()
 	result.AppendFindings(architecture)
 	result.AppendFindings(review.FootprintFindings(result.Footprint))
+	result.Explain(written, decisionsIn(repository.Path, result.Regressions))
 
 	return c.finish(&result)
 }
@@ -337,11 +350,51 @@ func reviewCacheDir(repository *scm.GitRepository) string {
 	if err != nil || !filepath.IsAbs(common) || build == "" {
 		return ""
 	}
-	dir := filepath.Join(common, "ast-metrics-review", build)
+	root := filepath.Join(common, reviewCacheName)
+	dir := filepath.Join(root, build)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return ""
 	}
+	pruneReviewCache(root)
 	return dir
+}
+
+// reviewCacheName is the directory of the parsed files, beside git's own data.
+const reviewCacheName = "ast-metrics-review"
+
+const (
+	reviewCacheAge   = 30 * 24 * time.Hour
+	reviewCacheSweep = 24 * time.Hour
+)
+
+// pruneReviewCache drops, at most once a day, the entries written over a month
+// ago, by this build or another. One still in use is simply parsed again.
+func pruneReviewCache(root string) {
+	marker := filepath.Join(root, ".pruned")
+	if info, err := os.Stat(marker); err == nil && time.Since(info.ModTime()) < reviewCacheSweep {
+		return
+	}
+	if err := os.WriteFile(marker, nil, 0600); err != nil {
+		return
+	}
+	now := time.Now()
+	_ = os.Chtimes(marker, now, now)
+	builds, _ := os.ReadDir(root)
+	for _, build := range builds {
+		if !build.IsDir() {
+			continue
+		}
+		dir := filepath.Join(root, build.Name())
+		entries, _ := os.ReadDir(dir)
+		for _, entry := range entries {
+			if info, err := entry.Info(); err == nil && time.Since(info.ModTime()) > reviewCacheAge {
+				_ = os.Remove(filepath.Join(dir, entry.Name()))
+			}
+		}
+		if info, err := build.Info(); err == nil && time.Since(info.ModTime()) > reviewCacheAge {
+			_ = os.Remove(dir) // Only when empty.
+		}
+	}
 }
 
 func (c *ReviewCommand) analyzeBase(worktree, root string) ([]*pb.File, error) {

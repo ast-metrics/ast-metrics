@@ -2,6 +2,7 @@ package rust
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/configuration"
@@ -65,9 +66,24 @@ func (r RustRunner) Parse(path string) (*pb.File, error) {
 	r.nameTheModuleAfterItsPath(file, path)
 
 	// The filename is local to this checkout and is not part of the parsed tree.
-	file.IsTest = file.IsTest || strings.HasSuffix(path, "_test.rs")
+	file.IsTest = file.IsTest || strings.HasSuffix(path, "_test.rs") || r.isIntegrationTest(path)
 
 	return file, nil
+}
+
+// isIntegrationTest tells a file of the tests directory beside a Cargo.toml.
+// Cargo compiles it for tests only, its fixtures and helpers included.
+func (r RustRunner) isIntegrationTest(path string) bool {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	for dir := filepath.Dir(absolute); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if filepath.Base(dir) == "tests" && r.crates.NameOf(filepath.Dir(dir)) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // nameTheModuleAfterItsPath spells the namespace of a parsed file the way a

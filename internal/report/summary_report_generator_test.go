@@ -104,7 +104,7 @@ func TestSummaryLeadsWithWhatTheToolKnows(t *testing.T) {
 	generator := &SummaryReportGenerator{}
 	rendered := generator.Render([]*pb.File{}, aggregatedForTest())
 
-	ordered := []string{"Maintainability", "Halstead estimates", "Coupling", "Complexity", "Size"}
+	ordered := []string{"Maintainability", "Bug probability (Halstead)", "Coupling", "Complexity", "Size"}
 	position := 0
 	for _, section := range ordered {
 		found := strings.Index(rendered[position:], section)
@@ -180,7 +180,7 @@ func TestSummaryReportsTestQuality(t *testing.T) {
 	generator := &SummaryReportGenerator{}
 	rendered := generator.Render([]*pb.File{}, aggregatedForTest())
 
-	for _, value := range []string{"static references to classes and top-level functions", "Structures linked to tests", "60.0%  (6 / 10)", "71  (Semi-isolated)"} {
+	for _, value := range []string{"Structures linked to tests", "60.0%  (6 / 10)", "71  (Semi-isolated)"} {
 		if !strings.Contains(rendered, value) {
 			t.Errorf("expected %q in the summary:\n%s", value, rendered)
 		}
@@ -241,7 +241,7 @@ func TestSummarySkipsWhatItDoesNotKnow(t *testing.T) {
 	rendered := generator.Render([]*pb.File{}, analyzer.ProjectAggregated{})
 
 	for _, section := range []string{
-		"Maintainability", "Halstead estimates", "Coupling", "Complexity",
+		"Maintainability", "Bug probability (Halstead)", "Coupling", "Complexity",
 		"Tests", "Hotspots", "Lint", "Languages",
 	} {
 		if strings.Contains(rendered, section) {

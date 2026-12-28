@@ -6,7 +6,7 @@ function setupScores(){
   const query=view.querySelector('input'), directions=view.querySelectorAll('.score-filters button');
   const metrics=view.querySelectorAll('.segments button');
   const rows=Array.from(table.children,element=>({
-    element, title:element.firstElementChild.textContent.toLowerCase(),
+    element, title:(element.querySelector('.score-name').textContent+' '+element.querySelector('.score-path').textContent).toLowerCase(),
     bars:element.querySelectorAll('rect'), value:element.querySelector('.score-value'),
     delta:element.querySelector('.score-delta')
   }));
@@ -86,10 +86,9 @@ function setupScores(){
       const dir=before===undefined?'new':after===undefined?'gone':delta>0?'up':delta<0?'down':'';
       row.direction=dir;
       row.element.dataset.direction=dir;
-      if(!dir){row.rank=0;row.change=false;continue;}
+      if(!dir){row.rank=0;continue;}
       counts[dir]++;
-      row.change=dir==='up'||dir==='down';
-      row.rank=row.change?Math.abs(delta):Number(after??before);
+      row.rank=dir==='up'||dir==='down'?Math.abs(delta):Number(after??before);
       row.scores=[Number(before||0),Number(after||0)];
       max=Math.max(max,...row.scores);
       row.value.textContent=(before??'—')+' → '+(after??'—');
@@ -97,7 +96,9 @@ function setupScores(){
       row.delta.hidden=row.element.querySelector('.bars').hidden=false;
     }
     for(const btn of directions) btn.querySelector('b').textContent=counts[btn.dataset.direction];
-    rows.sort((a,b)=>Number(!!b.change)-Number(!!a.change)||(b.rank||0)-(a.rank||0)||a.title.localeCompare(b.title));
+    // What got harder comes first: a large decrease is often code that moved.
+    const order=['up','new','down','gone',''];
+    rows.sort((a,b)=>order.indexOf(a.direction)-order.indexOf(b.direction)||(b.rank||0)-(a.rank||0)||a.title.localeCompare(b.title));
     for(const row of rows){
       if(row.direction)row.bars.forEach((rect,i)=>rect.setAttribute('width',(row.scores[i]*100/max)+'%'));
       table.append(row.element);

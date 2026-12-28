@@ -2,18 +2,26 @@ package architecture
 
 import (
 	"fmt"
+	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 
+	"github.com/ast-metrics/ast-metrics/codegraph"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/complexity"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/repo"
 )
 
 type Plan struct {
-	Files      int            `json:"files"`
-	Candidates int            `json:"candidates"`
+	Root       string `json:"-"`
+	Files      int    `json:"files"`
+	Candidates int    `json:"candidates"`
+	// Unmeasured are the files whose functions could not be read.
+	Unmeasured []string       `json:"unmeasured,omitempty"`
 	History    bool           `json:"hasRecentHistory"`
 	Items      []Intervention `json:"items"`
 }
@@ -49,7 +57,10 @@ func (x *Intervention) rank() bool {
 		x.Points += 5
 	}
 	x.Action = "Split one decision out of the function and rerun its tests."
-	if x.DecisionLine > 0 {
+	if x.DecisionLine > 0 && x.DecisionPoints*4 < x.Cognitive {
+		// No single branch carries the score: flattening one would not show.
+		x.Action = fmt.Sprintf("No single branch explains this score. Extract a block into its own function, starting near line %d, the costliest branch (%d of %d points).", x.DecisionLine, x.DecisionPoints, x.Cognitive)
+	} else if x.DecisionLine > 0 {
 		x.Action = fmt.Sprintf("Review the branch at line %d. It adds %d cognitive points. Can a guard clause simplify it?", x.DecisionLine, x.DecisionPoints)
 	}
 	if x.CycleTarget != "" {
@@ -68,7 +79,13 @@ func (x *Intervention) rank() bool {
 	return true
 }
 
-func RefactoringPlan(dir string, limit int) (*Plan, error) {
+// generated is the mark code generators sign their output with.
+var generated = regexp.MustCompile(`(?m)^\s*(//|#|/?\*|--).*(Code generated .*DO NOT EDIT|@generated)`)
+
+// RefactoringPlan ranks the files under dir. The rest of the repository still
+// counts as importers and tests. skip, given
+// an absolute path, leaves out files the project excludes.
+func RefactoringPlan(dir string, limit int, skip func(string) bool) (*Plan, error) {
 	if limit < 1 {
 		return nil, fmt.Errorf("choose a positive number of suggestions with --limit")
 	}
@@ -85,55 +102,113 @@ func RefactoringPlan(dir string, limit int) (*Plan, error) {
 	if len(m.Files) == 0 {
 		return nil, fmt.Errorf("no source file found in %s", r.Root)
 	}
-	v := m.Map("", budget)
+	prefix, err := within(r.Root, dir)
+	if err != nil {
+		return nil, err
+	}
+	// skip sees real paths, like the directory a caller resolves its
+	// patterns from.
+	real, err := filepath.EvalSymlinks(r.Root)
+	if err != nil {
+		return nil, err
+	}
+	paths := make([]string, 0, len(m.Files))
+	s := survey{items: map[string]*Intervention{}, authors: map[string]map[string]int{}}
+	for _, f := range m.Files {
+		if (prefix == "." || strings.HasPrefix(f.Path, prefix+"/")) && (skip == nil || !skip(filepath.Join(real, f.Path))) {
+			paths = append(paths, f.Path)
+		}
+		s.items[f.Path] = &Intervention{File: f.Path}
+	}
+	cycles := cyclesOf(m.Map("", budget))
+	s.countImporters(g, cycles)
+	history := changes(r)
+	s.countCommits(history)
+	measured, unmeasured, err := s.measure(r, paths)
+	if err != nil {
+		return nil, err
+	}
+	items := s.ranked(measured, cycles)
+	// A file that was read and could not be parsed is in both lists.
+	all := slices.Concat(measured, unmeasured)
+	slices.Sort(all)
+	return &Plan{
+		Root: r.Root, History: len(history) > 0, Unmeasured: unmeasured,
+		Files: len(slices.Compact(all)), Candidates: len(items), Items: items[:min(len(items), limit)],
+	}, nil
+}
+
+// cycles tells which group of components that import each other a file is in.
+type cycles struct {
+	view   *arch.View
+	groups map[string]int
+}
+
+func cyclesOf(v *arch.View) cycles {
 	groups := map[string]int{}
 	for i, group := range v.Layers().Tangles {
 		for _, node := range group {
 			groups[v.Nodes[node].ID] = i + 1
 		}
 	}
-	paths := make([]string, 0, len(m.Files))
-	items := map[string]*Intervention{}
-	for _, f := range m.Files {
-		paths = append(paths, f.Path)
-		items[f.Path] = &Intervention{File: f.Path}
-	}
+	return cycles{v, groups}
+}
+
+// group is 0 for a file outside any cycle.
+func (c cycles) group(file string) int { return c.groups[c.view.OwnerOf(file)] }
+
+// joined tells that an import goes from a component to another of its cycle.
+func (c cycles) joined(from, to string) bool {
+	a, b := c.view.OwnerOf(from), c.view.OwnerOf(to)
+	return a != b && c.groups[a] != 0 && c.groups[a] == c.groups[b]
+}
+
+// survey gathers what is known of each file before ranking them.
+type survey struct {
+	items map[string]*Intervention
+	// authors counts the commits of each author, per file.
+	authors map[string]map[string]int
+}
+
+func (s survey) countImporters(g *codegraph.Graph, in cycles) {
 	for _, f := range g.Files {
-		from := items[f.Path]
+		from := s.items[f.Path]
 		test := f.Test || arch.IsTest(f.Path)
 		for _, target := range g.Imports[f.Path] {
-			to := items[target]
-			if to == nil || f.Path == target {
-				continue
-			}
-			if test {
+			to := s.items[target]
+			switch {
+			case to == nil || f.Path == target:
+			case test:
 				to.Tests++
-				continue
-			}
-			if from == nil {
-				continue
-			}
-			to.Importers++
-			a, b := v.OwnerOf(f.Path), v.OwnerOf(target)
-			if a != b && groups[a] != 0 && groups[a] == groups[b] && from.CycleTarget == "" {
-				from.CycleTarget = target
+			case from != nil:
+				to.Importers++
+				if from.CycleTarget == "" && in.joined(f.Path, target) {
+					from.CycleTarget = target
+				}
 			}
 		}
 	}
-	history := changes(r)
-	authors := map[string]map[string]int{}
+}
+
+func (s survey) countCommits(history []arch.Change) {
 	for _, commit := range history {
 		for _, file := range commit.Files {
-			if x := items[file]; x != nil {
-				x.Commits++
-				if authors[file] == nil {
-					authors[file] = map[string]int{}
-				}
-				authors[file][commit.Author]++
+			x := s.items[file]
+			if x == nil {
+				continue
 			}
+			x.Commits++
+			if s.authors[file] == nil {
+				s.authors[file] = map[string]int{}
+			}
+			s.authors[file][commit.Author]++
 		}
 	}
-	p := &Plan{Files: len(paths), History: len(history) > 0, Items: []Intervention{}}
+}
+
+// measure reads the functions of the files. It returns the files it read, and
+// those whose functions could not be, both sorted.
+func (s survey) measure(r *repo.Repo, paths []string) (measured, unmeasured []string, err error) {
 	// Bound the number of source buffers and syntax trees in memory.
 	type job struct {
 		file string
@@ -141,67 +216,97 @@ func RefactoringPlan(dir string, limit int) (*Plan, error) {
 	}
 	jobs := make(chan job)
 	var wg sync.WaitGroup
+	var mu sync.Mutex
+	failed := func(file string) {
+		mu.Lock()
+		unmeasured = append(unmeasured, file)
+		mu.Unlock()
+	}
 	for range min(len(paths), runtime.GOMAXPROCS(0), 4) {
 		wg.Go(func() {
 			for j := range jobs {
-				x := items[j.file]
-				for _, n := range authors[j.file] {
-					x.TopShare = max(x.TopShare, 100*n/x.Commits)
-				}
-				if name, s := complexity.Focus(j.file, j.src); s != nil {
-					x.Function, x.Line, x.Cognitive, x.Cyclomatic = name, s.Line, s.Cognitive, s.Cyclomatic
-					for _, step := range s.Steps {
-						if int(step.Points) > x.DecisionPoints {
-							x.DecisionLine, x.DecisionPoints = step.Line, int(step.Points)
-						}
-					}
+				if !s.items[j.file].measure(j.src, s.authors[j.file]) {
+					failed(j.file)
 				}
 			}
 		})
 	}
-	var readErr error
 	err = r.ReadWorkingFiles(paths, func(file string, src []byte, err error) {
 		if err != nil {
-			readErr = err
+			failed(file)
 			return
 		}
+		if generated.Match(src[:min(len(src), 1024)]) {
+			return
+		}
+		measured = append(measured, file)
 		jobs <- job{file, src}
 	})
 	close(jobs)
 	wg.Wait()
-	for _, x := range items {
-		if x.rank() {
-			p.Items = append(p.Items, *x)
+	sort.Strings(measured)
+	sort.Strings(unmeasured)
+	return measured, unmeasured, err
+}
+
+// measure keeps the hardest function of the file. It is false when the file
+// could not be parsed.
+func (x *Intervention) measure(src []byte, authors map[string]int) bool {
+	for _, n := range authors {
+		x.TopShare = max(x.TopShare, 100*n/x.Commits)
+	}
+	name, s, parsed := complexity.Focus(x.File, src)
+	if s == nil {
+		return parsed
+	}
+	x.Function, x.Line, x.Cognitive, x.Cyclomatic = name, s.Line, s.Cognitive, s.Cyclomatic
+	for _, step := range s.Steps {
+		if int(step.Points) > x.DecisionPoints {
+			x.DecisionLine, x.DecisionPoints = step.Line, int(step.Points)
 		}
 	}
-	if err != nil {
-		return nil, err
-	}
-	if readErr != nil {
-		return nil, readErr
-	}
-	sort.Slice(p.Items, func(i, j int) bool {
-		a, b := p.Items[i], p.Items[j]
-		if a.Points == b.Points {
-			return a.File < b.File
+	return parsed
+}
+
+// ranked lists what is worth doing, first things first, with one intervention
+// per connected group of cyclic components.
+func (s survey) ranked(files []string, in cycles) []Intervention {
+	all := []Intervention{}
+	for _, file := range files {
+		if x := s.items[file]; x.rank() {
+			all = append(all, *x)
 		}
-		return a.Points > b.Points
+	}
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].Points == all[j].Points {
+			return all[i].File < all[j].File
+		}
+		return all[i].Points > all[j].Points
 	})
-	// One intervention per connected group of cyclic components.
 	seen := map[int]bool{}
-	unique := p.Items[:0]
-	for _, x := range p.Items {
-		if x.CycleTarget != "" {
-			group := groups[v.OwnerOf(x.File)]
-			if seen[group] {
-				continue
-			}
-			seen[group] = true
+	return slices.DeleteFunc(all, func(x Intervention) bool {
+		if x.CycleTarget == "" {
+			return false
 		}
-		unique = append(unique, x)
+		group := in.group(x.File)
+		again := seen[group]
+		seen[group] = true
+		return again
+	})
+}
+
+// within is the path of dir from root, both freed of symbolic links.
+func within(root, dir string) (string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
 	}
-	p.Items = unique
-	p.Candidates = len(p.Items)
-	p.Items = p.Items[:min(len(p.Items), limit)]
-	return p, nil
+	if abs, err = filepath.EvalSymlinks(abs); err != nil {
+		return "", err
+	}
+	if root, err = filepath.EvalSymlinks(root); err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(root, abs)
+	return filepath.ToSlash(rel), err
 }

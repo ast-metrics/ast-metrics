@@ -164,20 +164,31 @@ func main() {
 	runners := []engine.Engine{&runnerPhp, &runnerGolang, &runnerPython, &runnerRust, &runnerTypeScript, &runnerJava, &runnerCSharp, &runnerCpp, &runnerRuby}
 
 	root := newRootCommand(runners)
+	for _, cmd := range root.Commands {
+		// Only analyze has a dashboard: elsewhere --tui would be a promise
+		// the command does not keep.
+		if cmd.Name != "analyze" && len(cmd.Commands) == 0 {
+			cmd.CustomHelpTemplate = helpWithoutGlobals
+		}
+	}
 	if err := root.Run(context.Background(), os.Args); err != nil {
 		var name string
 		if args := root.Args(); args != nil {
 			name = args.First()
 		}
-		switch name {
-		case "review", "impact", "doctor", "open":
-			fmt.Fprintf(os.Stderr, "ast-metrics %s: %v\n", name, err)
-		default:
-			logrus.Error(err)
+		if name != "" {
+			name = " " + name
 		}
+		fmt.Fprintf(os.Stderr, "ast-metrics%s: %v\n", name, err)
 		os.Exit(1)
 	}
 }
+
+// helpWithoutGlobals is the help of a command, less the options of the root.
+var helpWithoutGlobals = strings.Replace(ucli.CommandHelpTemplate,
+	`{{if .VisiblePersistentFlags}}
+
+GLOBAL OPTIONS:{{template "visiblePersistentFlagTemplate" .}}{{end}}`, "", 1)
 
 // newRootCommand builds the command tree.
 //
@@ -202,6 +213,8 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 			&ucli.BoolFlag{
 				Name:  "non-interactive",
 				Usage: "Deprecated: plain output is the default now, this flag only forces it",
+				// Still accepted, with a warning: not worth a line of help.
+				Hidden: true,
 			},
 		},
 		Before: func(ctx context.Context, c *ucli.Command) (context.Context, error) {
@@ -283,8 +296,8 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						Category: "File selection",
 					},
 					&ucli.BoolFlag{
-						Name:     "detailed",
-						Usage:    "Show the full metric breakdown instead of the short summary",
+						Name:     "brief",
+						Usage:    "Print a short summary with three places to start instead of every metric",
 						Category: "Report",
 					},
 					// Summary report, printed on stdout. It is the report you
@@ -362,6 +375,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					// Diff mode (comparaison between current branch and another one or commit)
 					&ucli.StringFlag{
 						Name:     "compare-with",
+						Aliases:  []string{"base"},
 						Usage:    "Compare with another Git branch or commit",
 						Category: "Global options",
 					},
@@ -504,7 +518,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 							// Resolve config-sourced paths to absolute (verify existence, clean)
 							err := config.SetSourcesToAnalyzePath(config.SourcesToAnalyzePath)
 							if err != nil {
-								cli.PrintError(err.Error())
 								return err
 							}
 						}
@@ -515,7 +528,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						}
 						err := config.SetSourcesToAnalyzePath(pathsSlice)
 						if err != nil {
-							cli.PrintError(err.Error())
 							return err
 						}
 					}
@@ -603,7 +615,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 
 					// Run command
 					command := command.NewAnalyzeCommand(config, outWriter, runners, isInteractive)
-					command.Brief = !c.Bool("detailed") && !c.Bool("ci")
+					command.Brief = c.Bool("brief") && !c.Bool("ci")
 
 					// Watch mode
 					config.Watching = c.Bool("watch")
@@ -613,7 +625,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 
 					// Execute command
 					if err := command.Execute(); err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 
@@ -630,7 +641,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					command := command.NewCleanCommand(config.Storage)
 					err := command.Execute()
 					if err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					return nil
@@ -645,7 +655,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					command := command.NewSelfUpdateCommand(version)
 					err := command.Execute()
 					if err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					return nil
@@ -698,7 +707,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					command := command.NewVersionCommand(version)
 					err := command.Execute()
 					if err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					return nil
@@ -763,7 +771,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						}
 					}
 					if err := cfg.SetSourcesToAnalyzePath(pathsSlice); err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					// exclude
@@ -838,7 +845,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						}
 					}
 					if err := cfg.SetSourcesToAnalyzePath(pathsSlice); err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					// exclude
@@ -875,7 +881,7 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 					&ucli.StringFlag{Name: "report-sarif", Usage: "Generate a report in SARIF format (2.1.0)", Category: "Report"},
 					&ucli.BoolFlag{Name: "report-summary", Usage: "Print a summary of the analysis on the standard output. Use --report-summary=false to silence it", Value: true, Category: "Report"},
 					&ucli.StringFlag{Name: "config", Usage: "Load configuration from file", Category: "Configuration"},
-					&ucli.StringFlag{Name: "compare-with", Usage: "Compare with another Git branch or commit", Category: "Global options"},
+					&ucli.StringFlag{Name: "compare-with", Aliases: []string{"base"}, Usage: "Compare with another Git branch or commit", Category: "Global options"},
 					&ucli.StringFlag{Name: "php-extensions", Usage: "Extra file extensions for PHP (comma-separated, e.g. .inc,.module)", Category: "File selection"},
 					&ucli.StringFlag{Name: "go-extensions", Usage: "Extra file extensions for Go (comma-separated)", Category: "File selection"},
 					&ucli.StringFlag{Name: "python-extensions", Usage: "Extra file extensions for Python (comma-separated)", Category: "File selection"},
@@ -919,7 +925,6 @@ func newRootCommand(runners []engine.Engine) *ucli.Command {
 						}
 					}
 					if err := cfg.SetSourcesToAnalyzePath(pathsSlice); err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					// Exclude patterns
@@ -1004,6 +1009,7 @@ uses the configured sources or the current directory.
 Examples
   ast-metrics review --base HEAD
   ast-metrics review --base main src/
+  ast-metrics review -o changes.html
   ast-metrics review --fail-on high --report-markdown review.md
 
 By default, findings do not fail the command. With --fail-on high, medium
@@ -1013,7 +1019,8 @@ or any, incomplete analysis also returns a nonzero exit code.`,
 					&ucli.StringFlag{Name: "base", Usage: "Git branch or commit to compare against (default: origin/main, origin/master, main or master)", Category: "Review"},
 					&ucli.StringFlag{Name: "format", Usage: "Output format: text, markdown or json", Value: "text", Category: "Review"},
 					&ucli.StringFlag{Name: "fail-on", Usage: "Exit with an error at this severity or higher (high, medium, any or never)", Value: "never", Category: "Review"},
-					&ucli.IntFlag{Name: "max-findings", Usage: "Regressions to show in text and Markdown (0 for all)", Value: 5, Category: "Review"},
+					&ucli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Save to a .html, .md, .json, .sarif or .txt file. The HTML page compares the architecture and the functions", Category: "Report"},
+					&ucli.IntFlag{Name: "limit", Aliases: []string{"max-findings"}, Usage: "Regressions to show in text and Markdown (0 for all)", Value: 5, Category: "Review"},
 					&ucli.StringFlag{Name: "report-markdown", Usage: "Write the Markdown report to the given file", Category: "Report"},
 					&ucli.StringFlag{Name: "report-json", Usage: "Write the full JSON report to the given file", Category: "Report"},
 					&ucli.StringFlag{Name: "report-sarif", Usage: "Write regressions as SARIF 2.1.0 to the given file", Category: "Report"},
@@ -1073,7 +1080,8 @@ or any, incomplete analysis also returns a nonzero exit code.`,
 					cmd.BaseRef = c.String("base")
 					cmd.Format = c.String("format")
 					cmd.FailOn = c.String("fail-on")
-					cmd.MaxFindings = c.Int("max-findings")
+					cmd.MaxFindings = c.Int("limit")
+					cmd.Output = c.String("output")
 					cmd.ReportMarkdown = c.String("report-markdown")
 					cmd.ReportJson = c.String("report-json")
 					cmd.ReportSarif = c.String("report-sarif")
@@ -1099,7 +1107,7 @@ Examples
 				Flags: []ucli.Flag{
 					&ucli.BoolFlag{Name: "trace", Usage: "Replay each first-parent commit between --since and --to to locate component and link changes", Category: "Architecture"},
 					&ucli.StringFlag{Name: "to", Usage: "Compare --since with this commit instead of local files", Category: "Architecture"},
-					&ucli.StringFlag{Name: "since", Usage: "Compare with a Git revision. Use -o changes.html to explore architecture, complexity and files often edited together", Category: "Architecture"},
+					&ucli.StringFlag{Name: "since", Aliases: []string{"base"}, Usage: "Compare with a Git revision. Use -o changes.html to explore architecture, complexity and files often edited together", Category: "Architecture"},
 					&ucli.BoolFlag{Name: "strict", Usage: "Fail if --since finds a new cycle or a dependency against the layers", Category: "Architecture"},
 					&ucli.StringFlag{Name: "format", Usage: "Choose text, json, svg, mermaid, html or markdown (with --since)", Category: "Architecture"},
 					&ucli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Save to a .svg, .mmd, .html, .md, .json or .txt file", Category: "Architecture"},
@@ -1128,10 +1136,12 @@ Examples
 				Name:  "plan",
 				Usage: "Choose where to refactor first and see why",
 				Description: `Rank functions and imports involved in cycles. Effort estimates are relative.
-Run from the project root.
+Run from the project root. Pass a directory to rank only the files below it.
+Files excluded in your configuration are left out.
 
 Examples
   ast-metrics plan
+  ast-metrics plan src/billing
   ast-metrics plan --limit 5 -o plan.md
   ast-metrics plan --format json`,
 				ArgsUsage: "[directory]",
@@ -1139,6 +1149,7 @@ Examples
 					&ucli.IntFlag{Name: "limit", Value: 3, Usage: "Maximum number of suggestions"},
 					&ucli.StringFlag{Name: "format", Usage: "Output format: text, markdown or json"},
 					&ucli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Save to a .txt, .md or .json file"},
+					&ucli.BoolFlag{Name: "explain", Usage: "Show how priorities are computed"},
 				},
 				Action: func(ctx context.Context, c *ucli.Command) error {
 					if c.Args().Len() > 1 {
@@ -1148,14 +1159,14 @@ Examples
 					if root == "" {
 						root = "."
 					}
-					return (command.PlanCommand{Root: root, Limit: c.Int("limit"), Format: c.String("format"), Output: c.String("output")}).Execute(os.Stdout)
+					return (command.PlanCommand{Root: root, Limit: c.Int("limit"), Format: c.String("format"), Output: c.String("output"), Explain: c.Bool("explain")}).Execute(os.Stdout)
 				},
 			},
 			{
 				Name:  "impact",
 				Usage: "Find files and tests that may be affected by a change",
 				Description: `With no arguments, check staged, unstaged and untracked files against HEAD.
-Pass file paths to explore a change before you make it. Tests are never run.
+Pass files or directories to explore a change before you make it. Tests are never run.
 For Go and TypeScript, see which exported declarations changed.
 Pass a file to list its declarations, or use --tests-only to skip this check.
 
@@ -1163,8 +1174,9 @@ Examples
   ast-metrics impact
   ast-metrics impact --base main --tests-only
   ast-metrics impact --explain src/store.go
+  ast-metrics impact src/billing
   ast-metrics impact --max-depth 1 --format json src/store.go`,
-				ArgsUsage: "[file...]",
+				ArgsUsage: "[file or directory...]",
 				Flags: []ucli.Flag{
 					&ucli.StringFlag{Name: "root", Value: ".", Usage: "Resolve file paths from this directory"},
 					&ucli.StringFlag{Name: "base", Usage: "Include changes since the branch split from this Git revision (default HEAD)"},
@@ -1229,7 +1241,6 @@ Examples
 						}
 					}
 					if err := cfg.SetSourcesToAnalyzePath(pathsSlice); err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					if len(cfg.ExcludePatterns) == 0 {
@@ -1284,7 +1295,6 @@ Examples
 					cmd := command.NewDeployGithubOrganizationCommand(org, token, branch, workflowPath, includeForks)
 					err := cmd.Execute()
 					if err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					return nil
@@ -1299,7 +1309,6 @@ Examples
 					command := command.NewInitConfigurationCommand()
 					err := command.Execute()
 					if err != nil {
-						cli.PrintError(err.Error())
 						return err
 					}
 					return nil

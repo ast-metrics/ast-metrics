@@ -45,6 +45,8 @@ def main():
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
+    if not Path("internal").is_dir():
+        parser.error("run this script from the root of the AST Metrics repository")
     binaries = [p.resolve(strict=True) for p in args.binaries]
     revision = git(".", "rev-parse", "--verify", args.ref + "^{commit}").decode().strip()
     report = {"revision": revision, "machine": platform.platform(),

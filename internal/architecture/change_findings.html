@@ -1,0 +1,48 @@
+{{define "findingStyle"}}
+<style>
+#findings{scroll-margin-top:100vh}
+#findings .score-filters{grid-template-columns:repeat(3,1fr)}
+[data-severity=high]{--deep:#be123c;--color:#e11d48;--pale:#fff1f2}
+[data-severity=medium]{--deep:#b45309;--color:#d97706;--pale:#fffbeb}
+[data-severity=low]{--deep:#475569;--color:#64748b;--pale:#f1f5f9}
+.finding-file{padding:18px 28px;border-top:1px solid var(--line)}
+.finding-file h3{margin:0 0 6px;font:650 14px/1.5 "JetBrains Mono",monospace}
+.finding-file h3 .related{margin:0 0 0 12px;font-family:Inter,system-ui,sans-serif}
+.finding{display:grid;grid-template-columns:74px minmax(0,1fr);gap:14px;align-items:start;padding:8px 0;font-size:14px}
+.severity{color:var(--deep);background:var(--pale);font-size:12px;font-weight:700;border-radius:7px;padding:3px 0;text-align:center}
+.finding p{margin:0}
+.finding code{color:#1e293b;font-weight:600}
+.finding .advice{color:var(--muted);margin-top:3px}
+#findings .better{padding:8px 0 0;margin:0;list-style:none;font-size:14px}
+#findings .better li{padding:5px 0}
+@media(max-width:850px){#findings .score-filters b{font-size:20px}}
+@media(max-width:640px){.finding-file{padding:14px 16px}.finding{grid-template-columns:minmax(0,1fr);gap:5px}.severity{width:74px}}
+@media print{#findings[hidden]{display:block!important}.finding{break-inside:avoid}}
+</style>
+{{end}}
+{{define "findings"}}
+<section id="findings">
+<div class="watch-box">
+<div class="watch-head"><h2>What to look at</h2>{{with .Stats}}<p>{{.}}</p>{{end}}</div>
+{{if .ParseErrors}}<div class="finding-file"><h3>Left out: these files could not be parsed</h3>{{range .ParseErrors}}<div class="evidence"><code>{{.}}</code></div>{{end}}</div>{{end}}
+{{if .Files}}
+<div class="score-tools" hidden>
+<div class="score-filters">
+{{if .High}}<button data-severity="high" aria-pressed="false">High <b>{{.High}}</b></button>{{end}}
+{{if .Medium}}<button data-severity="medium" aria-pressed="false">Medium <b>{{.Medium}}</b></button>{{end}}
+{{if .Low}}<button data-severity="low" aria-pressed="false">Low <b>{{.Low}}</b></button>{{end}}
+</div>
+<div class="row"><input type="search" aria-label="Filter by file, function or message" placeholder="Find a file or function"><output aria-live="polite"></output></div>
+</div>
+{{range .Files}}
+<div class="finding-file" data-file="{{.File}}"><h3>{{if .File}}{{.File}}{{else}}Whole project{{end}}</h3>
+{{range .Findings}}<div class="finding" data-severity="{{.Severity}}"><span class="severity">{{.Severity}}</span><div>
+<p>{{if .Subject}}<code>{{.Subject}}</code> {{end}}{{if .Line}}line {{.Line}} · {{end}}{{.Message}}</p>{{with .Advice}}<p class="advice">{{.}}</p>{{end}}</div></div>
+{{end}}</div>
+{{end}}
+{{else}}<p class="watch-empty">Nothing new or worse to report.</p>{{end}}
+</div>
+{{if .Improvements}}<details><summary>{{count (len .Improvements) "improvement" "improvements"}}</summary>
+<ul class="better">{{range .Improvements}}<li><code>{{.File}}</code> {{with .Subject}}{{.}} · {{end}}{{.Message}}</li>{{end}}</ul></details>{{end}}
+</section>
+{{end}}

@@ -12,7 +12,7 @@ func (r *Result) writeParseErrors(b *strings.Builder, limit int, markdown bool) 
 	b.WriteString("\nCheck the syntax in these files, then run review again. Their metrics were skipped.\n\n")
 	for i, path := range r.ParseErrors {
 		if limit > 0 && i >= limit {
-			fmt.Fprintf(b, "- ... and %d more (use --max-findings 0 to see all)\n", len(r.ParseErrors)-limit)
+			fmt.Fprintf(b, "- ... and %d more (use --limit 0 to see all)\n", len(r.ParseErrors)-limit)
 			break
 		}
 		if markdown {
@@ -29,14 +29,15 @@ func counted(n int, noun string) string {
 	return fmt.Sprintf("%d %s", n, noun)
 }
 
-func (r *Result) headline() string {
+// Headline sums up the review in a few words.
+func (r *Result) Headline() string {
 	switch {
 	case r.Gate == "failed":
 		return "Review failed · " + counted(len(r.Regressions), "regression")
 	case len(r.ParseErrors) > 0:
 		return "Review incomplete · " + counted(len(r.ParseErrors), "file") + " could not be parsed"
 	case len(r.Regressions) > 0:
-		return counted(len(r.Regressions), "regression") + " to review"
+		return counted(len(r.Regressions), "regression") + " to review" + r.spread()
 	case r.Summary.FilesChanged+r.Summary.FilesAdded+r.Summary.FilesDeleted == 0 && len(r.Improvements) == 0:
 		return "No changes found in the files reviewed"
 	default:
@@ -44,12 +45,35 @@ func (r *Result) headline() string {
 	}
 }
 
-func (r *Result) statsLine() string {
+// spread tells over how many files the regressions are, when it says more than
+// their count.
+func (r *Result) spread() string {
+	files := map[string]bool{}
+	for _, f := range r.Regressions {
+		files[f.File] = true
+	}
+	if len(files) < 2 || len(files) == len(r.Regressions) {
+		return ""
+	}
+	return fmt.Sprintf(", in %d files", len(files))
+}
+
+// Stats says what was compared, and how many files changed.
+func (r *Result) Stats() string {
+	if r.BaseRef == "" {
+		return r.FileCounts()
+	}
+	return strings.Join(append([]string{"Compared with " + r.BaseRef}, r.fileCounts()...), " · ")
+}
+
+// FileCounts says how many files were modified, added and deleted.
+func (r *Result) FileCounts() string {
+	return strings.Join(r.fileCounts(), " · ")
+}
+
+func (r *Result) fileCounts() []string {
 	s := r.Summary
 	var parts []string
-	if r.BaseRef != "" {
-		parts = append(parts, "Compared with "+r.BaseRef)
-	}
 	if s.FilesChanged > 0 {
 		parts = append(parts, fmt.Sprintf("%d modified", s.FilesChanged))
 	}
@@ -59,7 +83,7 @@ func (r *Result) statsLine() string {
 	if s.FilesDeleted > 0 {
 		parts = append(parts, fmt.Sprintf("%d deleted", s.FilesDeleted))
 	}
-	return strings.Join(parts, " · ")
+	return parts
 }
 
 func (r *Result) breakdown() string {
@@ -79,10 +103,7 @@ func (r *Result) breakdown() string {
 }
 
 func (r *Result) writeCycles(b *strings.Builder, limit int, markdown bool) {
-	for i, f := range r.Regressions {
-		if limit > 0 && i >= limit {
-			break
-		}
+	for _, f := range shortlist(r.Regressions, limit) {
 		if len(f.CyclePath) == 0 {
 			continue
 		}
@@ -120,8 +141,8 @@ func (r *Result) report(limit int, markdown bool) string {
 	if markdown {
 		b.WriteString("## AST Metrics · ")
 	}
-	b.WriteString(r.headline() + "\n")
-	for _, line := range []string{r.statsLine(), r.breakdown()} {
+	b.WriteString(r.Headline() + "\n")
+	for _, line := range []string{r.Stats(), r.breakdown()} {
 		if line == "" {
 			continue
 		}

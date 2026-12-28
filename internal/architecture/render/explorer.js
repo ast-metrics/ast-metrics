@@ -23,12 +23,14 @@ function dependencyPath(lines, start, end) {
 }
 
 function componentIndex(nodes, query) {
-  const text = query.trim().toLowerCase();
+  // A text field turns the line breaks of a name into spaces.
+  const flat = label => label.replace(/\s+/g, ' ').trim();
+  const text = flat(query).toLowerCase();
   if (!text) return -1;
-  const exact = nodes.findIndex(n => n.label === query);
+  const exact = nodes.findIndex(n => flat(n.label) === flat(query));
   if (exact >= 0) return exact;
   const matches = [];
-  nodes.forEach((n, i) => { if (n.label.toLowerCase().includes(text)) matches.push(i); });
+  nodes.forEach((n, i) => { if (flat(n.label).toLowerCase().includes(text)) matches.push(i); });
   return matches.length === 1 ? matches[0] : matches.length ? -2 : -1;
 }
 
@@ -116,8 +118,12 @@ function createExplorer() {
       invalid.focus();
       return;
     }
-    if (j < 0) select(i);
-    else trace(i, j);
+    if (j < 0) {
+      select(i);
+      // In one column, the panel opens below the map, out of sight.
+      message.textContent = view.nodes[i].label + ' is selected.';
+      if (panel.getBoundingClientRect().top > innerHeight) panel.scrollIntoView({ block: 'start' });
+    } else trace(i, j);
   }
   function clearSelection() {
     active = null;

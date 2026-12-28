@@ -211,8 +211,7 @@ func (v *AnalyzeCommand) Execute() error {
 			architectureSummary = summary
 		case v.Configuration.ArchitecturePage || v.Configuration.ArchitectureRules != "":
 			// It was asked for: not having it is a failure.
-			cli.PrintError("Cannot read the architecture: " + err.Error())
-			return err
+			return fmt.Errorf("cannot read the architecture: %w", err)
 		default:
 			// It comes with every analysis: a project it cannot read (no
 			// source it knows, for one) is analyzed without it.
@@ -226,8 +225,7 @@ func (v *AnalyzeCommand) Execute() error {
 		for _, reporter := range reporters {
 			reports, err := reporter.Generate(allResults, projectAggregated)
 			if err != nil {
-				cli.PrintError("Cannot generate report: " + err.Error())
-				return err
+				return fmt.Errorf("cannot generate the report: %w", err)
 			}
 			generatedReports = append(generatedReports, reports...)
 		}
@@ -279,7 +277,7 @@ func (v *AnalyzeCommand) Execute() error {
 	v.alreadyExecuted = true
 
 	// End screen (non-interactive reports summary)
-	if !v.isInteractive && len(generatedReports) > 0 {
+	if !v.isInteractive {
 		endScreen := cli.NewScreenEnd(v.isInteractive, allResults, projectAggregated, *v.Configuration, generatedReports)
 		endScreen.Render()
 	}
@@ -378,7 +376,6 @@ func (v *AnalyzeCommand) ExecuteRunnerAnalysis(config *configuration.Configurati
 
 	parsed, err := engine.ParseFiles(config, v.runners)
 	if err != nil {
-		cli.PrintError(err.Error())
 		return nil, err
 	}
 
@@ -396,7 +393,7 @@ func unitLabel(labels map[string]string, unit string) string {
 func reportAnalysisErrors(files []*pb.File) {
 
 	if len(files) > 0 {
-		cli.PrintWarning(fmt.Sprintf("%d files could not be analyzed. Use the --verbose option to get details", len(files)))
+		cli.PrintWarning(fmt.Sprintf("%d files contain syntax the parser does not recognize, so their metrics are partial. Use the --verbose option to list them", len(files)))
 		if log.GetLevel() == log.DebugLevel {
 			for _, file := range files {
 				cli.PrintError("File " + file.Path)
@@ -425,14 +422,8 @@ func (v *AnalyzeCommand) printSummary(allResults []*pb.File, projectAggregated a
 		}
 	}
 	if architectureSummary != "" {
-		fmt.Println("\n" + architectureSummary)
-	}
-	if v.Brief && projectAggregated.Combined.NbFiles > 0 {
-		if v.Configuration.Reports.Html == "" {
-			fmt.Println("\nUse --detailed for all metrics or --report-html=DIR to explore the report.")
-		} else {
-			fmt.Println("\nUse --detailed for all metrics.")
-		}
+		fmt.Println(architectureSummary)
+		fmt.Println()
 	}
 
 }

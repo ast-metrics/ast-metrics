@@ -128,3 +128,20 @@ func TestMarkdownListsTheRiskiestFiles(t *testing.T) {
 	assert.NotContains(t, string(content), "calm.go")
 	assert.NotContains(t, string(content), "context_test.go")
 }
+
+func TestMarkdownGivesEachLanguageItsOwnRow(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.md")
+	project := analyzer.ProjectAggregated{ByProgrammingLanguage: map[string]analyzer.Aggregated{
+		"Golang": {CommitCountForPeriod: 7, BusFactor: 1, TopCommitters: []analyzer.TopCommitter{{Name: "Ada", Count: 5}, {Name: "Bob", Count: 2}}},
+		"PHP":    {CommitCountForPeriod: 4},
+	}}
+	_, err := (&MarkdownReportGenerator{ReportPath: path}).Generate(nil, project)
+	assert.NoError(t, err)
+	content, err := os.ReadFile(path)
+	assert.NoError(t, err)
+	text := strings.ReplaceAll(string(content), "\r\n", "\n")
+	assert.NotContains(t, text, "||")
+	assert.Contains(t, text, "| --- | --- | --- | --- | --- |\n| **Golang** | 0 | 🔴 0 | 0.00 | 0 |\n| **PHP** | 0 | 🔴 0 | 0.00 | 0 |\n\n")
+	assert.Contains(t, text, "| --- | --- | --- | --- |\n| **Golang** | 7 | 1 | Ada (5), Bob (2) |\n| **PHP** | 4 | 0 |  |\n\n")
+	assert.Contains(t, text, "| --- | --- | --- | --- |\n| No component with high risk found |\n\n")
+}

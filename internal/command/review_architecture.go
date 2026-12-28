@@ -35,7 +35,7 @@ func architectureFindings(path, since string) []review.Finding {
 				message += " (the way back: " + strings.Join(fact.Path, " → ") + ")"
 			}
 			findings = append(findings, review.Finding{
-				Kind: review.KindRegression, Severity: review.SeverityMedium, Rule: "architecture.cycle", File: file, Subject: fact.From,
+				Kind: review.KindRegression, Severity: review.SeverityHigh, Rule: "architecture.cycle", File: file, Subject: fact.From,
 				CyclePath: cyclePath, Message: message, Suggestion: "Move the code both sides need to where both can import it, rather than keep the import.",
 				Before: float64(change.Before), After: float64(change.After),
 			})

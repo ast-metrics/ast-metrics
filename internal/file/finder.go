@@ -490,6 +490,14 @@ func (m excludeMatcher) prunesDirectory(dir, projectRoot, sourceRoot string) boo
 // When the file lies outside the project root, the path relative to the
 // analyzed source root is used instead, and as a last resort the absolute
 // path.
+// Excluder tells whether a file, given by its absolute path, matches the exclude
+// patterns of a project. It serves the commands that get their files from git
+// and not from a Finder.
+func Excluder(patterns []string, projectRoot string) func(string) bool {
+	excludes := compileExcludes(patterns)
+	return func(file string) bool { return isExcluded(file, projectRoot, projectRoot, excludes) }
+}
+
 func isExcluded(file, projectRoot, sourceRoot string, excludes excludeMatcher) bool {
 	target, ok := relativeTo(projectRoot, file)
 	if !ok {

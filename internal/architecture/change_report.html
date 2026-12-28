@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Headline}} · Architecture changes · AST Metrics</title>
+<title>{{with .Findings}}{{.Headline}} · Code review{{else}}{{.Headline}} · Architecture changes{{end}} · AST Metrics</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#0f172a;--muted:#475569;--line:#e2e8f0;--accent:#2563eb;--soft:#eff6ff}
@@ -15,19 +15,23 @@ nav{height:74px}
 svg{display:block;flex-shrink:0}
 main{padding:34px 0 56px}
 h1,h2,p,figure{margin:0}
+.also{margin-top:8px}.also a{color:#be123c;font-weight:600}
 h1{font-size:clamp(28px,3vw,39px);line-height:1.2;letter-spacing:-.05em}
 h2{font-size:clamp(18px,2vw,24px);letter-spacing:-.04em;line-height:1.25}
 .meta,.legend{flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .meta{margin:10px 0 26px}
 code,.mono{font:500 .93em/1.5 "JetBrains Mono",ui-monospace,'SFMono-Regular',Consolas,monospace}
-.meta code{color:#334155;background:#e2e8f0;border-radius:6px;padding:3px 8px}
-.meta span{margin-left:auto}
+.refs{display:inline-flex;align-items:center;gap:0;background:white;border:1px solid var(--line);border-radius:999px;padding:4px;box-shadow:0 1px 2px #0f172a08}
+.ref{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;color:var(--ink);font-weight:600}
+.ref+.ref{background:var(--soft);color:#1e3a8a}
+.ref svg{width:14px;height:14px;flex:none;color:var(--muted)}
+.ref small{font:500 12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}
+.refs>i{font-style:normal;color:#94a3b8;padding:0 4px}
+.layers{margin-left:auto}
 button,input,select{font:inherit;font-size:14px;color:inherit;background:white;border-radius:10px;border:1px solid var(--line);padding:10px 14px;min-width:0;max-width:100%}
 button,select,summary{cursor:pointer}
 button{font-weight:620;justify-content:center}
 button:hover,select:hover{border-color:var(--accent)}
-#copy{color:white;background:linear-gradient(115deg,#0369a1,#4338ca);border:0;box-shadow:0 2px 4px #3923ac25}
-#copy:hover{background:#1e40af}
 .workspace{display:grid;grid-template-columns:clamp(242px,22vw,310px) minmax(0,1fr);gap:24px;align-items:start}
 .rail{display:none;min-width:0}
 .ready .rail{display:block}
@@ -91,6 +95,7 @@ figure+figure figcaption span{color:var(--tone);font-weight:650}
 .legend span:last-child i{border-color:var(--tone)}
 [data-group=resolved] .legend span:last-child i{border-top-style:dashed}
 .evidence{margin-top:9px;gap:12px;flex-wrap:wrap}
+.commit{margin:-8px 26px 20px}
 .evidence code{background:#f1f5f9;border-radius:7px;padding:6px 10px}
 .hint{margin-top:18px;border-radius:11px;padding:15px 18px;background:#f0f9ff;color:#075985;font-size:14px}
 .hint strong{display:block;font-size:12px;margin-bottom:3px}
@@ -98,7 +103,6 @@ figure+figure figcaption span{color:var(--tone);font-weight:650}
 details,.empty{padding:18px 24px;margin-bottom:18px}
 details{border-radius:12px;color:#334155;font-size:14px}
 textarea{width:100%;min-height:210px;margin-top:12px}
-footer{color:var(--muted);font-size:12px}
 [hidden]{display:none!important}
 body:not(.ready) .workspace{display:block}
 @media(max-width:1100px){
@@ -106,17 +110,17 @@ body:not(.ready) .workspace{display:block}
 #list{display:flex;gap:10px;overflow:auto;padding:2px 2px 15px}.rail a{min-width:220px;flex:1;margin:0;padding:10px}.rail a small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 output{display:block;margin-bottom:7px}.meta{margin-bottom:18px}}
 @media(max-width:720px){
-.brand span,.meta span{display:none}nav{height:62px}#copy{font-size:12px;padding:10px;max-width:56%}
+.brand span{display:none}nav{height:62px}
 main{padding-top:22px}.brand{font-size:16px;gap:6px}.meta{gap:6px;font-size:12px}
 .pair{display:block}figure+figure{border-left:0;border-top:1px solid var(--line)}
-.diagram{max-width:360px}.intro,.info{padding:17px}
+.diagram{max-width:360px}.intro,.info{padding:17px}.commit{margin:-4px 17px 16px}
 figcaption{padding:12px 16px 0}.legend{padding:10px 14px}
 .rail a{min-width:182px;gap:7px}.rail a:after{display:none}.symbol{width:31px;height:31px;padding:6px}
 input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{flex-wrap:wrap}.actions{gap:16px}.save{padding:5px 10px}
 }
-@media print{.workspace{display:block}.rail,#copy,.intro a,details,header{display:none!important}article[hidden]{display:block!important}article{break-inside:avoid}.pair{display:grid}}
+@media print{.workspace{display:block}.rail,.intro a,header{display:none!important}article[hidden]{display:block!important}article{break-inside:avoid}.pair{display:grid}}
 </style>
-{{template "watchStyle"}}{{template "scoreStyle"}}
+{{template "watchStyle"}}{{template "scoreStyle"}}{{if .Findings}}{{template "findingStyle"}}{{end}}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs><linearGradient id="flowBlue"><stop stop-color="#2563eb"/><stop offset="1" stop-color="#22c6e8"/></linearGradient>
@@ -130,14 +134,18 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <symbol id="component" viewBox="0 0 24 24"><use href="#cube" x="12" y="12"/></symbol>
 <symbol id="dependency" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
 <symbol id="dropped" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+<symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10m12-8c0 5-6 4-11 8"/></symbol>
 <symbol id="disappeared" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
 </defs></svg>
 <header><nav><div class="brand"><img src="{{logo}}" alt="AST Metrics" width="116" height="58"><span>Code review</span></div>
-<button hidden id="copy">Copy architecture summary</button></nav></header>
+</nav></header>
 <main>
-<h1>Change review</h1>
-<div class="meta"><code>{{.Since}}</code> {{.ShortSHA}} → {{if .To}}<code>{{.To}}</code> {{printf "%.8s" .TargetSHA}}{{else}}<code>Working tree</code>{{end}}<span>Dependencies against layers &nbsp; <b>{{.Before}} → {{.After}}</b></span></div>
-{{if .Watch}}<div id="views" class="views" hidden><a href="#architecture">Architecture <b>{{len .Items}}</b></a>{{if .Scores}}<a href="#complexity">Complexity</a>{{end}}<a href="#watch">Review hints <b>{{.Watch.Matches}}</b></a></div>{{end}}
+<h1>{{with .Findings}}{{.Headline}}{{else}}{{.Headline}}{{end}}</h1>
+{{if and .Findings .Cycles}}<p class="also"><a href="#architecture">{{.Headline}}</a></p>{{end}}
+{{with .Scores}}{{if .Harder}}<p class="also"><a href="#complexity">{{count .Harder "function" "functions"}} gained complexity</a></p>{{end}}{{end}}
+<div class="meta"><span class="refs"><span class="ref" title="{{.Sha}}"><svg fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#branch"/></svg>{{.BaseName}}<small>{{.ShortSHA}}</small></span><i aria-label="to">→</i>{{if .To}}<span class="ref" title="{{.TargetSHA}}"><svg fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#branch"/></svg>{{.TargetName}}<small>{{printf "%.7s" .TargetSHA}}</small></span>{{else}}<span class="ref">Working tree</span>{{end}}</span>{{if ne .Before .After}}<span class="layers">Dependencies against layers &nbsp;<b>{{.Before}} → {{.After}}</b></span>{{end}}</div>
+{{if .Watch}}<div id="views" class="views" hidden>{{with .Findings}}<a href="#findings">Findings <b>{{.Total}}</b></a>{{end}}<a href="#architecture">Architecture <b>{{len .Items}}</b></a>{{if .Scores}}<a href="#complexity">Complexity <b>{{len .Scores.Rows}}</b></a>{{end}}<a href="#watch">Review hints <b>{{.Watch.Matches}}</b></a></div>{{end}}
+{{with .Findings}}{{template "findings" .}}{{end}}
 <section id="architecture">
 {{if .Items}}
 <div class="workspace">
@@ -159,7 +167,7 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <article id="change-{{$i}}" data-group="{{.Group}}">
 <div class="intro row"><div><div class="tag">{{.Label}}</div><h2>{{.Title}}</h2></div>
 <div class="actions"><button hidden class="save">Save SVG</button><a href="#change-{{$i}}" aria-label="Link to {{.Label}} for {{.From}}">Link ↗</a></div></div>
-{{if .Commit}}<p class="evidence">Component or link changed in <code title="{{.Commit}}">{{printf "%.12s" .Commit}}</code></p>{{end}}
+{{if .Commit}}<p class="evidence commit">Changed in commit <code title="{{.Commit}}">{{printf "%.7s" .Commit}}</code></p>{{end}}
 <div class="pair">
 {{range .Diagrams}}
 <figure>
@@ -188,35 +196,20 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 </article>
 {{end}}
 </div></div>
-{{else}}<p class="empty">{{.Headline}}. No components or direct dependencies were added or removed. Changes inside a component may still affect behavior.</p>{{end}}
+{{else}}<p class="empty">{{.Headline}}. No component or dependency between components was added or removed.</p>{{end}}
 </section>
 {{with .Scores}}{{template "scores" .}}{{end}}
 {{with .Watch}}{{template "watch" .}}{{end}}
 {{if .Copies}}<details><summary>Repeated code · {{count .Copied "line" "lines"}}</summary>
 <ul>{{range .Copies}}<li><code>{{.File}}:{{.Line}}</code> matches <code>{{.In}}:{{.At}}</code> ({{count .Lines "line" "lines"}})</li>{{end}}</ul></details>{{end}}
-<details id="summary"><summary>Architecture summary in Markdown (unfiltered)</summary><textarea readonly aria-label="Markdown summary">{{.Markdown}}</textarea></details>
-<footer>Architecture arrows point to the imported component. Layers are inferred from the graph. Dynamic calls and unresolved imports may be missing. The PR summary covers architecture only.</footer>
 </main>
 <script>
 {{.Download}}
 const byId=id=>document.getElementById(id);
-const copy=byId('copy'), summary=byId('summary'), markdown=summary.querySelector('textarea');
-copy.hidden=false;
-copy.onclick=async()=>{
-  try {
-    await navigator.clipboard.writeText(markdown.value);
-    copy.textContent='Copied';
-  } catch {
-    summary.open=true;
-    markdown.focus();
-    markdown.select();
-    copy.textContent='Summary selected';
-  }
-};
 const cards=Array.from(document.querySelectorAll('article'));
 if(cards.length){
   const search=byId('search'), group=byId('group'), result=byId('result');
-  const contents=cards.map(card=>card.textContent.toLowerCase());
+  const contents=cards.map(card=>[card.querySelector('h2'),...card.querySelectorAll('code,title')].map(el=>el.textContent).join('\n').toLowerCase());
   byId('controls').hidden=false;
   for(const opt of Array.from(group.options).slice(1)){
     if(!cards.some(card=>card.dataset.group===opt.value)) opt.remove();
@@ -264,5 +257,6 @@ if(cards.length){
 linkReviewViews();
 {{.HistoryJS}}
 {{.ScoreJS}}
+{{if .Findings}}{{.FindingsJS}}{{end}}
 </script>
 </body></html>

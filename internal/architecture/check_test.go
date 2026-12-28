@@ -75,7 +75,7 @@ func TestAnUncommittedImportThatClosesACycleIsTold(t *testing.T) {
 		t.Fatalf("%+v", fixed)
 	}
 	var html strings.Builder
-	if err := fixed.WriteHTML(&html); err != nil || !strings.Contains(html.String(), "<code>HEAD</code>") || strings.Contains(html.String(), "other/local.py") {
+	if err := fixed.WriteHTML(&html); err != nil || !strings.Contains(html.String(), "</svg>HEAD<small>") || strings.Contains(html.String(), "other/local.py") {
 		t.Fatal("incorrect target", err)
 	}
 	introduced, err := CheckBetween(root, "HEAD~2", "cycle", false)
@@ -204,5 +204,99 @@ func TestTheRootHasAName(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("%q is missing from:\n%s", want, text)
 		}
+	}
+}
+
+// The base branch moves on while the change is written: what it gained or lost
+// since is not what the change did.
+func TestWhatLandedOnTheBaseIsNotBlamedOnTheBranch(t *testing.T) {
+	root := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatal(string(out))
+		}
+	}
+	git("init", "-q", "-b", "main")
+	write(t, root, "a/a.ts", "import {b} from '../b/b'; export const a = b")
+	write(t, root, "b/b.ts", "import {a} from '../a/a'; export const b = a")
+	write(t, root, "c/c.ts", "export const c = 1")
+	git("add", ".")
+	git("commit", "-qm", "base")
+	git("switch", "-qc", "feature")
+	write(t, root, "c/c.ts", "export const c = 2")
+	git("commit", "-qam", "feature")
+	git("switch", "-q", "main")
+	write(t, root, "b/b.ts", "export const b = 1")
+	git("commit", "-qam", "break the cycle")
+	git("switch", "-q", "feature")
+	change, err := Check(root, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if change.Broke() || len(change.Facts) != 0 || !change.Moved {
+		t.Fatalf("%+v", change)
+	}
+	exact, err := CheckBetween(root, "main", "feature", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exact.Cycles != 1 {
+		t.Fatalf("two named revisions are compared as they are: %+v", exact)
+	}
+}
+
+func TestTraceFollowsABranchThatMergedItsBase(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	t.Setenv("AST_METRICS_ARCHITECTURE_CACHE", "off")
+	root := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatal(string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "-b", "main")
+	write(t, root, "core/money.py", "def zero():\n    return 0\n")
+	write(t, root, "shop/cart.py", "def total():\n    return 1\n")
+	git("add", ".")
+	git("commit", "-qm", "start")
+	git("switch", "-qc", "feature")
+	write(t, root, "shop/cart.py", "from core import money\n\ndef total():\n    return money.zero()\n")
+	git("commit", "-qam", "cart uses money")
+	added := git("rev-parse", "HEAD")
+	git("switch", "-q", "main")
+	write(t, root, "docs/readme.py", "x = 1\n")
+	git("add", ".")
+	git("commit", "-qm", "unrelated")
+	git("switch", "-q", "feature")
+	git("merge", "-q", "--no-edit", "main")
+	write(t, root, "shop/tax.py", "def rate():\n    return 0\n")
+	git("add", ".")
+	git("commit", "-qm", "tax")
+
+	change, err := CheckBetween(root, git("merge-base", "main", "feature"), "feature", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := change.Trace(root); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, f := range change.Facts {
+		if f.From == "shop" && f.To == "core" {
+			found = f.Commit == added
+		}
+	}
+	if !found {
+		t.Fatalf("shop -> core not attributed to %s: %+v", added, change.Facts)
 	}
 }

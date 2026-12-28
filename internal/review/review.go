@@ -5,6 +5,7 @@ package review
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -16,7 +17,7 @@ import (
 // MethodologyVersion identifies the formulas and thresholds used to compute
 // findings. It must be bumped whenever a threshold or a formula changes, so
 // that users can distinguish a code evolution from a calculation evolution.
-const MethodologyVersion = "1.2"
+const MethodologyVersion = "1.3"
 
 type Severity string
 
@@ -47,6 +48,9 @@ type Finding struct {
 	Before     float64  `json:"before"`
 	After      float64  `json:"after"`
 	CyclePath  []string `json:"cyclePath,omitempty"`
+	// DecisionLine is the costliest branch among the lines the change wrote,
+	// 0 when none stands out.
+	DecisionLine int `json:"decisionLine,omitempty"`
 }
 
 type Summary struct {
@@ -69,9 +73,17 @@ type Result struct {
 	Improvements       []Finding `json:"improvements"`
 	Gate               string    `json:"gate"`
 	ParseErrors        []string  `json:"parseErrors,omitempty"`
+	// Unreadable counts the files the parser read before the change and no
+	// longer reads: the only parse errors the change can be held to.
+	Unreadable int `json:"-"`
 	// Footprint is what the change does to the communities of the code,
 	// nil when they could not be read.
 	Footprint *analyzer.CommunityFootprint `json:"footprint,omitempty"`
+
+	// tests are the test files of the change, and longest the longest function
+	// of each file it wrote: what orders the findings and where to start.
+	tests   map[string]bool
+	longest map[string]string
 }
 
 // Options gathers every threshold used by the review. Defaults are the
@@ -83,12 +95,18 @@ type Options struct {
 	ComplexityHigh int
 	// A complexity increase of at least this much is a high issue
 	ComplexityJumpHigh int
+	// A smaller increase than this is a low issue, whatever the function had
+	// before: the debt is not the doing of the change
+	ComplexityJumpMedium int
 	// Minimum drop of the maintainability index to report a file
 	MaintainabilityDrop float64
 	// Below this maintainability index a file is considered hard to maintain
 	MaintainabilityLow float64
 	// Below this maintainability index a file is considered critical
 	MaintainabilityCritical float64
+	// A drop of at least this much is a high issue in a file that was
+	// critical already
+	MaintainabilityDropHigh float64
 	// Minimum increase of efferent coupling to report a file
 	CouplingIncrease int
 	// Minimum complexity decrease to report an improvement
@@ -106,9 +124,11 @@ func DefaultOptions() Options {
 		ComplexityMedium:               10,
 		ComplexityHigh:                 25,
 		ComplexityJumpHigh:             10,
+		ComplexityJumpMedium:           3,
 		MaintainabilityDrop:            5,
 		MaintainabilityLow:             85,
 		MaintainabilityCritical:        65,
+		MaintainabilityDropHigh:        10,
 		CouplingIncrease:               3,
 		ImprovementComplexityDrop:      3,
 		ImprovementMaintainabilityGain: 5,
@@ -163,6 +183,8 @@ func CompareChange(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, 
 		MethodologyVersion: MethodologyVersion,
 		Regressions:        []Finding{},
 		Improvements:       []Finding{},
+		tests:              map[string]bool{},
+		longest:            map[string]string{},
 	}
 
 	baseByPath := map[string]*pb.File{}
@@ -184,12 +206,19 @@ func CompareChange(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, 
 		} else {
 			result.Summary.FilesAdded++
 		}
+		result.tests[path] = head.IsTest
+		result.longest[path] = longestFunction(head)
 
-		// A recovered syntax tree can make functions appear to have vanished
-		// or become simpler. Do not compare its metrics with the base.
-		if len(head.Errors) > 0 {
+		// A grammar lags behind its language, so an error can sit in valid
+		// code. When the base had one too, both trees were recovered the same
+		// way and compare as usual. When the change brought it, functions can
+		// seem to have vanished or become simpler: nothing is compared.
+		if len(head.Errors) > 0 && (!exists || len(base.Errors) == 0) {
 			result.ParseErrors = append(result.ParseErrors, path)
-			continue
+			if exists {
+				result.Unreadable++
+				continue
+			}
 		}
 		if !exists {
 			result.Regressions = append(result.Regressions, findingsForNewFile(head, path, written, opts)...)
@@ -208,13 +237,7 @@ func CompareChange(headFiles []*pb.File, baseFiles []*pb.File, headRoot string, 
 	}
 
 	sort.Strings(result.ParseErrors)
-	sortFindings(result.Regressions)
-	sortFindings(result.Improvements)
-	result.Summary.High = countBySeverity(result.Regressions, SeverityHigh)
-	result.Summary.Medium = countBySeverity(result.Regressions, SeverityMedium)
-	result.Summary.Low = countBySeverity(result.Regressions, SeverityLow)
-	result.Summary.Improvements = len(result.Improvements)
-
+	result.AppendFindings(nil)
 	return result
 }
 
@@ -228,8 +251,16 @@ func (r *Result) AppendFindings(findings []Finding) {
 			r.Regressions = append(r.Regressions, f)
 		}
 	}
-	sortFindings(r.Regressions)
-	sortFindings(r.Improvements)
+	for i := range r.Regressions {
+		f := &r.Regressions[i]
+		if f.Rule == "maintainability-regression" || f.Rule == "new-violation:maintainability" {
+			if name := r.longest[f.File]; name != "" {
+				f.Suggestion = "Start with " + name + ", the longest function in this file."
+			}
+		}
+	}
+	r.sortFindings(r.Regressions)
+	r.sortFindings(r.Improvements)
 	r.Summary.High = countBySeverity(r.Regressions, SeverityHigh)
 	r.Summary.Medium = countBySeverity(r.Regressions, SeverityMedium)
 	r.Summary.Low = countBySeverity(r.Regressions, SeverityLow)
@@ -317,7 +348,12 @@ func findingsForModifiedFile(head *pb.File, base *pb.File, path string, written 
 		baseCcn := cyclomaticOf(baseFn)
 		if headCcn > baseCcn && headCcn >= int32(opts.ComplexityMedium) {
 			severity := SeverityMedium
-			if headCcn >= int32(opts.ComplexityHigh) || int(headCcn-baseCcn) >= opts.ComplexityJumpHigh {
+			jump := int(headCcn - baseCcn)
+			crossed := baseCcn < int32(opts.ComplexityHigh) && headCcn >= int32(opts.ComplexityHigh)
+			switch {
+			case jump < opts.ComplexityJumpMedium:
+				severity = SeverityLow
+			case jump >= opts.ComplexityJumpHigh || crossed:
 				severity = SeverityHigh
 			}
 			regressions = append(regressions, Finding{
@@ -355,18 +391,17 @@ func findingsForModifiedFile(head *pb.File, base *pb.File, path string, written 
 		drop := baseMi - headMi
 		if drop >= opts.MaintainabilityDrop && headMi < opts.MaintainabilityLow {
 			severity := SeverityMedium
-			if headMi < opts.MaintainabilityCritical {
+			if headMi < opts.MaintainabilityCritical && (baseMi >= opts.MaintainabilityCritical || drop >= opts.MaintainabilityDropHigh) {
 				severity = SeverityHigh
 			}
 			regressions = append(regressions, Finding{
-				Kind:       KindRegression,
-				Severity:   severity,
-				Rule:       "maintainability-regression",
-				File:       path,
-				Message:    fmt.Sprintf("Maintainability index: %.0f -> %.0f (below %.0f is hard to maintain)", baseMi, headMi, opts.MaintainabilityLow),
-				Suggestion: "Refactor long or deeply nested functions and reduce responsibilities in this file",
-				Before:     baseMi,
-				After:      headMi,
+				Kind:     KindRegression,
+				Severity: severity,
+				Rule:     "maintainability-regression",
+				File:     path,
+				Message:  fmt.Sprintf("Maintainability index: %.0f -> %.0f (below %.0f is hard to maintain)", baseMi, headMi, opts.MaintainabilityLow),
+				Before:   baseMi,
+				After:    headMi,
 			})
 		}
 		if headMi-baseMi >= opts.ImprovementMaintainabilityGain && baseMi < opts.MaintainabilityLow {
@@ -589,19 +624,61 @@ func severityRank(s Severity) int {
 	return 0
 }
 
-func sortFindings(findings []Finding) {
+// weight compares findings of one severity by how much the change worsened
+// the code, 1 being what makes a high issue of each metric.
+func (f Finding) weight() float64 {
+	change := math.Abs(f.After - f.Before)
+	switch f.Rule {
+	case "architecture.cycle":
+		return math.Inf(1)
+	case "new-complex-function", "complexity-regression", "complexity-improvement",
+		"maintainability-regression", "maintainability-improvement", "coupling-regression":
+		return change / 10
+	case "bugs-regression", "bugs-improvement":
+		return change
+	}
+	return 0
+}
+
+// sortFindings puts first what the change worsened most, production code
+// before tests.
+func (r *Result) sortFindings(findings []Finding) {
 	sort.SliceStable(findings, func(i, j int) bool {
-		if severityRank(findings[i].Severity) != severityRank(findings[j].Severity) {
-			return severityRank(findings[i].Severity) > severityRank(findings[j].Severity)
+		a, b := findings[i], findings[j]
+		if severityRank(a.Severity) != severityRank(b.Severity) {
+			return severityRank(a.Severity) > severityRank(b.Severity)
 		}
-		if findings[i].File != findings[j].File {
-			return findings[i].File < findings[j].File
+		if r.tests[a.File] != r.tests[b.File] {
+			return r.tests[b.File]
 		}
-		if findings[i].Subject != findings[j].Subject {
-			return findings[i].Subject < findings[j].Subject
+		if a.weight() != b.weight() {
+			return a.weight() > b.weight()
 		}
-		return findings[i].Rule < findings[j].Rule
+		if a.File != b.File {
+			return a.File < b.File
+		}
+		if a.Subject != b.Subject {
+			return a.Subject < b.Subject
+		}
+		return a.Rule < b.Rule
 	})
+}
+
+// longestFunction names the longest function of a file, with its place, and
+// nothing when all are short.
+func longestFunction(file *pb.File) string {
+	best, size, line := "", 0, 0
+	for key, fn := range collectFunctions(file) {
+		lines := endLineOf(fn) - lineOf(fn) + 1
+		if lineOf(fn) > 0 && (lines > size || lines == size && lineOf(fn) < line) {
+			best, size, line = key, lines, lineOf(fn)
+		}
+	}
+	// Splitting a short function would not lift the index of its file.
+	if size < 40 {
+		return ""
+	}
+	return fmt.Sprintf("%s (line %d, %d lines)", best, line, size)
 }
 
 func countBySeverity(findings []Finding, s Severity) int {
