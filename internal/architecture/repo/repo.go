@@ -65,7 +65,7 @@ func (r *Repo) Git_(args ...string) (string, error) { return run(r.Root, nil, ar
 
 // Resolve turns a ref into a commit sha.
 func (r *Repo) Resolve(ref string) (string, error) {
-	out, err := run(r.Root, nil, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	out, err := run(r.Root, nil, "rev-parse", "--verify", "--quiet", "--end-of-options", ref+"^{commit}")
 	if err != nil {
 		return "", fmt.Errorf("unknown revision %q", ref)
 	}

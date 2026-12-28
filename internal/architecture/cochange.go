@@ -44,9 +44,13 @@ type observation struct {
 // Use the resolved base commit, not HEAD. The PR must not train its own hints.
 // Restrict suggestions to analyzed files present on both sides. A deleted or
 // renamed path is not a request to recreate the old file.
-func reviewHistory(r *repo.Repo, sha string, base, head *codegraph.Graph) *historyReview {
+func reviewHistory(r *repo.Repo, sha, target string, base, head *codegraph.Graph) *historyReview {
 	unavailable := &historyReview{Message: "Could not read the Git history. Check the local checkout and try again."}
-	diff, err := r.Git_("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", sha, "--")
+	revisions := sha
+	if target != "" {
+		revisions += ".." + target
+	}
+	diff, err := r.Git_("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", revisions, "--")
 	if err != nil {
 		return unavailable
 	}

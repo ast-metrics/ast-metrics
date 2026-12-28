@@ -136,7 +136,7 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <button hidden id="copy">Copy architecture summary</button></nav></header>
 <main>
 <h1>Change review</h1>
-<div class="meta"><code>{{.Since}}</code> {{.ShortSHA}} → <code>Working tree</code><span>Dependencies against layers &nbsp; <b>{{.Before}} → {{.After}}</b></span></div>
+<div class="meta"><code>{{.Since}}</code> {{.ShortSHA}} → {{if .To}}<code>{{.To}}</code> {{printf "%.8s" .TargetSHA}}{{else}}<code>Working tree</code>{{end}}<span>Dependencies against layers &nbsp; <b>{{.Before}} → {{.After}}</b></span></div>
 {{if .Watch}}<div id="views" class="views" hidden><a href="#architecture">Architecture <b>{{len .Items}}</b></a>{{if .Scores}}<a href="#complexity">Complexity</a>{{end}}<a href="#watch">Review hints <b>{{.Watch.Matches}}</b></a></div>{{end}}
 <section id="architecture">
 {{if .Items}}
@@ -159,6 +159,7 @@ input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{fle
 <article id="change-{{$i}}" data-group="{{.Group}}">
 <div class="intro row"><div><div class="tag">{{.Label}}</div><h2>{{.Title}}</h2></div>
 <div class="actions"><button hidden class="save">Save SVG</button><a href="#change-{{$i}}" aria-label="Link to {{.Label}} for {{.From}}">Link ↗</a></div></div>
+{{if .Commit}}<p class="evidence">Component or link changed in <code title="{{.Commit}}">{{printf "%.12s" .Commit}}</code></p>{{end}}
 <div class="pair">
 {{range .Diagrams}}
 <figure>

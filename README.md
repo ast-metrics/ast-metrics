@@ -119,6 +119,18 @@ The cache lives in `ast-metrics-review` under the Git common directory (usually 
 <i>The dependency graph: hubs, natural communities and circular dependencies at a glance.</i>
 </p>
 
+## Choose where to refactor first
+
+```bash
+ast-metrics plan
+ast-metrics plan --limit 5 -o plan.md
+ast-metrics plan --format json
+```
+
+The default shortlist includes up to three suggestions. Start with the highlighted branch or the import inside a cycle. Run `ast-metrics impact <file>` to find tests before editing.
+
+Candidates have a function with cognitive complexity ≥ 5 or cyclomatic complexity ≥ 6, or an import inside a component cycle. Each cyclic group gets one suggestion. Scores favor complex code that changes frequently, has many importers, lacks visible direct test imports or relies heavily on one author. The report explains the weights. Import links can be package-wide in Go and cannot establish coverage. History uses non-merge commits from the last year when available. Effort is a relative estimate, independent of the priority score.
+
 ## Trace the impact of a change
 
 See the [language examples and limits](docs/impact-languages.md) for how tests are selected.
@@ -219,6 +231,17 @@ of ten edits. In **Complexity**, expand `shippingFee` to see which nested
 condition adds three points. Use the generated `shop` directory to inspect
 the commits or edit the files and run the comparison again.
 
+### Compare two commits
+
+```bash
+ast-metrics arch --since main --to HEAD -o changes.html
+ast-metrics arch --since v1 --to v2 --format json
+```
+
+These comparisons use the exact endpoints, excluding local edits and untracked files. Use `--since main` alone to include the working tree.
+
+To locate the commit that added or removed each link, use `ast-metrics arch --since HEAD~5 --to HEAD --trace -o changes.html`. This replays each first-parent commit and can take time on large ranges. Merges are attributed to the merge commit. The last matching link transition may predate the completion of a cycle. When component boundaries change, some links may have no match.
+
 ### Show the architecture change in a pull request
 
 ```bash
@@ -299,6 +322,8 @@ AI coding agents read code linearly. Running as an [MCP server](https://modelcon
 ```bash
 ast-metrics mcp .
 ```
+
+Before editing, ask the agent to call `get_change_impact` with `{"file":"src/store.go"}` to find dependent files and suggested tests. After editing, omit the file to inspect the current diff, or pass `{"base":"main","limit":5}`. Each section reports how many results were omitted. The tool reads the project and never runs tests.
 
 An agent writes faster than anyone reviews, and a cycle between two modules takes one import. After a change, one command says what it did to the architecture, in about a second:
 

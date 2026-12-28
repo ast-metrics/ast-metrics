@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ast-metrics/ast-metrics/codegraph"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/complexity"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/render"
@@ -20,8 +21,10 @@ type Change struct {
 	Scores *complexity.Report `json:"-"`
 	Watch  *historyReview     `json:"-"`
 	// Since is the revision the code is compared with, and Sha its commit.
-	Since string `json:"since"`
-	Sha   string `json:"sha"`
+	Since     string `json:"since"`
+	To        string `json:"to,omitempty"`
+	TargetSHA string `json:"targetSha,omitempty"`
+	Sha       string `json:"sha"`
 	// Before and After count the dependencies that run against the layers.
 	Before int `json:"againstBefore"`
 	After  int `json:"againstAfter"`
@@ -41,15 +44,16 @@ type Change struct {
 // revision: HEAD when none is named, which tells what the uncommitted work
 // does.
 func Check(path, since string) (*Change, error) {
-	return check(path, since, false)
+	return CheckBetween(path, since, "", false)
 }
 
 // CheckForReport adds advisory file history without slowing down CI checks.
 func CheckForReport(path, since string) (*Change, error) {
-	return check(path, since, true)
+	return CheckBetween(path, since, "", true)
 }
 
-func check(path, since string, withHistory bool) (*Change, error) {
+// CheckBetween compares exact revisions. An empty target selects local files.
+func CheckBetween(path, since, to string, withHistory bool) (*Change, error) {
 	r, err := repo.Open(path)
 	if err != nil {
 		return nil, err
@@ -64,11 +68,23 @@ func check(path, since string, withHistory bool) (*Change, error) {
 	if err != nil {
 		return nil, err
 	}
+	target := ""
+	if to != "" {
+		target, err = r.Resolve(to)
+		if err != nil {
+			return nil, err
+		}
+	}
 	before, err := r.At(sha, "check")
 	if err != nil {
 		return nil, err
 	}
-	after, err := r.Tree()
+	var after *codegraph.Graph
+	if target == "" {
+		after, err = r.Tree()
+	} else {
+		after, err = r.At(target, "target")
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +96,7 @@ func check(path, since string, withHistory bool) (*Change, error) {
 		view := m.Map("", budget)
 		return len(render.Against(view, view.Layers()))
 	}
-	change := &Change{Since: since, Sha: sha, Before: against(base), After: against(head)}
+	change := &Change{Since: since, To: to, TargetSHA: target, Sha: sha, Before: against(base), After: against(head)}
 	for _, fact := range arch.Diff(base, head) {
 		// What happens between the files of one directory is the inside of
 		// a component, not the shape of the project.
@@ -104,14 +120,20 @@ func check(path, since string, withHistory bool) (*Change, error) {
 	default:
 		change.Verdict = "The architecture changed, and no cycle was added."
 	}
-	if written := added(r, sha); len(written) > 0 {
-		head.ReadCopies(func(path string) []byte {
-			content, err := os.ReadFile(filepath.Join(r.Root, filepath.FromSlash(path)))
-			if err != nil {
-				return nil
+	if written := added(r, sha, target); len(written) > 0 {
+		if target != "" {
+			if err := readCommittedCopies(r, head, target); err != nil {
+				return nil, err
 			}
-			return content
-		})
+		} else {
+			head.ReadCopies(func(path string) []byte {
+				content, err := os.ReadFile(filepath.Join(r.Root, filepath.FromSlash(path)))
+				if err != nil {
+					return nil
+				}
+				return content
+			})
+		}
 		change.Copies = head.Pasted(func(path string, line int) bool {
 			spans, whole := written[path]
 			if whole && spans == nil {
@@ -132,8 +154,8 @@ func check(path, since string, withHistory bool) (*Change, error) {
 		}
 	}
 	if withHistory {
-		change.Scores = complexity.Compare(r, sha, before, after)
-		change.Watch = reviewHistory(r, sha, before, after)
+		change.Scores = complexity.Compare(r, sha, target, before, after)
+		change.Watch = reviewHistory(r, sha, target, before, after)
 	}
 	return change, nil
 }
@@ -160,9 +182,11 @@ func spelled(f arch.Fact) arch.Fact {
 // added reads the lines the working tree holds that a revision did not:
 // per file, the spans of lines written since, first and last included. A
 // file that did not exist is there with no span: all of it is new.
-func added(r *repo.Repo, sha string) map[string][][2]int {
+func added(r *repo.Repo, sha, target string) map[string][][2]int {
 	written := map[string][][2]int{}
-	if out, err := r.Git_("ls-files", "-z", "--others", "--exclude-standard"); err == nil {
+	if target != "" {
+		sha += ".." + target
+	} else if out, err := r.Git_("ls-files", "-z", "--others", "--exclude-standard"); err == nil {
 		for _, name := range strings.Split(out, "\x00") {
 			if name != "" {
 				written[name] = nil
@@ -228,7 +252,11 @@ func (c *Change) Broke() bool { return c.Cycles > 0 || c.After > c.Before }
 // Text writes the change for a terminal or for an agent to read.
 func (c *Change) Text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Architecture since %s\n  %s\n", c.Since, c.Verdict)
+	if c.To != "" {
+		fmt.Fprintf(&b, "Architecture from %s to %s (%s)\n  %s\n", c.Since, c.To, c.TargetSHA[:min(8, len(c.TargetSHA))], c.Verdict)
+	} else {
+		fmt.Fprintf(&b, "Architecture since %s\n  %s\n", c.Since, c.Verdict)
+	}
 	if c.Before != c.After || c.After > 0 {
 		fmt.Fprintf(&b, "  Dependencies against the layers: %d before, %d now.\n", c.Before, c.After)
 	}
@@ -256,6 +284,9 @@ func (c *Change) Text() string {
 			fmt.Fprintf(&b, "\n  − %s no longer depends on %s%s\n", f.From, f.To, where)
 		case arch.Disappeared:
 			fmt.Fprintf(&b, "\n  − %s is gone%s\n", f.From, where)
+		}
+		if f.Commit != "" {
+			fmt.Fprintf(&b, "      Component or link changed in %.12s\n", f.Commit)
 		}
 		for _, s := range f.Samples {
 			fmt.Fprintf(&b, "      %s imports %s\n", s[0], s[1])
@@ -289,4 +320,28 @@ func listed(items []string, max int) string {
 		return items[0]
 	}
 	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
+}
+
+// ReadCopies visits files in model order. Fetch bounded batches so we never
+// need a second checkout or a full repository of source buffers in memory.
+func readCommittedCopies(r *repo.Repo, m *arch.Model, target string) error {
+	var readErr error
+	next := 0
+	batch := map[string][]byte{}
+	m.ReadCopies(func(name string) []byte {
+		if readErr != nil {
+			return nil
+		}
+		if len(batch) == 0 {
+			var paths []string
+			for end := min(next+128, len(m.Files)); next < end; next++ {
+				paths = append(paths, m.Files[next].Path)
+			}
+			readErr = r.ReadBlobs(target, paths, func(path string, data []byte) { batch[path] = data })
+		}
+		data := batch[name]
+		delete(batch, name)
+		return data
+	})
+	return readErr
 }
