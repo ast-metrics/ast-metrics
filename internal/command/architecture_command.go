@@ -44,11 +44,23 @@ func (c *ArchitectureCommand) render() error {
 		return err
 	}
 	if c.Since != "" {
-		change, err := architecture.Check(c.Path, c.Since)
+		check := architecture.Check
+		if c.Format == "html" {
+			check = architecture.CheckForReport
+		}
+		change, err := check(c.Path, c.Since)
 		if err != nil {
 			return err
 		}
-		if c.Format == "json" {
+		if c.Format == "html" {
+			if err := change.WriteHTML(c.out); err != nil {
+				return err
+			}
+		} else if c.Format == "markdown" {
+			if _, err := io.WriteString(c.out, change.Markdown()); err != nil {
+				return err
+			}
+		} else if c.Format == "json" {
 			if err := c.json(change); err != nil {
 				return err
 			}

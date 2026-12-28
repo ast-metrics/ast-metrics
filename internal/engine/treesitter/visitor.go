@@ -11,12 +11,16 @@ import (
 )
 
 type Visitor struct {
+	// CognitiveSteps is optional. Supplying an empty map collects the location
+	// and cost of each decision without keeping the tree or the source alive.
+	CognitiveSteps map[*pb.StmtFunction][]CognitiveStep
 	// structureOnly is StructureOnly as it was when the visit began.
-	structureOnly bool
-	ad            LangAdapter
-	file          *pb.File
-	ns            *pb.StmtNamespace
-	lines         []string
+	structureOnly  bool
+	requireMetrics bool
+	ad             LangAdapter
+	file           *pb.File
+	ns             *pb.StmtNamespace
+	lines          []string
 	// joined is the source rebuilt from lines. The adapters that extract
 	// operators, operands or method calls from the source text are called once
 	// per scope and all need it, so it is built once: building it per scope
@@ -397,12 +401,19 @@ func (v *Visitor) prepareFile(node *sitter.Node) {
 		v.file.IsTest = classifier.IsTestSource(node)
 	}
 	v.logicalLines = make([]bool, len(v.lines))
-	v.structureOnly = StructureOnly.Load()
+	v.structureOnly = !v.requireMetrics && StructureOnly.Load()
 	if !v.structureOnly {
 		v.collectLogicalLines(node)
 		v.indexLogicalLines()
 		v.collectDecisions(node, v.file.Stmts)
 	}
+}
+
+// VisitWithMetrics requests scores on a fresh visitor even if a concurrent
+// graph scan has enabled structure-only parsing. It never mutates global state.
+func (v *Visitor) VisitWithMetrics(root *sitter.Node) {
+	v.requireMetrics = true
+	v.Visit(root)
 }
 
 func (v *Visitor) Visit(node *sitter.Node) {
@@ -549,7 +560,7 @@ func (v *Visitor) Visit(node *sitter.Node) {
 		nodeEnd := int(node.EndPosition().Row) + 1
 		fn.LinesOfCode = v.linesOfCodeIn(nodeStart, nodeEnd)
 		if !v.structureOnly {
-			cognitive := v.cognitiveComplexity(node)
+			cognitive := v.cognitiveComplexity(node, fn)
 			fn.CognitiveComplexity = &cognitive
 		}
 

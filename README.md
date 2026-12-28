@@ -202,6 +202,72 @@ The file extension selects the format. Use `--format svg` or
 map uses the working tree. For a comparison, use
 `ast-metrics arch --since main --output changes.json`.
 
+### Try an interactive review in a sandbox
+
+From this checkout, create a small TypeScript and Python shop with ten Git
+edits and one pending change. The demo uses a new local directory. It does
+not need a GitHub account or network access once the CLI is built.
+
+```bash
+go build -o ./ast-metrics ./cmd/ast-metrics
+python3 scripts/demo-review.py ./ast-metrics ../ast-metrics-demo
+```
+
+Open the printed URL. Select **New cycle** and follow **Review hints** beside
+`payments/pay.ts`. Check why the untouched payment test is suggested in eight
+of ten edits. In **Complexity**, expand `shippingFee` to see which nested
+condition adds three points. Use the generated `shop` directory to inspect
+the commits or edit the files and run the comparison again.
+
+### Show the architecture change in a pull request
+
+```bash
+ast-metrics arch --since main -o changes.md
+ast-metrics arch --since main -o changes.html
+```
+
+Paste the Markdown into your PR. It lists up to eight changes, with new cycles
+first, the path back to the caller and example imports. Compare with the
+working tree, including uncommitted edits. Use the actual base ref in CI.
+With `--strict`, the file is written even when the architecture check fails.
+The command does not post anything.
+
+Open the HTML file offline to filter by component, file or change type.
+Select a change to compare the same components before and after the edit.
+A solid highlighted arrow marks an added import. A dashed one marks a removal.
+**Save SVG** downloads the selected comparison as a standalone diagram.
+Check component names and file paths before sharing it.
+Use **Copy architecture summary** to copy the same Markdown as the CLI. A link to a
+change works for anyone with access to the same report file.
+
+### What got harder to follow?
+
+Open **Complexity** in the HTML comparison. Switch between cognitive complexity
+(nesting and control flow) and cyclomatic complexity (decision paths). Select
+**Increased** or **Decreased** to review existing functions first. The chart
+compares functions by file, class and name. New and removed functions are
+listed separately. A rename or move may produce one of each. Ambiguous names
+and unreadable or invalid files are reported separately. Use **Explain score**
+to see the line numbers and points behind each total. **Link to this score**
+restores the selected function and metric within the same HTML file.
+**Copy explanation** copies a Markdown note for that function only.
+
+### Which files usually change together?
+
+Open **Review hints** in the HTML comparison. Select a changed file to see
+untouched files often edited alongside it. Each percentage uses the selected
+file’s history as its denominator. Select a commit to copy a local
+`git show --stat` command. Nothing is run by the report. **Copy review hint** copies the selected pair,
+its frequency and up to three recent example commits.
+
+The report samples up to 300 non-merge commits with a parent, starting at
+the base revision. It ignores whitespace-only edits and commits touching
+more than 30 files. A pair must change together at least three times and
+in at least half the changes to the selected file. Only analyzed paths
+present on both sides qualify. Renames and shallow history can hide matches.
+These hints never affect `--strict` or the PR summary. The HTML includes
+repository paths and abbreviated commit IDs. Check them before sharing.
+
 ## Lint your architecture
 
 ```bash

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Headline}} · Architecture changes · AST Metrics</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#0f172a;--muted:#475569;--line:#e2e8f0;--accent:#2563eb;--soft:#eff6ff}
+body{margin:0;background:radial-gradient(1200px 500px at 12% -8%,#eef4ff,transparent 60%),radial-gradient(900px 420px at 92% 4%,#f4f1ff,transparent 55%),#f6f8fb;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
+main,nav{width:min(1360px,93%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,.brand,.controls,.row,.actions,.meta,.legend,.tag,.switch,.evidence,.rail a,button{display:flex;align-items:center;gap:10px}
+nav,.row{justify-content:space-between}
+nav{height:74px}
+.brand img{max-width:31vw;height:auto}.brand{font-size:19px;letter-spacing:-.7px;font-weight:760}
+.brand span{border-left:1px solid var(--line);padding-left:18px;margin-left:10px;color:var(--muted);font-size:14px;letter-spacing:0;font-weight:500}
+svg{display:block;flex-shrink:0}
+main{padding:34px 0 56px}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(28px,3vw,39px);line-height:1.2;letter-spacing:-.05em}
+h2{font-size:clamp(18px,2vw,24px);letter-spacing:-.04em;line-height:1.25}
+.meta,.legend{flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.meta{margin:10px 0 26px}
+code,.mono{font:500 .93em/1.5 "JetBrains Mono",ui-monospace,'SFMono-Regular',Consolas,monospace}
+.meta code{color:#334155;background:#e2e8f0;border-radius:6px;padding:3px 8px}
+.meta span{margin-left:auto}
+button,input,select{font:inherit;font-size:14px;color:inherit;background:white;border-radius:10px;border:1px solid var(--line);padding:10px 14px;min-width:0;max-width:100%}
+button,select,summary{cursor:pointer}
+button{font-weight:620;justify-content:center}
+button:hover,select:hover{border-color:var(--accent)}
+#copy{color:white;background:linear-gradient(115deg,#0369a1,#4338ca);border:0;box-shadow:0 2px 4px #3923ac25}
+#copy:hover{background:#1e40af}
+.workspace{display:grid;grid-template-columns:clamp(242px,22vw,310px) minmax(0,1fr);gap:24px;align-items:start}
+.rail{display:none;min-width:0}
+.ready .rail{display:block}
+.controls{flex-wrap:wrap;gap:8px;margin-bottom:16px}
+input,select{width:100%}
+input{padding-left:37px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23757792' stroke-width='2' fill='none'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E") 12px center/17px no-repeat}
+output,.eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:720;color:var(--muted)}
+.rail a{padding:15px;background:white;border:1px solid var(--line);border-radius:13px;color:inherit;text-decoration:none;margin-top:10px;gap:13px}
+.rail a:hover{border-color:#93c5fd}
+.rail a[aria-current]{background:#eff6ff;border-color:#3b82f6;box-shadow:0 0 0 1px #3b82f6}
+.rail a>span{min-width:0}
+.rail a small{display:block;color:#475569;margin-top:4px;font-size:12px}
+.rail a b{font-size:14px}
+.rail a:after{content:"›";margin-left:auto;color:#999bb5;font-size:20px}
+.rail a[aria-current]:after{color:var(--accent)}
+[data-group=risk]{--tone:#c83251;--fill:#ffe9ed}
+[data-group=resolved]{--tone:#007b5d;--fill:#dcf7ed}
+[data-group=added]{--tone:#1d4ed8;--fill:#dbeafe}
+[data-group=removed]{--tone:#995005;--fill:#fff0d6}
+.tag,.symbol{background:var(--fill);color:var(--tone)}
+.symbol{border-radius:10px;padding:8px;width:36px;height:36px}
+.tag{width:fit-content;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;gap:6px;margin-bottom:10px}
+article,details,.empty{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 5px 18px #2c315006;overflow:hidden}
+article{margin-bottom:20px;scroll-margin:20px}
+article:target{border-color:#93c5fd}
+.intro,.info{padding:23px 26px}
+.intro a{font-size:13px;color:var(--accent);text-decoration:none;font-weight:620;flex-shrink:0}
+.save{font-size:13px;padding:7px 12px;color:#334155;white-space:nowrap}
+.related{display:inline-block;margin:3px 8px 0 0;color:#0369a1;font-size:12px;font-weight:600;text-decoration:none}
+.related:hover{text-decoration:underline}
+.origin .related{color:white;margin-top:8px}
+.share-evidence{display:inline-flex;font-size:13px;color:#075985;padding:8px 12px;margin:12px 0 0;background:#f0f9ff}
+.score-reasons a{margin-right:16px}
+.intro a:hover{text-decoration:underline}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid var(--line)}
+figure{background:radial-gradient(#dcdfee .85px,transparent 1px) 0 0/16px 16px,#fafbfe;min-width:0}
+figure+figure{border-left:1px solid var(--line);background-color:#f0f9ff}
+figcaption{padding:19px 21px 0;font-size:12px;color:var(--muted)}
+figcaption strong{font-size:14px;color:var(--ink)}
+figure+figure figcaption span{color:var(--tone);font-weight:650}
+@media(prefers-reduced-motion:no-preference){
+  .ready article:not([hidden]) .line.risk,.ready article:not([hidden]) .line.added{animation:trace .52s ease-out both}
+  @keyframes trace{from{stroke-dasharray:0 1800}to{stroke-dasharray:1800 1800}}
+}
+.diagram{width:100%;margin:auto;max-width:560px;overflow:visible}
+</style><style id="diagram-style">
+.node{fill:white;stroke:#cbd5e1;stroke-width:1.4;filter:drop-shadow(0 3px 4px #26244812)}
+.diagram text{font:600 15px ui-monospace,monospace;fill:var(--ink)}
+.diagram .file{font-size:13px}
+.diagram .empty-label{font:500 15px system-ui;fill:var(--muted)}
+.line{fill:none;stroke-width:2.6;stroke:#64748b;marker-end:url(#steady)}
+.line.risk{stroke:#e13f60;marker-end:url(#risk)}
+.line.added{stroke:var(--accent);marker-end:url(#added)}
+.line.removed{stroke:#008765;marker-end:url(#removed);stroke-dasharray:35 30}
+.line:not(.steady){stroke-width:3.4}
+.diagram .caption{font:700 12px system-ui;fill:var(--tone)}
+</style><style>
+.legend{padding:13px 24px;border-bottom:1px solid var(--line);gap:18px;font-size:12px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:19px;border-top:2px solid #64748b}
+.legend span:last-child i{border-color:var(--tone)}
+[data-group=resolved] .legend span:last-child i{border-top-style:dashed}
+.evidence{margin-top:9px;gap:12px;flex-wrap:wrap}
+.evidence code{background:#f1f5f9;border-radius:7px;padding:6px 10px}
+.hint{margin-top:18px;border-radius:11px;padding:15px 18px;background:#f0f9ff;color:#075985;font-size:14px}
+.hint strong{display:block;font-size:12px;margin-bottom:3px}
+.info p:not(.hint){margin-top:10px}
+details,.empty{padding:18px 24px;margin-bottom:18px}
+details{border-radius:12px;color:#334155;font-size:14px}
+textarea{width:100%;min-height:210px;margin-top:12px}
+footer{color:var(--muted);font-size:12px}
+[hidden]{display:none!important}
+body:not(.ready) .workspace{display:block}
+@media(max-width:1100px){
+.workspace{display:block}.controls{flex-wrap:nowrap;margin-bottom:8px}select{max-width:40%}
+#list{display:flex;gap:10px;overflow:auto;padding:2px 2px 15px}.rail a{min-width:220px;flex:1;margin:0;padding:10px}.rail a small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+output{display:block;margin-bottom:7px}.meta{margin-bottom:18px}}
+@media(max-width:720px){
+.brand span,.meta span{display:none}nav{height:62px}#copy{font-size:12px;padding:10px;max-width:56%}
+main{padding-top:22px}.brand{font-size:16px;gap:6px}.meta{gap:6px;font-size:12px}
+.pair{display:block}figure+figure{border-left:0;border-top:1px solid var(--line)}
+.diagram{max-width:360px}.intro,.info{padding:17px}
+figcaption{padding:12px 16px 0}.legend{padding:10px 14px}
+.rail a{min-width:182px;gap:7px}.rail a:after{display:none}.symbol{width:31px;height:31px;padding:6px}
+input,select{font-size:16px;padding-right:6px}.intro a{font-size:12px}.intro{flex-wrap:wrap}.actions{gap:16px}.save{padding:5px 10px}
+}
+@media print{.workspace{display:block}.rail,#copy,.intro a,details,header{display:none!important}article[hidden]{display:block!important}article{break-inside:avoid}.pair{display:grid}}
+</style>
+{{template "watchStyle"}}{{template "scoreStyle"}}
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs><linearGradient id="flowBlue"><stop stop-color="#2563eb"/><stop offset="1" stop-color="#22c6e8"/></linearGradient>
+<marker id="steady" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#64748b"/></marker>
+<marker id="risk" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#e13f60"/></marker>
+<marker id="added" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#2563eb"/></marker>
+<marker id="removed" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#008765"/></marker>
+<g id="cube" fill="none" stroke="#2563eb" stroke-linejoin="round" stroke-width="1.7"><path d="m0 -10 9 5v10l-9 5-9-5v-10zM-9-5l9 5 9-5M0 0v10"/></g>
+<symbol id="cycle" viewBox="0 0 24 24"><path d="M20 9a8 8 0 0 0-14-2l-2 2m0-5v5h5M4 15a8 8 0 0 0 14 2l2-2m0 5v-5h-5"/></symbol>
+<symbol id="untangled" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+<symbol id="component" viewBox="0 0 24 24"><use href="#cube" x="12" y="12"/></symbol>
+<symbol id="dependency" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="dropped" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+<symbol id="disappeared" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+</defs></svg>
+<header><nav><div class="brand"><img src="{{logo}}" alt="AST Metrics" width="116" height="58"><span>Code review</span></div>
+<button hidden id="copy">Copy architecture summary</button></nav></header>
+<main>
+<h1>Change review</h1>
+<div class="meta"><code>{{.Since}}</code> {{.ShortSHA}} → <code>Working tree</code><span>Dependencies against layers &nbsp; <b>{{.Before}} → {{.After}}</b></span></div>
+{{if .Watch}}<div id="views" class="views" hidden><a href="#architecture">Architecture <b>{{len .Items}}</b></a>{{if .Scores}}<a href="#complexity">Complexity</a>{{end}}<a href="#watch">Review hints <b>{{.Watch.Matches}}</b></a></div>{{end}}
+<section id="architecture">
+{{if .Items}}
+<div class="workspace">
+<aside class="rail">
+<div id="controls" class="controls" hidden>
+<input id="search" type="search" aria-label="Search components and files" placeholder="Search changes">
+<select id="group" aria-label="Filter changes"><option value="">All changes</option>
+<option value="risk">New cycles</option><option value="added">Other additions</option>
+<option value="resolved">Dependencies removed</option><option value="removed">Components removed</option></select>
+</div>
+<output id="result" aria-live="polite"></output>
+<div id="list">{{range $i,$item:=.Items}}
+<a href="#change-{{$i}}" data-group="{{.Group}}"><svg class="symbol" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#{{.Kind}}"/></svg>
+<span><b>{{.Label}}</b><small>{{.From}}{{if .To}} → {{.To}}{{end}}</small></span></a>
+{{end}}</div>
+</aside>
+<div>
+{{range $i,$item:=.Items}}
+<article id="change-{{$i}}" data-group="{{.Group}}">
+<div class="intro row"><div><div class="tag">{{.Label}}</div><h2>{{.Title}}</h2></div>
+<div class="actions"><button hidden class="save">Save SVG</button><a href="#change-{{$i}}" aria-label="Link to {{.Label}} for {{.From}}">Link ↗</a></div></div>
+<div class="pair">
+{{range .Diagrams}}
+<figure>
+<figcaption class="row"><strong>{{.Stage}}</strong><span>{{.Caption}}</span></figcaption>
+<svg class="diagram" viewBox="0 0 450 {{.Height}}" role="img" aria-label="{{.Stage}}{{if .Caption}} · {{.Caption}}{{end}}">
+{{range .Links}}<path pathLength="1800" class="line {{.State}}" d="{{.Path}}"/>{{end}}
+{{if .Badge}}<g transform="translate(225 {{.BadgeY}})"><rect x="-43" y="-13" width="86" height="26" rx="13" fill="var(--fill)" stroke="var(--tone)"/><text class="caption" text-anchor="middle" y="4">{{.Badge}}</text></g>{{end}}
+{{range .Nodes}}<g transform="translate({{.X}} {{.Y}})"><title>{{.Name}}</title><rect class="node" x="-81" y="-25" width="162" height="50" rx="12"/><use href="#cube" x="-60"/><text x="12" y="5" text-anchor="middle">{{.Short}}</text></g>{{end}}
+{{if .Empty}}<rect x="113" y="100" width="224" height="78" rx="14" fill="#f1f5f9" stroke="#b3b7cd" stroke-width="1.5" stroke-dasharray="6 4"/><text x="225" y="144" class="empty-label" text-anchor="middle">{{.Empty}}</text>{{end}}
+{{range $j,$file:=.Files}}<g transform="translate(0 {{fileY $j}})"><title>{{$file}}</title><path d="M75 -10h11l5 5V9H75zM85 -10v6h6" fill="none" stroke="#0284c7" stroke-width="1.5"/><text x="103" y="4" class="file">{{fileLabel $file}}</text></g>{{end}}
+</svg>
+</figure>
+{{end}}
+</div>
+{{if .To}}<div class="legend"><span><i></i>Existing import</span><span><i></i>{{if eq .Group "resolved"}}Removed import{{else}}New import{{end}}</span></div>{{end}}
+<div class="info">
+{{if .Samples}}<div class="eyebrow">{{if eq .Group "resolved"}}Before{{else}}Now{{end}} · {{count .Imports "import" "imports"}}</div>
+{{range .Samples}}<div class="evidence"><code>{{index . 0}}</code> → <code>{{index . 1}}</code></div>{{end}}{{end}}
+{{if .ReturnSteps}}<p>Return path {{if eq .Kind "untangled"}}before the change {{end}} &nbsp;<code>{{.To}}</code>{{range .ReturnSteps}} → <code>{{.To}}</code>{{end}}</p>{{else if .Path}}<p>Return path &nbsp;{{range $j,$name:=.Path}}{{if $j}} → {{end}}<code>{{$name}}</code>{{end}}</p>{{end}}
+{{if .Hint}}<p class="hint">{{if eq .Group "risk"}}<strong>How to break the cycle</strong>{{end}}{{.Hint}}</p>{{end}}
+{{if .FileExamples}}<div class="eyebrow">Files · {{.Files}}</div>{{range .FileExamples}}<div class="evidence"><code>{{.}}</code></div>{{end}}{{end}}
+{{if .Spread}}<p>New indirect dependents</p><ul>{{range .Spread}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+{{if .Uses}}<p>Uses</p><ul>{{range .Uses}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+{{if .UsedBy}}<p>Used by</p><ul>{{range .UsedBy}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+</div>
+</article>
+{{end}}
+</div></div>
+{{else}}<p class="empty">{{.Headline}}. No components or direct dependencies were added or removed. Changes inside a component may still affect behavior.</p>{{end}}
+</section>
+{{with .Scores}}{{template "scores" .}}{{end}}
+{{with .Watch}}{{template "watch" .}}{{end}}
+{{if .Copies}}<details><summary>Repeated code · {{count .Copied "line" "lines"}}</summary>
+<ul>{{range .Copies}}<li><code>{{.File}}:{{.Line}}</code> matches <code>{{.In}}:{{.At}}</code> ({{count .Lines "line" "lines"}})</li>{{end}}</ul></details>{{end}}
+<details id="summary"><summary>Architecture summary in Markdown (unfiltered)</summary><textarea readonly aria-label="Markdown summary">{{.Markdown}}</textarea></details>
+<footer>Architecture arrows point to the imported component. Layers are inferred from the graph. Dynamic calls and unresolved imports may be missing. The PR summary covers architecture only.</footer>
+</main>
+<script>
+{{.Download}}
+const byId=id=>document.getElementById(id);
+const copy=byId('copy'), summary=byId('summary'), markdown=summary.querySelector('textarea');
+copy.hidden=false;
+copy.onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText(markdown.value);
+    copy.textContent='Copied';
+  } catch {
+    summary.open=true;
+    markdown.focus();
+    markdown.select();
+    copy.textContent='Summary selected';
+  }
+};
+const cards=Array.from(document.querySelectorAll('article'));
+if(cards.length){
+  const search=byId('search'), group=byId('group'), result=byId('result');
+  const contents=cards.map(card=>card.textContent.toLowerCase());
+  byId('controls').hidden=false;
+  for(const opt of Array.from(group.options).slice(1)){
+    if(!cards.some(card=>card.dataset.group===opt.value)) opt.remove();
+  }
+  group.hidden=group.options.length<3;
+  cards.forEach(card=>{
+    const button=card.querySelector('.save');
+    button.hidden=false;
+    button.onclick=()=>saveComparison(card);
+  });
+  const links=Array.from(document.querySelectorAll('#list a'));
+  document.body.classList.add('ready');
+  function filter(){
+    const query=search.value.trim().toLowerCase();
+    let shown=0;
+    links.forEach((link,i)=>{
+      link.hidden=(group.value!=='' && link.dataset.group!==group.value)||!contents[i].includes(query);
+      if(!link.hidden) shown++;
+    });
+    let selected=links.findIndex(link=>!link.hidden && link.hash===location.hash);
+    if(selected<0) selected=links.findIndex(link=>!link.hidden);
+    cards.forEach((card,i)=>{
+      card.hidden=i!==selected;
+      if(i===selected) links[i].setAttribute('aria-current','true');
+      else links[i].removeAttribute('aria-current');
+    });
+    result.textContent=shown ? shown+(shown===1?' change':' changes')+(shown<cards.length?' of '+cards.length:'') : 'No matches. Clear the filters to see all changes.';
+  }
+  links.forEach(link=>link.onclick=e=>{
+    e.preventDefault();
+    try { history.pushState(null,'',link.hash); } catch { location.hash=link.hash; }
+    filter();
+  });
+  window.addEventListener('hashchange',()=>{
+    search.value=group.value='';
+    filter();
+  });
+  search.oninput=group.onchange=filter;
+  filter();
+  const current=links.find(link=>link.hasAttribute('aria-current'));
+  if(current && location.hash) current.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+{{.ShareJS}}
+{{.LinksJS}}
+linkReviewViews();
+{{.HistoryJS}}
+{{.ScoreJS}}
+</script>
+</body></html>

@@ -186,3 +186,7 @@ func collectMacroTokens(n *sitter.Node, src []byte, candidates *[]*sitter.Node) 
 		collectMacroTokens(n.Child(i), src, candidates)
 	}
 }
+
+// MaskSpecifierMacros applies the same C++ preprocessing as the file runner
+// to an in-memory revision, keeping byte offsets intact.
+func MaskSpecifierMacros(src []byte) []byte { return maskSpecifierMacros(src) }

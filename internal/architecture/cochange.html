@@ -1,0 +1,112 @@
+{{define "watchStyle"}}
+<style>
+.views{display:flex;gap:6px;margin:-4px 0 22px;border-bottom:1px solid #d5deea}
+.views a{padding:10px 15px 13px;color:#475569;text-decoration:none;font-weight:650;font-size:14px;border-bottom:3px solid transparent}
+.views a[aria-current]{color:#1d4ed8;border-color:#2563eb}
+.views b{background:#e2e8f0;font-size:12px;padding:2px 7px;border-radius:20px;margin-left:4px}
+.views a[aria-current] b{background:#dbeafe}
+#watch,.proof{scroll-margin-top:100vh}
+.watch-box{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:20px;box-shadow:0 6px 24px #23447108}
+.watch-head{padding:24px 28px}
+.watch-head p,.history-note{color:var(--muted);font-size:14px;margin-top:8px}
+.watch-head .row{gap:20px}
+#source{max-width:48%;min-width:0;width:auto}
+.flowboard{padding:26px 5%;border-block:1px solid var(--line);background:radial-gradient(#d5dfea .8px,transparent 1px) 0 0/16px 16px,#f8fbff}
+.flow-grid{display:grid;grid-template-columns:32% 21% 47%;align-items:center}
+.flow-grid .eyebrow:last-child{grid-column:3}
+.flow-grid+.flow-grid{margin-top:16px}
+.origin,.candidate{border-radius:16px;padding:17px 20px;position:relative;min-width:0}
+.origin{background:linear-gradient(125deg,#075985,#1d4ed8 75%,#4338ca);color:white;box-shadow:0 7px 22px #1e50a626}
+.origin small,.candidate small{display:block;font:12px/1.5 "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.origin small{color:#dbeafe}
+.origin strong,.candidate strong{display:block;font:650 16px/1.5 "JetBrains Mono",monospace}
+.origin p{font-size:13px;border-top:1px solid #ffffff40;margin-top:11px;padding-top:10px}
+.candidates{display:grid;gap:12px;min-width:0}
+.candidate{display:flex;align-items:center;gap:16px;justify-content:space-between;text-decoration:none;color:var(--ink);border:1px solid #d7e1ed;background:white;box-shadow:0 3px 8px #2c315006}
+.candidate small,.candidate p{color:var(--muted);font-size:12px}
+.candidate[aria-current],.candidate:hover{border-color:#3b82f6;box-shadow:0 0 0 2px #bfdbfe; background:#f0f9ff}
+.candidate svg{width:62px;height:62px}
+.candidate text{fill:#075985;font:700 15px system-ui}
+.paths{width:100%;height:100%;overflow:visible}
+.paths path{fill:none;stroke:#bfdbfe;stroke-linecap:round}
+.paths .chosen{stroke:url(#flowBlue)}
+.proof{padding:24px 28px}
+.proof h3{margin:0 0 10px;font-size:17px;letter-spacing:-.02em}
+.proof p{color:var(--muted);font-size:14px}
+.proof strong{color:#0f172a}
+.proof code{color:#0c4a6e}
+.strip{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.strip button{font:12px ui-monospace,monospace;border:0;gap:3px;flex:1 0 88px;max-width:128px;border-radius:6px;border-top:5px solid #cbd5e1;padding:8px 4px;color:#475569;background:#f1f5f9;font-size:12px;text-align:center}
+.strip button.both{color:#1e40af;border-color:#2563eb;background:#eff6ff}
+.strip button.both::before{content:'✓ '}
+.strip button:hover,.strip button[aria-pressed=true]{outline:2px solid #0369a1}
+.inspect{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.inspect code{padding:9px 14px;border:1px solid var(--line);border-radius:8px;user-select:all}
+.inspect button{font-size:13px;padding:8px 11px}
+.proof .eyebrow{display:block;margin-top:20px}
+#watch details{margin-bottom:20px}
+#watch summary{font-weight:620}
+.watch-empty{padding:22px 26px;background:#f0f9ff;color:#075985;border-top:1px solid #bae6fd}
+@media(max-width:850px){
+.flowboard{padding:20px 4%}.flow-grid{grid-template-columns:36% 12% 52%}
+.origin,.candidate{padding:12px}.candidate{gap:6px}.candidate svg{width:51px;height:51px}
+}
+@media(max-width:640px){
+.views a{font-size:13px;padding:9px 7px}.watch-head,.proof{padding:16px}
+.watch-head .row{display:block}#source{max-width:100%;margin-top:12px;width:100%}
+.flow-grid{display:block}.flow-grid+.flow-grid{margin-top:8px}
+.flow-grid .eyebrow:last-child,.paths{display:none}
+.candidates{margin-left:18px;border-left:3px solid #93c5fd;padding:15px 0 0 14px;gap:8px}
+.candidate:before{content:'';position:absolute;left:-17px;border-top:3px solid #93c5fd;width:16px}
+.candidate strong,.origin strong{font-size:14px}
+.origin p{padding:0;margin:4px 0 0;border:0}
+}
+@media print{.views,#source{display:none}#watch[hidden],#architecture[hidden],.history-group[hidden],.proof[hidden]{display:block!important}}
+</style>
+{{end}}
+{{define "watch"}}
+<section id="watch">
+<div class="watch-box">
+<div class="watch-head">
+<div class="row"><h2>Files worth checking</h2>
+{{if gt (len .Groups) 1}}<select hidden id="source" aria-label="Changed file">{{range $i,$g:=.Groups}}<option value="{{$i}}">{{.Source}}</option>{{end}}</select>{{end}}
+</div>
+<p>{{if .Groups}}These files often changed together. Select an unchanged file to see the shared commits.{{else}}This check looks for files that usually change together.{{end}}</p>
+</div>
+{{if .Message}}<div class="watch-empty">{{.Message}}</div>{{end}}
+{{range $i,$g:=.Groups}}
+<div class="history-group" data-source="{{.Source}}">
+<div class="flowboard">
+<div class="flow-grid"><span class="eyebrow">Changed in this diff</span><span class="eyebrow">Unchanged in this diff</span></div>
+<div class="flow-grid">
+<div class="origin"><small>{{dirLabel .Source}}</small><strong>{{baseLabel .Source}}</strong><p>{{(index .Candidates 0).Total}} past changes</p></div>
+<svg class="paths" aria-hidden="true" width="100" height="100"></svg>
+<div class="candidates">
+{{range $j,$c:=.Candidates}}
+<a class="candidate" data-percent="{{.Percent}}" href="#watch-{{$i}}-{{$j}}">
+<div><small>{{dirLabel .File}}</small><strong>{{baseLabel .File}}</strong><p>Changed together in {{.Together}} of {{.Total}} commits</p></div>
+<svg viewBox="0 0 64 64" aria-label="{{.Percent}} percent">
+<circle cx="32" cy="32" r="28" fill="none" stroke="#e2e8f0" stroke-width="5"/>
+<circle cx="32" cy="32" r="28" fill="none" stroke="#0284c7" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{.Percent}} 100" pathLength="100" transform="rotate(-90 32 32)"/>
+<text x="32" y="37" text-anchor="middle">{{.Percent}}%</text></svg>
+</a>
+{{end}}</div></div></div>
+{{range $j,$c:=.Candidates}}
+<div class="proof" data-file="{{.File}}" data-together="{{.Together}}" data-total="{{.Total}}" id="watch-{{$i}}-{{$j}}">
+<h3>Why check <code>{{baseLabel .File}}</code>?</h3>
+<p>When <code>{{baseLabel $g.Source}}</code> changed, <code>{{baseLabel .File}}</code> also changed <strong>{{.Percent}}%</strong> of the time. When <code>{{baseLabel .File}}</code> changed, <code>{{baseLabel $g.Source}}</code> changed <strong>{{.Reverse}}%</strong> of the time.</p>
+<span class="eyebrow">Recent changes to {{baseLabel $g.Source}} · newest first</span>
+<div class="strip">{{range .Evidence}}<button type="button" data-commit="{{.Commit}}" {{if .Together}}class="both" aria-label="Both files changed in {{.Commit}}"{{else}}aria-label="Only the first file of this pair changed in {{.Commit}}"{{end}}>{{.Commit}}</button>{{end}}</div>
+<p>✓ Both changed &nbsp; · &nbsp; Gray means only the first file changed. Select a commit to inspect it locally.</p>
+<div class="inspect" hidden><code></code><button type="button">Copy command</button></div>
+</div>
+{{end}}
+</div>
+{{end}}
+</div>
+<details><summary>How these hints work · {{count .Scanned "commit" "commits"}} sampled</summary>
+<p class="history-note">The sample starts at the comparison base and covers up to 300 non-merge commits with a parent. Whitespace-only changes are ignored. {{count .Skipped "commit" "commits"}} touching more than 30 files excluded. Suggestions need at least three shared changes and at least 50% overlap when the edited file changes. The timeline shows up to 16 recent changes.</p>
+<p class="history-note">History follows exact paths. Renames and shallow checkouts can shorten the sample. Co-occurrence does not establish a dependency. These hints never fail a strict check.</p>
+</details>
+</section>
+{{end}}

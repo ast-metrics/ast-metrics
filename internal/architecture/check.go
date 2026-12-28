@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
+	"github.com/ast-metrics/ast-metrics/internal/architecture/complexity"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/render"
 	"github.com/ast-metrics/ast-metrics/internal/architecture/repo"
 )
@@ -16,6 +17,8 @@ import (
 // the architecture since a revision. It is what whoever wrote the change,
 // person or coding agent, reads before calling it done.
 type Change struct {
+	Scores *complexity.Report `json:"-"`
+	Watch  *historyReview     `json:"-"`
 	// Since is the revision the code is compared with, and Sha its commit.
 	Since string `json:"since"`
 	Sha   string `json:"sha"`
@@ -38,6 +41,15 @@ type Change struct {
 // revision: HEAD when none is named, which tells what the uncommitted work
 // does.
 func Check(path, since string) (*Change, error) {
+	return check(path, since, false)
+}
+
+// CheckForReport adds advisory file history without slowing down CI checks.
+func CheckForReport(path, since string) (*Change, error) {
+	return check(path, since, true)
+}
+
+func check(path, since string, withHistory bool) (*Change, error) {
 	r, err := repo.Open(path)
 	if err != nil {
 		return nil, err
@@ -119,6 +131,10 @@ func Check(path, since string) (*Change, error) {
 			change.Verdict += fmt.Sprintf(" %s of this change already exist elsewhere: use what is there rather than a copy.", count(change.Copied, "line", "lines"))
 		}
 	}
+	if withHistory {
+		change.Scores = complexity.Compare(r, sha, before, after)
+		change.Watch = reviewHistory(r, sha, before, after)
+	}
 	return change, nil
 }
 
@@ -132,6 +148,9 @@ func spelled(f arch.Fact) arch.Fact {
 			out = append(out, label(id))
 		}
 		return out
+	}
+	for i, step := range f.ReturnSteps {
+		f.ReturnSteps[i].From, f.ReturnSteps[i].To = label(step.From), label(step.To)
 	}
 	f.From, f.To = label(f.From), label(f.To)
 	f.Path, f.Spread, f.Uses, f.UsedBy = all(f.Path), all(f.Spread), all(f.Uses), all(f.UsedBy)
