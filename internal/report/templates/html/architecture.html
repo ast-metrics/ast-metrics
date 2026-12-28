@@ -12,6 +12,13 @@
 <iframe class="architecture-frame" id="architecture-frame" title="Architecture: {% if hasTrends %}map and history{% else %}map{% endif %}"></iframe>
 <script>
 // A link to a date of the history (#<moment>) reaches the page it is for.
-document.getElementById('architecture-frame').src = '{{ architectureMap }}' + location.hash;
+const architectureFrame = document.getElementById('architecture-frame');
+architectureFrame.src = '{{ architectureMap }}' + location.hash;
+window.addEventListener('message', event => {
+    if (event.source !== architectureFrame.contentWindow) return;
+    const hash = event.data && event.data.architectureSelection;
+    if (typeof hash !== 'string' || !hash.startsWith('#') || hash === location.hash) return;
+    try { history.replaceState(null, '', hash); } catch { /* embedded preview */ }
+});
 </script>
 {% endblock %}

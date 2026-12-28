@@ -108,7 +108,7 @@ func Mermaid(v *arch.View, l *arch.Layers, marks map[int]string, fresh map[int]b
 	var b strings.Builder
 	b.WriteString("flowchart TD\n")
 	for i, n := range v.Nodes {
-		fmt.Fprintf(&b, "  n%d[\"%s\"]\n", i, strings.ReplaceAll(n.Label, `"`, "'"))
+		fmt.Fprintf(&b, "  n%d[\"%s\"]\n", i, mermaidLabel.Replace(n.Label))
 	}
 	var red, green []string
 	k := 0
@@ -145,3 +145,10 @@ func Mermaid(v *arch.View, l *arch.Layers, marks map[int]string, fresh map[int]b
 	}
 	return b.String()
 }
+
+// A component can be named after any directory. Keep a label on one
+// line and inside its quotes, including in fenced Markdown.
+var mermaidLabel = strings.NewReplacer(
+	"#", "#35;", "\n", " ", "\r", " ", "\t", " ", "\"", "#34;",
+	"<", "#60;", ">", "#62;", "&", "#38;", "`", "#96;", "\\", "#92;",
+)

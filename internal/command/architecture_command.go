@@ -3,11 +3,11 @@ package command
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
 	"io"
 	"strings"
 
 	"github.com/ast-metrics/ast-metrics/internal/architecture"
+	"github.com/ast-metrics/ast-metrics/internal/architecture/arch"
 )
 
 // ArchitectureCommand says the architecture of a project in a terminal,
@@ -18,7 +18,8 @@ type ArchitectureCommand struct {
 	// Since names a revision: the command then says what the code as it
 	// stands, uncommitted work included, changed since.
 	Since string
-	// Format is text or json.
+	// An empty format uses the output extension, or text for stdout.
+	Output string
 	Format string
 	// Strict makes the command fail when the change made things worse.
 	Strict bool
@@ -26,16 +27,21 @@ type ArchitectureCommand struct {
 }
 
 func NewArchitectureCommand(path string, out io.Writer) *ArchitectureCommand {
-	return &ArchitectureCommand{Path: path, Format: "text", out: out}
+	return &ArchitectureCommand{Path: path, out: out}
 }
 
 // ErrArchitectureBroke is returned in strict mode when a change closes a
 // cycle or adds to the dependencies against the layers.
 var ErrArchitectureBroke = fmt.Errorf("the change makes the architecture worse")
 
-func (c *ArchitectureCommand) Execute() error {
-	if c.Format != "text" && c.Format != "json" {
-		return fmt.Errorf("unknown format %q: text or json", c.Format)
+func (c *ArchitectureCommand) render() error {
+	if c.Format == "svg" || c.Format == "mermaid" {
+		diagram, err := architecture.Diagram(c.Path, c.Format)
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(c.out, diagram)
+		return err
 	}
 	if c.Since != "" {
 		change, err := architecture.Check(c.Path, c.Since)
@@ -56,6 +62,10 @@ func (c *ArchitectureCommand) Execute() error {
 	}
 	read, err := architecture.Read(c.Path, architecture.Options{})
 	if err != nil {
+		return err
+	}
+	if c.Format == "html" {
+		_, err = io.WriteString(c.out, read.HTML)
 		return err
 	}
 	if c.Format == "json" {

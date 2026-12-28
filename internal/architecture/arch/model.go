@@ -1047,3 +1047,12 @@ type Stale struct {
 	Line int    `json:"line"`
 	Path string `json:"path"`
 }
+
+// VisitFiles visits each visible file once, with indexes into Model.Files and View.Nodes.
+func (v *View) VisitFiles(visit func(file, node int)) {
+	for file, node := range v.owner {
+		if node >= 0 {
+			visit(file, node)
+		}
+	}
+}
