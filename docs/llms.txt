@@ -10,7 +10,6 @@
 Homepage: https://ast-metrics.dev
 Documentation: https://ast-metrics.dev
 Source: https://github.com/ast-metrics/ast-metrics
-Try it online, on any public repository: https://analyze.ast-metrics.dev
 
 ## What makes it different
 

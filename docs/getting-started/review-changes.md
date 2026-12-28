@@ -4,12 +4,8 @@ description: "ast-metrics review compares your branch with its base and reports 
 
 # Reviewing your changes
 
-Most quality tools greet you with thousands of pre-existing issues. You close the
-window and never come back.
-
-`ast-metrics review` takes the opposite approach: it compares your branch with its
-base and reports **only what you made worse**. Existing debt is never mentioned. On
-a twenty-year-old codebase, the first run is just as actionable as on a new one.
+`ast-metrics review` compares your branch with its base. It lists new and
+worsened findings first, then improvements. Unchanged findings stay out of the review.
 
 ```bash
 ast-metrics review
@@ -17,6 +13,20 @@ ast-metrics review
 
 No configuration, no baseline to store, no account. AST Metrics checks out the base
 version in a temporary worktree, analyzes both, and diffs the results.
+
+## Open a review in your browser
+
+On a branch based on a local `main` branch, run
+
+```sh
+ast-metrics review --base main -o review.html
+```
+
+Open `review.html` in your browser. The file works offline. Check for private paths and commit references before sharing it.
+
+[Try the sample shop review](../review.html#watch-0-0). In this example, the payment limit changed from 10 to 11. The test file changed alongside the payment code in eight of the previous ten edits. This time it stayed untouched. Inspect the expected value before deciding whether to update the test.
+
+The suggestion comes from Git history. AST Metrics does not run the test or compare those values.
 
 ## Reading the output
 

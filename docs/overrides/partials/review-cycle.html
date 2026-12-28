@@ -1,0 +1,39 @@
+<div class="cycle-demo">
+  <div class="cycle-source">
+    <div>payments/pay.ts</div>
+    <div class="cycle-import">+ import { checkout } from '../checkout/submit';</div>
+  </div>
+  <div class="cycle-controls">
+    <strong aria-live="polite">New cycle</strong>
+    <button type="button" hidden>Remove import</button>
+  </div>
+  <svg viewBox="0 0 450 210" role="img" aria-labelledby="cycle-title">
+    <title id="cycle-title">Payments imports checkout, which depends on orders, which imports payments.</title>
+    <defs>
+      <marker id="cycle-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 0L10 5 0 10Z" fill="#62708a"/>
+      </marker>
+      <marker id="cycle-added" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 0L10 5 0 10Z" fill="#cb3e46"/>
+      </marker>
+    </defs>
+    <g fill="none" stroke="#62708a" stroke-width="2.5" marker-end="url(#cycle-arrow)">
+      <path d="M365 71V123Q365 163 325 163H297"/>
+      <path d="M153 163H125Q85 163 85 123V73"/>
+    </g>
+    <g class="cycle-edge">
+      <path d="M155 45H293" stroke="#cb3e46" stroke-width="3" marker-end="url(#cycle-added)"/>
+      <text x="225" y="31" fill="#b5323c" font-size="15" font-weight="700" text-anchor="middle">+ import</text>
+    </g>
+    <g fill="#edf3ff" stroke="#8eb1fc" stroke-width="1.5">
+      <rect x="15" y="19" width="140" height="52" rx="8"/>
+      <rect x="295" y="19" width="140" height="52" rx="8"/>
+      <rect x="155" y="137" width="140" height="52" rx="8"/>
+    </g>
+    <g fill="#1749ae" font-family="JetBrains Mono, monospace" font-weight="700" font-size="18" text-anchor="middle">
+      <text x="85" y="51">payments</text>
+      <text x="365" y="51">checkout</text>
+      <text x="225" y="169">orders</text>
+    </g>
+  </svg>
+</div>
