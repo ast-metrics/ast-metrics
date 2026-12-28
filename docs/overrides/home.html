@@ -8,15 +8,18 @@
     <div class="lp-hero-inner fade-up">
       <div class="lp-hero-copy">
         <h1 class="lp-title">
-          AI writes code faster than you can review it.<br>
-          <em>Catch what got worse, in seconds.</em>
+          Four files changed in this pull request.<br>
+          <em>Which test needs a second look?</em>
         </h1>
         <p class="lp-lead">
-          AST Metrics measures complexity, coupling, architecture, bus factor and test
-          quality for PHP, Go, Python, Rust, Java, C# and TypeScript. On a pull request,
-          <code>ast-metrics review</code> flags only what got worse. No server, no noise,
-          same code, same verdict.
+          <code>ast-metrics review</code> uses Git history to find files that usually
+          change together. In this sample shop, it points to a payment test
+          that’s missing from the diff.
         </p>
+        <div class="review-links">
+          <a href="review.html#watch-0-0">Open the sample review →</a>
+          <a href="#install">Install AST Metrics</a>
+        </div>
       </div>
       <!-- Pixel scene: a code window parsed into its graph, with the one
            node the review would flag -->
@@ -31,49 +34,64 @@
     {% include "partials/pixel-band.svg" %}
   </div>
 
-  <!-- Install card, floating over the band -->
-  <section class="lp-install-wrap">
-    <div class="lp-install-card fade-up">
-      <h2 class="lp-install-title">
-        Install with
-        <span class="lp-roller">
-          <span class="lp-roller-track">
-            <span data-command="brew install ast-metrics/tap/ast-metrics">brew</span>
-            <span data-command="npx ast-metrics analyze src">npx</span>
-            <span data-command="pipx run ast-metrics analyze src">pipx</span>
-            <span data-command="curl -fsSL https://install.ast-metrics.dev | sh">curl</span>
-            <span data-command="composer require --dev ast-metrics/ast-metrics">composer</span>
-            <span data-command="docker run --rm -v $(pwd):/src ghcr.io/ast-metrics/ast-metrics:latest analyze /src">docker</span>
-            <span data-command="go install github.com/ast-metrics/ast-metrics/cmd/ast-metrics@latest">go</span>
-          </span>
-        </span>
-      </h2>
-      <p class="lp-install-sub">
-        The whole tool is a single self-contained binary.
-      </p>
+  <section class="lp-install-wrap" id="sample">
+    <div class="lp-install-card">
+      <h2 class="lp-install-title">The payment limit changed. The test still expects 10.</h2>
+      <div class="review-files">
+        <div>
+          <div class="review-path">payments/pay.ts <small>diff excerpt</small></div>
+          <div class="review-code"><del>− export const limit = 10;</del><ins>+ export const limit = 11;</ins></div>
+        </div>
+        <div>
+          <div class="review-path">tests/payment.test.ts <small>unchanged</small></div>
+          <div class="review-code"><span>export const expectedLimit = 10;</span></div>
+        </div>
+      </div>
+      <p>These files changed together in <a href="review.html#watch-0-0">8 of the last 10 edits to pay.ts</a>.
+        That history is why the report suggests checking the test. It doesn’t run the test.</p>
+      <div class="lp-card-links">
+        <a href="review.html#change-0">Trace the new import cycle</a>
+        <a href="review.html#complexity">See why the complexity of shippingFee rose from 1 to 7</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="install">
+    <div class="lp-install-card">
+      <h2 class="lp-install-title">Try it on your branch</h2>
+      <p>Run these commands in a Git repository with a local <code>main</code> branch.</p>
+      <label class="install-choice" hidden>Method
+        <select>
+          <option value="brew install ast-metrics/tap/ast-metrics">Homebrew</option>
+          <option data-prefix="./ast-metrics" value="curl -fsSL https://install.ast-metrics.dev | sh">Shell script</option>
+          <option data-prefix="php vendor/bin/ast-metrics" value="composer require --dev ast-metrics/ast-metrics">Composer</option>
+          <option value="go install github.com/ast-metrics/ast-metrics/cmd/ast-metrics@latest">Go</option>
+          <option data-run value='npx ast-metrics'>Run with npx</option>
+          <option data-run value='pipx run ast-metrics'>Run with pipx</option>
+          <option data-run value='docker run --rm -v "$(pwd):/src" -w /src ghcr.io/ast-metrics/ast-metrics:latest'>Run with Docker</option>
+        </select>
+      </label>
       <div class="install-terminal">
         <span class="install-prompt" aria-hidden="true">$</span>
         <code class="install-command" aria-live="polite">brew install ast-metrics/tap/ast-metrics</code>
-        <button type="button" class="install-copy" aria-label="Copy install command">
+        <button type="button" hidden class="install-copy" aria-label="Copy command">
           <svg class="install-copy-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
           </svg>
-          <svg class="install-copied-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
-            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round">
-            <polyline points="20 6 9 17 4 12"></polyline>
-          </svg>
         </button>
       </div>
-      <ul class="lp-checks">
-        <li>No runtime, no dependencies</li>
-        <li>Analysis runs locally</li>
-      </ul>
+      <div class="install-terminal review-step">
+        <span class="install-prompt" aria-hidden="true">$</span>
+        <code class="install-command review-command">ast-metrics review --base main -o review.html</code>
+      </div>
+      <span role="status" class="install-status"></span>
+      <p>Open <code>review.html</code> in your browser. The report works offline.</p>
       <div class="lp-card-links">
         <a href="getting-started/install/">All installation methods (Linux packages, Windows, binaries)</a>
+        <a href="getting-started/review-changes/">Review guide</a>
         <a href="getting-started/first-execution/">Quickstart guide</a>
       </div>
     </div>
@@ -82,8 +100,8 @@
   <!-- One command, the real report -->
   <section class="lp-section">
     <div class="lp-container lp-narrow fade-up">
-      <p class="lp-eyebrow">One command</p>
-      <h2 class="lp-h2">Run it once.<br><em>Read your project like a map.</em></h2>
+      <p class="lp-eyebrow">Project analysis</p>
+      <h2 class="lp-h2">Explore the whole repository</h2>
       <p class="lp-section-lead">
         <code>ast-metrics analyze --report-html=report .</code> builds this report:
         a plain-language verdict, then every metric behind it.
@@ -114,7 +132,7 @@
   <section class="lp-section lp-section-alt">
     <div class="lp-container">
       <div class="lp-section-head fade-up">
-        <h2 class="lp-h2">What it measures.</h2>
+        <h2 class="lp-h2">What AST Metrics measures</h2>
       </div>
       <div class="lp-grid fade-up">
         <a class="lp-card" href="metrics/architecture-map/">
@@ -122,21 +140,21 @@
             <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="2" width="6" height="6" fill="#2563eb"/><rect x="14" y="4" width="6" height="6" fill="#a9c5e6"/><rect x="8" y="14" width="6" height="6" fill="#7fb69a"/><rect x="8" y="6" width="2" height="2" fill="#94a3b8"/><rect x="10" y="8" width="2" height="2" fill="#94a3b8"/><rect x="12" y="10" width="2" height="2" fill="#94a3b8"/></svg>
           </span>
           <h3>Architecture map</h3>
-          <p>Communities, layers and cycles, detected from real dependencies. Not the architecture you drew, the one you have.</p>
+          <p>Follow imports between modules and see where a dependency loops back.</p>
         </a>
         <a class="lp-card" href="metrics/bus-factor/">
           <span class="lp-px" aria-hidden="true">
             <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="6" y="2" width="6" height="6" fill="#2563eb"/><rect x="4" y="10" width="10" height="8" fill="#a9c5e6"/><rect x="16" y="2" width="4" height="4" fill="#e2846e"/><rect x="16" y="8" width="4" height="2" fill="#e2846e"/></svg>
           </span>
           <h3>Bus factor</h3>
-          <p>Find the files only one person can touch, before that person leaves.</p>
+          <p>See which files have a single frequent contributor in Git.</p>
         </a>
         <a class="lp-card" href="metrics/risk/">
           <span class="lp-px" aria-hidden="true">
             <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="16" width="4" height="4" fill="#a9c5e6"/><rect x="7" y="12" width="4" height="8" fill="#a9c5e6"/><rect x="12" y="7" width="4" height="13" fill="#7fb69a"/><rect x="17" y="2" width="4" height="18" fill="#e2846e"/></svg>
           </span>
           <h3>Risk hotspots</h3>
-          <p>Complexity crossed with change frequency. The few files where bugs actually live.</p>
+          <p>Find complex files that change often.</p>
         </a>
         <a class="lp-card" href="metrics/coupling/">
           <span class="lp-px" aria-hidden="true">
@@ -150,7 +168,7 @@
             <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="10" width="3" height="3" fill="#7fb69a"/><rect x="5" y="13" width="3" height="3" fill="#7fb69a"/><rect x="8" y="16" width="3" height="3" fill="#7fb69a"/><rect x="11" y="12" width="3" height="4" fill="#2563eb"/><rect x="14" y="8" width="3" height="4" fill="#2563eb"/><rect x="17" y="4" width="3" height="4" fill="#2563eb"/></svg>
           </span>
           <h3>Test quality</h3>
-          <p>Isolation, traceability, god tests and orphan classes. Tests that actually protect you.</p>
+          <p>Check which classes have linked tests and which tests depend on many classes.</p>
         </a>
         <a class="lp-card" href="ci/linting-architecture/">
           <span class="lp-px" aria-hidden="true">
@@ -167,11 +185,10 @@
   <section class="lp-section">
     <div class="lp-container lp-narrow fade-up">
       <p class="lp-eyebrow">Continuous integration</p>
-      <h2 class="lp-h2">One line of YAML,<br><em>zero noise in your reviews.</em></h2>
+      <h2 class="lp-h2">Run the review in CI</h2>
       <p class="lp-section-lead">
         On every pull request, the action runs <code>ast-metrics review</code> and
-        comments with only the new or worsened findings. Legacy code stays quiet,
-        and <code>fail-on</code> decides what blocks the merge.
+        comments on new or worsened findings. The option <code>fail-on</code> decides what blocks the merge.
       </p>
       <div class="lp-ci-grid">
         <a class="lp-card lp-card-row" href="ci/github-actions/">
@@ -202,7 +219,7 @@
   <section class="lp-dark">
     <div class="lp-container lp-narrow fade-up">
       <p class="lp-eyebrow lp-eyebrow-light">MCP server</p>
-      <h2 class="lp-h2 lp-h2-light">Your metrics, readable by AI agents.</h2>
+      <h2 class="lp-h2 lp-h2-light">Query the project from your editor</h2>
       <p class="lp-section-lead lp-lead-light">
         The built-in MCP server lets Claude, Cursor and other coding agents query
         complexity, coupling and architecture directly. Start it with
@@ -224,14 +241,14 @@
   <!-- Metrics guide CTA -->
   <section class="lp-section lp-final">
     <div class="lp-container lp-narrow fade-up">
-      <h2 class="lp-h2">Curious what these metrics <em>actually mean?</em></h2>
+      <h2 class="lp-h2">How to read the metrics</h2>
       <p class="lp-section-lead">
         Every metric has its own page: what it measures, how to read it, and how to improve it.
         Or learn by doing: the tutorial walks you through a real analysis of Monolog, number by number.
       </p>
       <a href="metrics/" class="lp-btn lp-btn-dark">Explore the metrics guide</a>
       <p class="lp-try">
-        Ten minutes to spare?
+
         <a href="getting-started/your-first-analysis/">Follow the hands-on tutorial</a>
       </p>
     </div>

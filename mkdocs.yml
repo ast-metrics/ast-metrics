@@ -2,9 +2,8 @@
 site_name: AST Metrics documentation
 site_author: Jean-François Lépine
 site_description: >-
-  Open source code analyzer for PHP, Go, Python, Rust, Java, C# and TypeScript.
-  On every pull request, ast-metrics review flags only what got worse.
-  One binary, no server, no account.
+  Review pull requests locally with AST Metrics. Inspect dependency cycles,
+  complexity changes and related tests in an offline HTML report.
 edit_uri: edit/documentation/docs/
 site_url: https://ast-metrics.dev/
   

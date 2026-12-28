@@ -328,6 +328,52 @@ h6 {
   }
 }
 
+/* The two excerpts come from the sample shop used for review.html. */
+.review-links, .review-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.4rem;
+  align-items: baseline;
+}
+
+.landing-page .review-links a {
+  font-size: .9rem;
+  font-weight: 700;
+  color: var(--am-blue);
+}
+
+.landing-page .review-links a:hover { text-decoration: underline; }
+
+.review-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.review-path, .review-code {
+  font: .73rem/1.65 var(--md-code-font);
+  overflow-wrap: anywhere;
+}
+
+.review-path {
+  justify-content: space-between;
+  padding: .2rem .5rem;
+  background: var(--lp-paper-deep);
+}
+
+.review-code > * {
+  display: block;
+  padding: .12rem .5rem;
+  white-space: pre-wrap;
+  text-decoration: none;
+  background: var(--lp-paper);
+  color: var(--am-ink);
+}
+
+.review-code del { background: #ffe5e1; }
+.review-code ins { background: #dcf4e3; }
+
 .landing-page .lp-btn {
   display: inline-flex;
   align-items: center;
@@ -405,43 +451,28 @@ h6 {
   margin: 0;
 }
 
-/* Vertical word roller: one visible line, the track slides behind it */
-.lp-roller {
-  display: inline-block;
-  overflow: hidden;
-  height: 1.3em;
-  transition: width 0.45s cubic-bezier(0.65, 0, 0.35, 1);
-}
-
-.lp-roller-track {
+#install { scroll-margin-top: 6rem; }
+.install-choice:not([hidden]) {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .5rem;
+  margin: .8rem 0;
 }
 
-.lp-roller-track span {
-  display: block;
-  height: 1.3em;
-  line-height: 1.3em;
-  font-family: 'JetBrains Mono', monospace;
-  font-weight: 700;
+.install-choice select {
+  font: inherit;
   color: var(--am-blue);
-  white-space: nowrap;
+  appearance: auto;
+  padding: .25rem;
+  border: 1px solid var(--lp-border);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .lp-roller,
-  .lp-roller-track {
-    transition: none;
-  }
-}
-
-.landing-page .lp-install-sub {
-  color: #6b7280;
-  font-size: 0.95rem;
-  margin: 0.5rem 0 1.1rem;
-}
+.install-copy[hidden], .review-step[hidden] { display: none; }
+.review-step { margin-top: .6rem; }
+#install { padding-inline: 1rem; }
+.landing-page .lp-title { text-wrap: balance; }
+.landing-page .lp-hero-art-svg { margin: auto; }
 
 .install-terminal {
   display: flex;
@@ -466,9 +497,8 @@ h6 {
   border: 0;
   padding: 0;
   font-weight: 400;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   background: transparent;
   color: var(--am-code-fg);
   font-family: 'JetBrains Mono', monospace;
@@ -476,11 +506,6 @@ h6 {
   opacity: 1;
   transform: translateY(0);
   transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-.install-command.switching {
-  opacity: 0;
-  transform: translateY(4px);
 }
 
 .install-copy {
@@ -502,44 +527,6 @@ h6 {
 .install-copy:hover {
   background: rgba(192, 202, 245, 0.18);
   color: #fff;
-}
-
-.install-copy .install-copied-icon {
-  display: none;
-}
-
-.install-copy.copied {
-  color: #9ece6a;
-}
-
-.install-copy.copied .install-copy-icon {
-  display: none;
-}
-
-.install-copy.copied .install-copied-icon {
-  display: block;
-}
-
-.landing-page ul.lp-checks {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.6rem;
-  padding: 0;
-  margin: 1.1rem 0 0.6rem;
-}
-
-.landing-page .lp-checks li {
-  font-size: 0.82rem;
-  color: #4b5563;
-  margin: 0;
-}
-
-.landing-page .lp-checks li::before {
-  content: "✓";
-  color: #16a34a;
-  font-weight: 700;
-  margin-right: 0.45rem;
 }
 
 .lp-card-links {
@@ -806,6 +793,8 @@ h6 {
 
 /* --- Responsive --- */
 @media (max-width: 960px) {
+  .review-links { justify-content: center; }
+
   .lp-hero-inner {
     grid-template-columns: 1fr;
     gap: 2.4rem;
@@ -822,16 +811,19 @@ h6 {
 }
 
 @media (max-width: 768px) {
+  .review-code { font-size: .66rem; }
+
   .lp-hero {
-    padding: 3.2rem 1rem 2.4rem;
+    padding: 1.8rem 1rem 1.4rem;
   }
 
   .landing-page .lp-title {
-    font-size: 2.2rem;
+    font-size: 1.95rem;
   }
 
-  .lp-hero-art-svg {
-    max-width: 280px;
+  .landing-page .lp-hero-art-svg {
+    max-width: 215px;
+    margin: auto;
   }
 
   .landing-page .lp-lead {

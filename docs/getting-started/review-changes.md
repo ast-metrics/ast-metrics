@@ -4,12 +4,8 @@ description: "ast-metrics review compares your branch with its base and reports 
 
 # Reviewing your changes
 
-Most quality tools greet you with thousands of pre-existing issues. You close the
-window and never come back.
-
-`ast-metrics review` takes the opposite approach: it compares your branch with its
-base and reports **only what you made worse**. Existing debt is never mentioned. On
-a twenty-year-old codebase, the first run is just as actionable as on a new one.
+`ast-metrics review` compares your branch with its base. It lists new and
+worsened findings first, then improvements. Unchanged findings stay out of the review.
 
 ```bash
 ast-metrics review

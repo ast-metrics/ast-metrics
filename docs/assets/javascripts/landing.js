@@ -15,75 +15,45 @@ document.addEventListener("DOMContentLoaded", function () {
 
   document.querySelectorAll(".fade-up").forEach(el => observer.observe(el));
 
-  // Install card: a vertical word roller cycles through package managers,
-  // the terminal line follows with the matching command.
-  const card = document.querySelector(".lp-install-card");
+  const card = document.querySelector("#install .lp-install-card");
+  if (!card) return;
 
-  if (card) {
-    const roller = card.querySelector(".lp-roller");
-    const track = card.querySelector(".lp-roller-track");
-    const words = Array.from(track.children);
-    const command = card.querySelector(".install-command");
-    const copyButton = card.querySelector(".install-copy");
-    let current = 0;
-    let timer = null;
-    let paused = false;
+  const picker = card.querySelector(".install-choice");
+  const select = picker.querySelector("select");
+  const command = card.querySelector(".install-command");
+  const copy = card.querySelector(".install-copy");
+  const status = card.querySelector(".install-status");
 
-    // The roller is only as wide as the current word, so the sentence
-    // closes up around short words like "go".
-    const setWidth = () => {
-      roller.style.width = words[current].offsetWidth + "px";
-    };
-    setWidth();
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(setWidth);
-    }
-    window.addEventListener("resize", setWidth);
+  const review = card.querySelector(".review-command");
+  const args = review.textContent.slice("ast-metrics".length);
 
-    const select = (index) => {
-      current = index;
-      track.style.transform = "translateY(-" + index * 1.3 + "em)";
-      setWidth();
-      command.classList.add("switching");
-      setTimeout(() => {
-        command.textContent = words[index].dataset.command;
-        command.classList.remove("switching");
-      }, 180);
-    };
+  function update() {
+    const option = select.selectedOptions[0];
+    const run = option.hasAttribute("data-run");
+    command.textContent = run ? option.value + args : option.value;
+    review.closest(".review-step").hidden = run;
+    review.textContent = (option.dataset.prefix || "ast-metrics") + args;
+    status.textContent = "";
+  }
 
-    const stop = () => {
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
+  picker.hidden = false;
+  update();
+  select.addEventListener("change", update);
+  if (!navigator.clipboard) return;
+  const reviewCopy = copy.cloneNode(true);
+  reviewCopy.setAttribute("aria-label", "Copy review command");
+  review.after(reviewCopy);
+
+  for (const [button, source] of [[copy, command], [reviewCopy, review]]) {
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      const text = source.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        if (text === source.textContent) status.textContent = "Command copied.";
+      } catch {
+        status.textContent = "Select the command above and copy it manually.";
       }
-    };
-
-    // Auto-rotation is an invitation, not a carousel ride: it stops for good
-    // as soon as the visitor copies a command.
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reducedMotion) {
-      timer = setInterval(() => {
-        if (!paused) {
-          select((current + 1) % words.length);
-        }
-      }, 2600);
-    }
-
-    card.addEventListener("mouseenter", () => { paused = true; });
-    card.addEventListener("mouseleave", () => { paused = false; });
-    card.addEventListener("focusin", () => { paused = true; });
-    card.addEventListener("focusout", () => { paused = false; });
-
-    roller.addEventListener("click", () => {
-      select((current + 1) % words.length);
-    });
-
-    copyButton.addEventListener("click", () => {
-      stop();
-      navigator.clipboard.writeText(words[current].dataset.command).then(() => {
-        copyButton.classList.add("copied");
-        setTimeout(() => copyButton.classList.remove("copied"), 2000);
-      });
     });
   }
 });
