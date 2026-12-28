@@ -3,30 +3,31 @@
 </p>
 
 <p align="center">
-  Catch dependency cycles and rising complexity before you merge.<br />
-  Review your changes locally with <code>ast-metrics review</code>.
+  <b>Static analysis for nine languages, from individual functions to system architecture.</b>
+</p>
+
+<p align="center" style="text-align:center">
+<img src="docs/languages/go.png" width="36" height="36" alt="Go" title="Go" />
+<img src="docs/languages/php.png" width="36" height="36" alt="PHP" title="PHP" />
+<img src="docs/languages/python.png" width="36" height="36" alt="Python" title="Python" />
+<img src="docs/languages/rust.png" width="36" height="36" alt="Rust" title="Rust" />
+<img src="docs/languages/java.png" width="36" height="36" alt="Java" title="Java" />
+<img src="docs/languages/csharp.png" width="36" height="36" alt="C#" title="C#" />
+<img src="docs/languages/typescript.png" width="36" height="36" alt="TypeScript" title="TypeScript" />
+<img src="docs/languages/cpp.png" width="36" height="36" alt="C++" title="C++" />
+<img src="docs/languages/ruby.png" width="36" height="36" alt="Ruby" title="Ruby" />
 </p>
 
 <p align="center">
-  <a href="https://ast-metrics.dev/review.html#change-0">Open a sample review</a> ·
+  <a href="https://demo.ast-metrics.dev/">Explore the live report</a> ·
   <a href="#getting-started">Install</a> ·
   <a href="https://ast-metrics.dev/">Documentation</a> ·
   <a href=".github/CONTRIBUTING.md">Contributing</a>
 </p>
 
-## What changed in this pull request
+AST Metrics parses your code, maps dependencies and brings in Git history to show how the system evolved. Follow a dependency across modules, see which functions make a file hard to read, and check how often that file changes.
 
-In the [sample shop](scripts/demo-review.py), checkout already depends on payments through orders. This import in `payments/pay.ts` closes the loop.
-
-```diff
-+ import { checkout } from '../checkout/submit';
-```
-
-[Trace the cycle](https://ast-metrics.dev/review.html#change-0) through `payments → checkout → orders → payments`.
-
-In the same change, three nested conditions raised the cognitive complexity of `shippingFee` from **1 to 7**. The first adds one point, the second adds two and the third adds three. [See the score for each line](https://ast-metrics.dev/review.html#complexity-4-cognitive).
-
-The payment limit also went from 10 to 11. The test file still expects 10. [See why AST Metrics suggested checking it](https://ast-metrics.dev/review.html#watch-0-0) based on the last ten commits that changed the payment code.
+[![AST Metrics analyzing a project in the terminal and opening the interactive HTML report](docs/demo.gif)](https://demo.ast-metrics.dev/)
 
 ## Getting Started
 
@@ -35,6 +36,53 @@ Install with Homebrew on macOS or Linux, or [choose another installation method]
 ```sh
 brew install ast-metrics/tap/ast-metrics
 ```
+
+From the root of your project, run
+
+```sh
+ast-metrics analyze --report-html=report .
+```
+
+Open `report/index.html` in your browser. The analysis runs locally and the report works offline. For a terminal summary, run `ast-metrics analyze --brief .` or use `--tui` for the interactive dashboard.
+
+## Explore the codebase
+
+| What you want to understand | Where to look |
+|---|---|
+| Which parts of the system depend on each other? | Follow imports between components, inspect layers and cycles, and see which modules form communities in the dependency graph. |
+| Why is a function difficult to follow? | Compare cyclomatic complexity, which measures independent paths, with cognitive complexity, which gives extra weight to nested decisions. |
+| Where would a refactoring pay off? | Look for complex code that changes frequently and has many dependents. Check the linked tests before editing. |
+| Which files tend to change together? | Inspect Git history for files edited in the same commits, including pairs with no direct import between them. |
+| Where is knowledge concentrated? | Compare contributor activity and bus factor across components. |
+
+![Dependency graph showing hubs, communities and cycles](docs/report-dependencies.png)
+
+### Trace a dependency
+
+```sh
+ast-metrics arch -o architecture.html
+```
+
+Choose two components in the [architecture explorer](docs/architecture-explorer.md). It finds a shortest path between them and shows the file imports behind each step. Swap the endpoints to check whether there is a path back.
+
+### See how the architecture evolved
+
+```sh
+ast-metrics analyze --history --report-html=report .
+```
+
+With a year of Git history available, you can follow components as they split or merge and trace a dependency that cuts across layers back to the commit that introduced it.
+
+### Plan a change
+
+```sh
+ast-metrics plan
+ast-metrics impact src/store.go
+```
+
+`plan` ranks up to three refactoring candidates by default and explains the ranking. Give `impact` a file in your project to see dependent files and suggested tests. [How plan and impact work](docs/impact.md)
+
+## Review a pull request
 
 From a feature branch, compare your changes with a local `main` branch.
 
@@ -48,48 +96,22 @@ Run `ast-metrics review` for terminal output. Use `--base HEAD` to review uncomm
 
 [Review guide](https://ast-metrics.dev/getting-started/review-changes/) · [Syntax errors and the local cache](docs/review.md)
 
-## Explore a whole project
+<details>
+<summary>Example · A new dependency cycle and a rise in complexity</summary>
 
-```sh
-ast-metrics analyze --report-html=report .
+In the [sample shop](scripts/demo-review.py), checkout already depends on payments through orders. This import in `payments/pay.ts` closes the loop.
+
+```diff
++ import { checkout } from '../checkout/submit';
 ```
 
-Use `--brief` for a short summary or `--tui` for an interactive terminal view.
+[Trace the cycle](https://ast-metrics.dev/review.html#change-0) through `payments → checkout → orders → payments`.
 
-[![Terminal analysis and the HTML project report](docs/demo.gif)](https://demo.ast-metrics.dev/)
+In the same change, three nested conditions raised the cognitive complexity of `shippingFee` from **1 to 7**. The first adds one point, the second adds two and the third adds three. [See the score for each line](https://ast-metrics.dev/review.html#complexity-4-cognitive).
 
-[Explore the live project report](https://demo.ast-metrics.dev/)
+The payment limit also went from 10 to 11. The test file still expects 10. [See why AST Metrics suggested checking it](https://ast-metrics.dev/review.html#watch-0-0) based on the last ten commits that changed the payment code.
 
-## What you get
-
-| | |
-|---|---|
-| **PR review** | `ast-metrics review` flags only what got worse against the base branch |
-| **Architectural analysis** | Coupling, instability, community detection: catch design drift early |
-| **Code metrics** | Cyclomatic complexity, maintainability index, lines of code |
-| **Activity metrics** | Commit history and bus factor: know who owns what |
-| **Linter** | Enforce thresholds on complexity, coupling, volume and architecture |
-| **CI/CD ready** | GitHub Actions, GitLab CI, any pipeline; exits non-zero on violations |
-| **Report formats** | HTML dashboard, JSON, Markdown, SARIF, OpenMetrics |
-| **MCP server** | Give AI coding agents architectural awareness |
-
-<p align="center" style="text-align:center">
-<img alt="The interactive dependency graph: hubs, natural communities and circular dependencies at a glance" src="https://raw.githubusercontent.com/ast-metrics/ast-metrics/main/docs/report-dependencies.png" />
-<br />
-<i>The dependency graph: hubs, natural communities and circular dependencies at a glance.</i>
-</p>
-
-## Before and after you change something
-
-```bash
-ast-metrics plan                              # what to refactor first, and why
-ast-metrics impact src/store.go               # what depends on this file, which tests to run
-ast-metrics review -o changes.html            # a page that shows what your branch did
-```
-
-The last one writes a page you can open offline and send to a reviewer. It shows the import that closes a cycle, the functions that got harder to follow, and the files that usually change along with the ones you touched.
-
-➡️ [Plan and impact](docs/impact.md) · [Architecture maps and comparisons](docs/architecture-explorer.md)
+</details>
 
 ## Lint your architecture
 
@@ -135,24 +157,9 @@ ast-metrics architecture --since HEAD --strict
 
 ## Supported languages
 
-<p align="center" style="text-align:center">
-<img src="docs/languages/go.png" width="36" height="36" alt="Go" title="Go" />
-<img src="docs/languages/php.png" width="36" height="36" alt="PHP" title="PHP" />
-<img src="docs/languages/python.png" width="36" height="36" alt="Python" title="Python" />
-<img src="docs/languages/rust.png" width="36" height="36" alt="Rust" title="Rust" />
-<img src="docs/languages/java.png" width="36" height="36" alt="Java" title="Java" />
-<img src="docs/languages/csharp.png" width="36" height="36" alt="C#" title="C#" />
-<img src="docs/languages/typescript.png" width="36" height="36" alt="TypeScript" title="TypeScript" />
-<img src="docs/languages/cpp.png" width="36" height="36" alt="C++" title="C++" />
-<img src="docs/languages/ruby.png" width="36" height="36" alt="Ruby" title="Ruby" /></p>
-
 Go, PHP, Python, Rust, Java, C#, TypeScript, C++ and Ruby.
 
-The same model scores every language: an `if` costs the same in Go as in Ruby,
-and a line of code is counted the same way in PHP as in C++. Compare a Python
-service with its Rust rewrite and the numbers mean the same thing. The
-[language matrix](docs/language-conformance.md) lists what is checked and where
-each parser stops.
+The [language matrix](docs/language-conformance.md) documents how each parser handles complexity, logical lines, dependency resolution and test discovery. It includes examples and known limitations.
 
 <details>
 <summary>How C++ is read</summary>
