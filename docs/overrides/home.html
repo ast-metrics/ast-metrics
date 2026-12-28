@@ -8,16 +8,15 @@
     <div class="lp-hero-inner fade-up">
       <div class="lp-hero-copy">
         <h1 class="lp-title">
-          Four files changed in this pull request.<br>
-          <em>Which test needs a second look?</em>
+          Catch dependency cycles and rising complexity
+          <em>before you merge.</em>
         </h1>
         <p class="lp-lead">
-          <code>ast-metrics review</code> uses Git history to find files that usually
-          change together. In this sample shop, it points to a payment test
-          that’s missing from the diff.
+          <code>ast-metrics review</code> shows you the import that closed the
+          loop and the lines that made a function harder to follow.
         </p>
         <div class="review-links">
-          <a href="review.html#watch-0-0">Open the sample review →</a>
+          <a href="review.html#change-0">Explore the sample review →</a>
           <a href="#install">Install AST Metrics</a>
         </div>
       </div>
@@ -36,23 +35,22 @@
 
   <section class="lp-install-wrap" id="sample">
     <div class="lp-install-card">
-      <h2 class="lp-install-title">The payment limit changed. The test still expects 10.</h2>
-      <div class="review-files">
-        <div>
-          <div class="review-path">payments/pay.ts <small>diff excerpt</small></div>
-          <div class="review-code"><del>− export const limit = 10;</del><ins>+ export const limit = 11;</ins></div>
-        </div>
-        <div>
-          <div class="review-path">tests/payment.test.ts <small>unchanged</small></div>
-          <div class="review-code"><span>export const expectedLimit = 10;</span></div>
-        </div>
-      </div>
-      <p>These files changed together in <a href="review.html#watch-0-0">8 of the last 10 edits to pay.ts</a>.
-        That history is why the report suggests checking the test. It doesn’t run the test.</p>
-      <div class="lp-card-links">
-        <a href="review.html#change-0">Trace the new import cycle</a>
-        <a href="review.html#complexity">See why the complexity of shippingFee rose from 1 to 7</a>
-      </div>
+      <h2 class="lp-install-title">One import closes a loop across three modules</h2>
+      <p>In the sample shop, checkout already depends on payments through orders.
+        This line in <code>payments/pay.ts</code> adds the way back.</p>
+      <div class="review-code"><ins>+ import { checkout } from '../checkout/submit';</ins></div>
+      <p><a href="review.html#change-0">Trace the cycle</a> through
+        <code>payments → checkout → orders → payments</code>.</p>
+
+      <h3>Three nested conditions add six points</h3>
+      <p>The cognitive complexity of <code>shippingFee</code> rose
+        from <strong>1 to 7</strong>. The innermost condition accounts for three of those points.</p>
+      <div class="review-code"><ins>+ if (express) {</ins><ins>+   if (zone &gt; 2) {</ins><ins>+     if (total &lt; 50) return 20;</ins></div>
+      <p><a href="review.html#complexity-4-cognitive">See the score for each line</a></p>
+
+      <h3>A test worth checking</h3>
+      <p>The payment limit went from 10 to 11. The test file still expects 10.
+        <a href="review.html#watch-0-0">See why AST Metrics suggested checking it</a>.</p>
     </div>
   </section>
 

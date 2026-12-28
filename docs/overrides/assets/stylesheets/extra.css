@@ -329,7 +329,7 @@ h6 {
 }
 
 /* The two excerpts come from the sample shop used for review.html. */
-.review-links, .review-path {
+.review-links {
   display: flex;
   flex-wrap: wrap;
   gap: .5rem 1.4rem;
@@ -344,35 +344,26 @@ h6 {
 
 .landing-page .review-links a:hover { text-decoration: underline; }
 
-.review-files {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
+#sample h3 {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--lp-border);
+  font: 700 1.15rem/1.3 var(--lp-serif);
 }
 
-.review-path, .review-code {
+.review-code {
   font: .73rem/1.65 var(--md-code-font);
   overflow-wrap: anywhere;
 }
 
-.review-path {
-  justify-content: space-between;
-  padding: .2rem .5rem;
-  background: var(--lp-paper-deep);
-}
-
-.review-code > * {
+.review-code ins {
   display: block;
   padding: .12rem .5rem;
   white-space: pre-wrap;
   text-decoration: none;
-  background: var(--lp-paper);
+  background: #dcf4e3;
   color: var(--am-ink);
 }
-
-.review-code del { background: #ffe5e1; }
-.review-code ins { background: #dcf4e3; }
 
 .landing-page .lp-btn {
   display: inline-flex;
