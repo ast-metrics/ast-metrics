@@ -8,15 +8,16 @@
     <div class="lp-hero-inner fade-up">
       <div class="lp-hero-copy">
         <h1 class="lp-title">
-          Catch dependency cycles and rising complexity
-          <em>before you merge.</em>
+          Static analysis for nine languages.<br>
+          <em>From functions to architecture.</em>
         </h1>
         <p class="lp-lead">
-          <code>ast-metrics review</code> shows you the import that closed the
-          loop and the lines that made a function harder to follow.
+          AST Metrics measures code complexity, traces dependencies across modules
+          and uses Git history to show how your project evolved.
+          Run it locally and explore the results in your browser.
         </p>
         <div class="review-links">
-          <a href="review.html#change-0">Explore the sample review →</a>
+          <a href="https://demo.ast-metrics.dev/">Explore the live report →</a>
           <a href="#install">Install AST Metrics</a>
         </div>
       </div>
@@ -29,31 +30,10 @@
     {% include "partials/pixel-band.svg" %}
   </div>
 
-  <section class="lp-install-wrap" id="sample">
+  <section class="lp-install-wrap" id="install">
     <div class="lp-install-card">
-      <h2 class="lp-install-title">One import closes a loop across three modules</h2>
-      <p>In the sample shop, checkout already depends on payments through orders.
-        This line in <code>payments/pay.ts</code> adds the way back.</p>
-      <div class="review-code"><ins>+ import { checkout } from '../checkout/submit';</ins></div>
-      <p><a href="review.html#change-0">Trace the cycle</a> through
-        <code>payments → checkout → orders → payments</code>.</p>
-
-      <h3>Three nested conditions add six points</h3>
-      <p>The cognitive complexity of <code>shippingFee</code> rose
-        from <strong>1 to 7</strong>. The innermost condition accounts for three of those points.</p>
-      <div class="review-code"><ins>+ if (express) {</ins><ins>+   if (zone &gt; 2) {</ins><ins>+     if (total &lt; 50) return 20;</ins></div>
-      <p><a href="review.html#complexity-4-cognitive">See the score for each line</a></p>
-
-      <h3>A test worth checking</h3>
-      <p>The payment limit went from 10 to 11. The test file still expects 10.
-        <a href="review.html#watch-0-0">See why AST Metrics suggested checking it</a>.</p>
-    </div>
-  </section>
-
-  <section class="lp-section" id="install">
-    <div class="lp-install-card">
-      <h2 class="lp-install-title">Try it on your branch</h2>
-      <p>Run these commands in a Git repository with a local <code>main</code> branch.</p>
+      <h2 class="lp-install-title">Analyze your project</h2>
+      <p>Run these commands from the root of your project.</p>
       <label class="install-choice" hidden>Method
         <select>
           <option value="brew install ast-metrics/tap/ast-metrics">Homebrew</option>
@@ -77,15 +57,14 @@
           </svg>
         </button>
       </div>
-      <div class="install-terminal review-step">
+      <div class="install-terminal analysis-step">
         <span class="install-prompt" aria-hidden="true">$</span>
-        <code class="install-command review-command">ast-metrics review --base main -o review.html</code>
+        <code class="install-command analysis-command">ast-metrics analyze --report-html=report .</code>
       </div>
       <span role="status" class="install-status"></span>
-      <p>Open <code>review.html</code> in your browser. The report works offline.</p>
+      <p>Open <code>report/index.html</code> in your browser. The report works offline.</p>
       <div class="lp-card-links">
         <a href="getting-started/install/">All installation methods (Linux packages, Windows, binaries)</a>
-        <a href="getting-started/review-changes/">Review guide</a>
         <a href="getting-started/first-execution/">Quickstart guide</a>
       </div>
     </div>
@@ -97,8 +76,8 @@
       <p class="lp-eyebrow">Project analysis</p>
       <h2 class="lp-h2">Explore the whole repository</h2>
       <p class="lp-section-lead">
-        <code>ast-metrics analyze --report-html=report .</code> builds this report:
-        a plain-language verdict, then every metric behind it.
+        Follow imports across components to find cycles. Add <code>--history</code>
+        to see when components split or merged and which commits introduced new dependencies.
       </p>
     </div>
     <div class="lp-container fade-up">
@@ -171,6 +150,32 @@
           <p>Declare limits in <code>.ast-metrics.yaml</code>. Baseline the past, block only regressions.</p>
         </a>
       </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="sample">
+    <div class="lp-install-card">
+      <h2 class="lp-install-title">Review a pull request</h2>
+      <p>Run <code>ast-metrics review --base main -o review.html</code> to compare
+        your branch with <code>main</code>. <a href="review.html#change-0">Open the sample review</a>
+        or follow the <a href="getting-started/review-changes/">review guide</a>.</p>
+
+      <h3>One import closes a loop across three modules</h3>
+      <p>In the sample shop, checkout already depends on payments through orders.
+        This line in <code>payments/pay.ts</code> adds the way back.</p>
+      <div class="review-code"><ins>+ import { checkout } from '../checkout/submit';</ins></div>
+      <p><a href="review.html#change-0">Trace the cycle</a> through
+        <code>payments → checkout → orders → payments</code>.</p>
+
+      <h3>Three nested conditions add six points</h3>
+      <p>The cognitive complexity of <code>shippingFee</code> rose
+        from <strong>1 to 7</strong>. The innermost condition accounts for three of those points.</p>
+      <div class="review-code"><ins>+ if (express) {</ins><ins>+   if (zone &gt; 2) {</ins><ins>+     if (total &lt; 50) return 20;</ins></div>
+      <p><a href="review.html#complexity-4-cognitive">See the score for each line</a></p>
+
+      <h3>A test worth checking</h3>
+      <p>The payment limit went from 10 to 11. The test file still expects 10.
+        <a href="review.html#watch-0-0">See why AST Metrics suggested checking it</a>.</p>
     </div>
   </section>
 

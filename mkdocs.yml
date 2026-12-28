@@ -2,8 +2,8 @@
 site_name: AST Metrics documentation
 site_author: Jean-François Lépine
 site_description: >-
-  Review pull requests locally with AST Metrics. Inspect dependency cycles,
-  complexity changes and related tests in an offline HTML report.
+  Static analysis for nine languages. Measure complexity, explore dependencies
+  and follow architecture changes through Git history in a local HTML report.
 edit_uri: edit/documentation/docs/
 site_url: https://ast-metrics.dev/
   

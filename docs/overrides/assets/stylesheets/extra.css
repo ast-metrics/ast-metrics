@@ -435,8 +435,8 @@ h6 {
   border: 1px solid var(--lp-border);
 }
 
-.install-copy[hidden], .review-step[hidden] { display: none; }
-.review-step { margin-top: .6rem; }
+.install-copy[hidden], .analysis-step[hidden] { display: none; }
+.analysis-step { margin-top: .6rem; }
 #install { padding-inline: 1rem; }
 .landing-page .lp-title { text-wrap: balance; }
 

@@ -40,15 +40,15 @@ document.addEventListener("DOMContentLoaded", function () {
   const copy = card.querySelector(".install-copy");
   const status = card.querySelector(".install-status");
 
-  const review = card.querySelector(".review-command");
-  const args = review.textContent.slice("ast-metrics".length);
+  const analysis = card.querySelector(".analysis-command");
+  const args = analysis.textContent.slice("ast-metrics".length);
 
   function update() {
     const option = select.selectedOptions[0];
     const run = option.hasAttribute("data-run");
     command.textContent = run ? option.value + args : option.value;
-    review.closest(".review-step").hidden = run;
-    review.textContent = (option.dataset.prefix || "ast-metrics") + args;
+    analysis.closest(".analysis-step").hidden = run;
+    analysis.textContent = (option.dataset.prefix || "ast-metrics") + args;
     status.textContent = "";
   }
 
@@ -56,11 +56,11 @@ document.addEventListener("DOMContentLoaded", function () {
   update();
   select.addEventListener("change", update);
   if (!navigator.clipboard) return;
-  const reviewCopy = copy.cloneNode(true);
-  reviewCopy.setAttribute("aria-label", "Copy review command");
-  review.after(reviewCopy);
+  const analysisCopy = copy.cloneNode(true);
+  analysisCopy.setAttribute("aria-label", "Copy analysis command");
+  analysis.after(analysisCopy);
 
-  for (const [button, source] of [[copy, command], [reviewCopy, review]]) {
+  for (const [button, source] of [[copy, command], [analysisCopy, analysis]]) {
     button.hidden = false;
     button.addEventListener("click", async () => {
       const text = source.textContent;
