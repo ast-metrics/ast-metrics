@@ -3,35 +3,30 @@
 </p>
 
 <p align="center">
-  Review a pull request locally. Trace new dependencies, inspect changes in complexity<br />
-  and find tests that usually change with the files you edited.
+  Catch dependency cycles and rising complexity before you merge.<br />
+  Review your changes locally with <code>ast-metrics review</code>.
 </p>
 
 <p align="center">
-  <a href="https://ast-metrics.dev/review.html#watch-0-0">Open a sample review</a> ·
+  <a href="https://ast-metrics.dev/review.html#change-0">Open a sample review</a> ·
   <a href="#getting-started">Install</a> ·
   <a href="https://ast-metrics.dev/">Documentation</a> ·
   <a href=".github/CONTRIBUTING.md">Contributing</a>
 </p>
 
-## A test outside the diff
+## What changed in this pull request
 
-In the [sample shop](scripts/demo-review.py), one of the changes in `payments/pay.ts` raises the payment limit.
+In the [sample shop](scripts/demo-review.py), checkout already depends on payments through orders. This import in `payments/pay.ts` closes the loop.
 
 ```diff
-- export const limit = 10;
-+ export const limit = 11;
++ import { checkout } from '../checkout/submit';
 ```
 
-In 8 of the last 10 commits that touched this file, `tests/payment.test.ts` changed too. This time it didn't. Here's the line to check in that file.
+[Trace the cycle](https://ast-metrics.dev/review.html#change-0) through `payments → checkout → orders → payments`.
 
-```ts
-export const expectedLimit = 10;
-```
+In the same change, three nested conditions raised the cognitive complexity of `shippingFee` from **1 to 7**. The first adds one point, the second adds two and the third adds three. [See the score for each line](https://ast-metrics.dev/review.html#complexity-4-cognitive).
 
-AST Metrics suggests the file based on Git history. You decide whether the expectation needs updating.
-
-[Inspect the ten commits](https://ast-metrics.dev/review.html#watch-0-0) · [Trace the new import cycle](https://ast-metrics.dev/review.html#change-0) · [Explore the complexity of shippingFee](https://ast-metrics.dev/review.html#complexity)
+The payment limit also went from 10 to 11. The test file still expects 10. [See why AST Metrics suggested checking it](https://ast-metrics.dev/review.html#watch-0-0) based on the last ten commits that changed the payment code.
 
 ## Getting Started
 
