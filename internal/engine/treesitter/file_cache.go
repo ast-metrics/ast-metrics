@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/ast-metrics/ast-metrics/internal/configuration"
+	"github.com/ast-metrics/ast-metrics/internal/engine"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
@@ -18,9 +19,12 @@ func CachedFile(config *configuration.Configuration, language, path, extra strin
 	if config == nil || config.ReviewCacheDir == "" || StructureOnly.Load() {
 		return parse()
 	}
+	// The key holds the exact bytes: positions in the tree count them, CR
+	// included. The checksum the file carries ignores line endings, so that
+	// a review sees the same file in a CRLF and an LF checkout.
 	digest := sha256.Sum256(src)
-	checksum := hex.EncodeToString(digest[:])
-	key := sha256.Sum256([]byte(language + "\x00" + filepath.Base(path) + "\x00" + extra + "\x00" + checksum))
+	key := sha256.Sum256([]byte(language + "\x00" + filepath.Base(path) + "\x00" + extra + "\x00" + hex.EncodeToString(digest[:])))
+	checksum := engine.ContentChecksum(src)
 	name := filepath.Join(config.ReviewCacheDir, hex.EncodeToString(key[:]))
 	if data, err := os.ReadFile(name); err == nil && len(data) > sha256.Size {
 		body := data[sha256.Size:]
