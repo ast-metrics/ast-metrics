@@ -2,7 +2,6 @@ package command
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/configuration"
 	"github.com/ast-metrics/ast-metrics/internal/engine"
 	"github.com/ast-metrics/ast-metrics/internal/report"
+	"github.com/ast-metrics/ast-metrics/internal/review"
 	pb "github.com/ast-metrics/ast-metrics/pb"
 	"github.com/fsnotify/fsnotify"
 	"github.com/inancgumus/screen"
@@ -122,32 +122,10 @@ func (v *AnalyzeCommand) Execute() error {
 			v.moonSpinner.UpdateText("Comparing with " + v.Configuration.CompareWith + "...")
 		}
 
-		// switch branches
-		for _, gitSummary := range v.gitSummaries {
-			err = gitSummary.GitRepository.Checkout(v.Configuration.CompareWith)
-			if err != nil {
-				return errors.New(`Cannot compare code with branch or commit "` + v.Configuration.CompareWith +
-					`" for repository ` + gitSummary.GitRepository.Path)
-			}
-		}
-
-		// execute analysis on the other branch (reset file discovery cache)
-		clonedConfig := *v.Configuration
-		clonedConfig.FileDiscovery = nil
-		parsedCloned, err := v.ExecuteRunnerAnalysis(&clonedConfig)
-		if err != nil {
+		// Without checksums, a modified file looks like an unchanged one.
+		review.FillChecksums(allResults)
+		if allResultsCloned, err = v.filesToCompareWith(allResults); err != nil {
 			return err
-		}
-
-		// Run global analysis on the other branch
-		allResultsCloned = analyzer.AnalyzeFiles(parsedCloned, nil)
-
-		// switch back to the original branch
-		for _, gitSummary := range v.gitSummaries {
-			err = gitSummary.GitRepository.RestoreFirstBranch()
-			if err != nil {
-				log.Error("Cannot checkout back to branch " + gitSummary.GitRepository.InitialBranch + " for " + gitSummary.GitRepository.Path)
-			}
 		}
 	}
 
