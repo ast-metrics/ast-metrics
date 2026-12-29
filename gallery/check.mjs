@@ -41,7 +41,7 @@ try {
   if (url.protocol !== "file:") await page.reload();
   assert.equal(await projects.count(), 1);
   await page.locator("#humanizer h2 a:visible").click();
-  assert(page.url().endsWith("/humanizer/before.html"));
+  assert(page.url().endsWith("/humanizer/earlier/index.html"));
   await page.goto(url.href);
   await search.fill("no matches");
   await page.locator(".atlas-empty button").click();
@@ -52,18 +52,20 @@ try {
     await page.waitForURL("**/" + slug + "/map.html*");
     await page.goto(url.href);
     await page.locator("#" + slug + " h2 a:visible").click();
-    assert(page.url().includes("/" + slug + "/map.html"));
+    assert(page.url().endsWith("/" + slug + "/later/index.html"));
     await page.goto(url.href);
   }
 
   const cards = await projects.allInnerTexts();
   for (const text of cards) {
     assert(!/Imported by|\d+ files|\d+ links|\b[0-9a-f]{7}\b/.test(text), text);
-    assert(text.includes("Open map"));
+    assert(text.includes("Open report") && text.includes("Open map"));
   }
 
   const links = await page.locator(".atlas .drawing").evaluateAll(items =>
     items.map(link => [link.href, link.dataset.component]));
+  const reports = await page.locator("a.report").evaluateAll(items => items.map(link => link.href));
+  assert.equal(reports.length, count * 2);
   const changes = await page.locator("a.compare:visible").evaluateAll(items => items.map(link => link.href));
   assert.equal(links.length, count * 2);
   assert.equal(changes.length, count);
@@ -75,8 +77,14 @@ try {
     await page.goto(link);
     assert(await page.locator("article, .score-row").count(), link);
   }
+  for (const link of reports) {
+    await page.goto(link);
+    assert(await page.evaluate(() => window.__AST_DATA__?.files?.length > 0), link);
+    assert(await page.locator('#nav-sidebar a[href*="../../index.html"]').count(), link);
+    assert(await page.locator('a[href="explorer.html"]').count(), link);
+  }
   assert.deepEqual(errors, []);
-  console.log(`Verified ${links.length} maps and ${changes.length} release comparisons`);
+  console.log(`Verified ${reports.length} reports, ${links.length} maps and ${changes.length} release comparisons`);
 } finally {
   await browser.close();
 }

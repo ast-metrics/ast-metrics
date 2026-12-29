@@ -1,6 +1,6 @@
 ---
-title: Architecture gallery
-description: Explore dependency maps and compare releases of open source projects, including Django, Vue, Laravel and ripgrep.
+title: Project gallery
+description: Explore code quality, test reports and dependency maps across two releases of Django, Vue, Laravel and other open source projects.
 template: gallery.html
 hide:
   - navigation

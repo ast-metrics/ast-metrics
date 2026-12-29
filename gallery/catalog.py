@@ -1,6 +1,9 @@
 """Read the pinned offline exports. No downloads or analysis during MkDocs builds."""
 from collections import Counter
 import json
+import re
+import shutil
+from zipfile import ZipFile
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -48,3 +51,30 @@ def on_page_context(context, page, **kwargs):
     if page.file.src_uri == "gallery/index.md":
         context["projects"] = catalog()
     return context
+
+
+def publish_reports(project, destination):
+    """Expand only regular report assets under the chosen project directory."""
+    slug = project["slug"]
+    with ZipFile(HERE / "reports" / (slug + ".zip")) as bundle:
+        if bundle.comment != revisions(project):
+            raise ValueError(f"{slug}: regenerate reports for the pinned releases")
+        for release in ("earlier", "later"):
+            for name in ("index.html", "metrics.html", "explorer.html", "data/data_All.js"):
+                bundle.getinfo(f"{release}/{name}")
+        for entry in bundle.infolist():
+            if not re.fullmatch(r"(earlier|later)/(?:[\w.+-]+\.html|data/[\w.+-]+\.js|images/[\w.-]+\.(?:png|webp))", entry.filename):
+                raise ValueError(f"Unexpected report asset {entry.filename}")
+            path = destination / entry.filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with bundle.open(entry) as source, path.open("wb") as target:
+                shutil.copyfileobj(source, target)
+
+
+def revisions(project):
+    return " ".join(v["commit"] for v in project["versions"]).encode()
+
+
+def on_post_build(config, **kwargs):
+    for project in json.loads((HERE / "projects.json").read_text()):
+        publish_reports(project, Path(config["site_dir"]) / "gallery" / project["slug"])

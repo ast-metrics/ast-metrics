@@ -6,7 +6,7 @@
 {% block content %}
 <div class="landing-page atlas">
   <div class="atlas-inner">
-    <h1 class="lp-title">Architecture <em>gallery</em></h1>
+    <h1 class="lp-title">Project <em>gallery</em></h1>
     <p class="intro">Explore {{ projects | length }} open source projects across two releases each.</p>
     <div class="atlas-tools" hidden>
       <input type="search" aria-label="Find a project or language" placeholder="Find a project or language">
@@ -17,7 +17,7 @@
         {% endfor %}
       </select>
       <output aria-live="polite"></output>
-      <div role="group" aria-label="Release shown on all maps">
+      <div role="group" aria-label="Project release">
         <button type="button" aria-pressed="false">Earlier</button>
         <button type="button" aria-pressed="true">Later</button>
       </div>
@@ -32,8 +32,9 @@
       <article id="{{ p.slug }}" data-keywords="{{ p.repo }} {{ p.name }} {{ p.language }}" data-language="{{ p.language }}">
         {% for v in p.versions %}
         <div class="snapshot" {% if loop.first %}hidden{% endif %}>
+          {% set report = p.slug ~ ('/earlier/' if loop.first else '/later/') ~ 'index.html' %}
           <div class="project-name">
-            <h2><a href="{{ p.slug }}/{{ v.filename }}">{{ p.name }}</a></h2>
+            <h2><a href="{{ report }}">{{ p.name }}</a></h2>
             <span>{{ p.language }}</span>
           </div>
           <div class="version">
@@ -48,24 +49,25 @@
             </svg>
           </a>
           <div class="summary">
-            <a href="{{ p.slug }}/{{ v.filename }}" aria-label="Open map of {{ p.name }} {{ v.tag }}">Open map →</a>
+            <a class="report" href="{{ report }}" aria-label="Open report for {{ p.name }} {{ v.tag }}">Open report →</a>
+            <a class="open-map" href="{{ p.slug }}/{{ v.filename }}" aria-label="Open map of {{ p.name }} {{ v.tag }}">Open map</a>
             <a class="compare" href="{{ p.slug }}/change.html"
                title="{{ p.versions[0].tag }} → {{ p.versions[1].tag }}"
-               aria-label="Compare {{ p.name }} {{ p.versions[0].tag }} and {{ p.versions[1].tag }}">Compare versions</a>
+               aria-label="Compare {{ p.name }} {{ p.versions[0].tag }} and {{ p.versions[1].tag }}">Compare</a>
           </div>
         </div>
         {% endfor %}
-        <noscript><a href="{{ p.slug }}/before.html">Open earlier map</a></noscript>
+        <noscript><a href="{{ p.slug }}/earlier/index.html">Open earlier report</a> · <a href="{{ p.slug }}/before.html">Open earlier map</a></noscript>
       </article>
     {% endfor %}
     </div>
     <section id="method">
       <h2>How to read the maps</h2>
-      <p>Each map groups source files into components. A link means at least one resolved import between two components, counted once in each observed direction. The highlighted component has the most incoming links, with ties settled by map order. Select a diagram to explore the highlighted component. Select a project name to open the full map.</p>
+      <p>Each map groups source files into components. A link means at least one resolved import between two components, counted once in each observed direction. The highlighted component has the most incoming links, with ties settled by map order. Select a diagram to explore the highlighted component. Select a project name to explore its full analysis.</p>
       <p>Tests, generated code and files it cannot resolve can leave gaps. Component boundaries can shift between releases. Arcs represent static imports. Runtime calls may differ.</p>
-      <p>We selected two releases per project. Newer versions may exist. The projects are independent of AST Metrics. The version links open the exact sources. Each comparison uses two shallow snapshots, so it omits long-term Git history.</p>
-      <h2>Map your own project</h2>
-      <p>From your project directory, run <code>ast-metrics arch -o map.html</code>. Open the file in a browser. Your map stays on your machine unless you share it.</p>
+      <p>We selected two releases per project. Newer versions may exist. The projects are independent of AST Metrics. The version links open the exact sources. Reports analyze source snapshots without Git history, coverage files or external linter results. Comparisons show changes between the two releases.</p>
+      <h2>Analyze your own project</h2>
+      <p>From your project directory, run <code>ast-metrics analyze --report-html=report .</code> and open <code>report/index.html</code> in your browser.</p>
       <p><a href="{{ 'getting-started/install/' | url }}">Install AST Metrics</a> ·
         <a href="{{ 'ci/github-actions/' | url }}">Set up GitHub Actions</a> ·
         <a href="{{ 'ci/gitlab-ci/' | url }}">Set up GitLab CI</a> ·

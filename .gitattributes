@@ -1,1 +1,2 @@
 docs/gallery/*/*.html linguist-generated=true
+gallery/reports/*.zip linguist-generated=true -diff

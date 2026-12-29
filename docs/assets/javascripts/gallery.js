@@ -44,7 +44,7 @@
   function openProject() {
     const card = cards.find(item => "#" + item.id === location.hash);
     if (!card) return;
-    const versions = card.querySelectorAll("h2 a");
+    const versions = card.querySelectorAll(".open-map");
     location.replace(versions[earlier ? 0 : 1].href);
   }
   window.addEventListener("hashchange", openProject);

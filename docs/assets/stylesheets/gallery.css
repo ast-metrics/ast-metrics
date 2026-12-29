@@ -67,7 +67,7 @@
 .atlas rect.hub { fill: var(--accent); }
 .atlas .summary { font-size: .73rem; margin-top: auto; padding-top: .65rem; border-top: 1px solid var(--lp-border); }
 .atlas .summary a:first-child { font-weight: 700; }
-.atlas .summary a.compare { color: #475569; }
+.atlas .summary a:not(:first-child) { color: #475569; }
 .atlas #method { max-width: 760px; margin: 3rem auto; scroll-margin-top: 7rem; }
 .atlas #method h2 { font: 700 1.45rem var(--lp-serif); }
 @media (max-width: 700px) {
@@ -77,5 +77,5 @@
   .atlas-tools div { width: 100%; }
   .atlas-tools button { flex: 1; }
   .atlas .intro { font-size: .9rem; }
-  .atlas .summary { font-size: .69rem; }
+  .atlas .summary { font-size: .67rem; gap: .3rem; }
 }

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
+from bundle import pack
 from catalog import HERE, snapshot
 
 
@@ -31,6 +32,20 @@ def refresh(project, binary):
             run(root, "git", "-c", "advice.detachedHead=false", "checkout", "--detach", sha)
             run(root, binary, "arch", "-o", output / filename)
             snapshot(output / filename)
+            release = "later" if filename == "map.html" else "earlier"
+            with tempfile.TemporaryDirectory() as temp:
+                source = Path(temp) / project["slug"]
+                source.mkdir()
+                archive = Path(temp) / "source.tar"
+                run(root, "git", "archive", "-o", archive, sha)
+                shutil.unpack_archive(archive, source, filter="data")
+                for path in source.rglob("*"):
+                    if path.is_symlink():
+                        path.unlink()
+                (output / (release + ".root")).write_text(str(source))
+                run(source, binary, "analyze", "--report-summary=false",
+                    f"--report-html={output / release}", ".")
+        pack(project, output)
         run(root, binary, "arch", "--since", old["tag"], "--to", new["tag"],
             "-o", output / "change.html")
         dest = HERE.parent / "docs/gallery" / project["slug"]
