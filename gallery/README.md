@@ -43,3 +43,11 @@ illustrations and have no scoring meaning. In both directions a pair of nodes
 may share the same arc. Open the map for direction and import evidence.
 Only the small previews are in the gallery index. Each self-contained HTML
 report loads on demand and works offline once downloaded.
+
+## Checks
+
+Run `python3 -m unittest discover gallery` to validate the snapshots and link counts.
+For the optional browser checks, install Playwright and Chromium in your development
+environment. With `mkdocs serve` running, run `node gallery/check.mjs`.
+Set `CHROME_BIN` to use an existing browser. The checks open each component deep
+link, exercise search and release selection across a reload, and visit every comparison.

@@ -54,7 +54,7 @@
 .atlas .focus { font-size: .76rem; margin: 0 0 1rem; }
 .atlas .focus a { font: 700 .8rem var(--md-code-font); overflow-wrap: anywhere; color: var(--accent); }
 .atlas .summary { font-size: .72rem; color: #475569; margin-top: auto; }
-.atlas .compare { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--lp-border); font-size: .74rem; }
+.atlas .compare { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .35rem; color: #475569; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--lp-border); font-size: .74rem; }
 .atlas .compare a, .atlas .summary a { font-weight: 700; }
 .atlas #method { max-width: 760px; margin: 3rem auto; scroll-margin-top: 7rem; }
 .atlas #method h2 { font: 700 1.45rem var(--lp-serif); }

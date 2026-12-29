@@ -31,13 +31,13 @@
     const url = new URL(location.href);
     if (earlier) url.searchParams.set("release", "earlier");
     else url.searchParams.delete("release");
-    if (search.value) url.searchParams.set("q", search.value);
-    else url.searchParams.delete("q");
+    if (search.value) url.searchParams.set("project", search.value);
+    else url.searchParams.delete("project");
     if (cards.some(card => card.hidden && "#" + card.id === url.hash)) url.hash = "";
     history.replaceState(null, "", url);
   }
 
-  search.value = params.get("q") || "";
+  search.value = params.get("project") || "";
   search.addEventListener("input", save);
   empty.querySelector("button").onclick = () => {
     search.value = "";

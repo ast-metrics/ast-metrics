@@ -7,7 +7,7 @@
 <div class="landing-page atlas">
   <div class="atlas-inner">
     <h1 class="lp-title">Architecture <em>gallery</em></h1>
-    <p class="intro">Explore {{ projects | length }} open source projects, two releases each. Follow an import across modules or see what changed between releases.</p>
+    <p class="intro">Explore {{ projects | length }} open source projects across two releases each. Follow a dependency or compare the changes between versions.</p>
     <div class="atlas-tools" hidden>
       <input type="search" aria-label="Find a project or language" placeholder="Find a project or language">
       <output aria-live="polite"></output>
@@ -16,7 +16,7 @@
         <button type="button" aria-pressed="true">Later</button>
       </div>
     </div>
-    <p class="legend">Each square is a component. <b>Colored arcs</b> show imports into one of the most referenced components. <a href="#method">How to read the maps</a></p>
+    <p class="legend">Each square is a component. <b>Colored arcs</b> point to the component named below each diagram. <a href="#method">How to read the maps</a></p>
     <p class="atlas-empty" hidden>No matching projects. <button type="button">Clear search</button></p>
     <div class="atlas-grid">
     {% for p in projects %}
@@ -45,7 +45,9 @@
         </div>
         {% endfor %}
         <div class="compare">
-          <a href="{{ p.slug }}/change.html">Compare {{ p.versions[0].tag }} → {{ p.versions[1].tag }}</a>
+          {% set old, new = p.versions %}
+          <a href="{{ p.slug }}/change.html">Compare {{ old.tag }} → {{ new.tag }}</a>
+          <span title="Net change in files included in the map">{{ "%+d" | format(new.files - old.files) }} files</span>
         </div>
         <noscript><a href="{{ p.slug }}/before.html">Open earlier map</a></noscript>
       </article>
@@ -54,8 +56,8 @@
     <section id="method">
       <h2>How to read the maps</h2>
       <p>Each map groups source files into components. A link means at least one resolved import between two components, counted once in each observed direction. The highlighted component has the most incoming links, with ties settled by map order. Select its name to explore its neighbors.</p>
-      <p>File counts cover the source files retained by the architecture analyzer. Tests, generated code and files it cannot resolve can leave gaps. Component boundaries can shift between releases. The arcs show static imports, not calls at runtime or a project quality score.</p>
-      <p>These are selected releases, not necessarily the latest. The projects are independent of AST Metrics. The version links open the exact sources. Each comparison uses two shallow snapshots, so it omits long-term Git history.</p>
+      <p>File counts cover the source files retained by the architecture analyzer. Tests, generated code and files it cannot resolve can leave gaps. Component boundaries can shift between releases. Arcs represent static imports. Runtime calls may differ.</p>
+      <p>We selected two releases per project. Newer versions may exist. The projects are independent of AST Metrics. The version links open the exact sources. Each comparison uses two shallow snapshots, so it omits long-term Git history.</p>
       <h2>Map your own project</h2>
       <p>From your project directory, run <code>ast-metrics arch -o map.html</code>. Open the file in a browser. Your map stays on your machine unless you share it.</p>
       <p><a href="{{ 'getting-started/install/' | url }}">Install AST Metrics</a> ·
