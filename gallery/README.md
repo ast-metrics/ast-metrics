@@ -1,0 +1,45 @@
+# Architecture gallery
+
+The gallery is a curated set of public repositories. No submissions or remote
+analyses run on the site. The initial snapshots were generated with the CLI
+built from [v0.46.0](https://github.com/ast-metrics/ast-metrics/tree/v0.46.0).
+The two tags per project are examples, chosen to show different parts of the
+dependency graph. They are not a benchmark or the latest upstream versions.
+
+## Reproduce a comparison
+
+With Python 3, Git and that version of AST Metrics, run from the documentation branch:
+
+```sh
+python3 gallery/refresh.py vue --binary /path/to/ast-metrics
+git diff --stat docs/gallery/vue
+mkdocs serve
+```
+
+Use `all` in place of `vue` for the whole gallery. [projects.json](projects.json)
+records both full commit hashes for each repository. The refresh script fetches
+only those tags with depth 1, checks the hashes, runs `ast-metrics arch` on
+each checkout and compares exact endpoints with `--since` and `--to`.
+It never builds the target project. The resulting reports have no deep Git
+history. Do not interpret absence of historical suggestions as evidence that
+files change independently.
+
+## Add a project
+
+1. Add a unique lowercase slug, name, primary language, public GitHub repository
+   and two ordered tag/commit pairs. Pick a project you have permission to publish
+   analysis of. Include public sources only.
+2. Run the refresh script for the slug. Review all three HTML exports for
+   unintended content, including local paths and embedded data. Check both
+   snapshots against the source tags before committing.
+3. Commit the manifest and exports together. Run `mkdocs build --strict` and
+   check both release selections, the highlighted component and the comparison.
+   A link like `/gallery/?release=earlier#vue` opens the earlier snapshot card.
+
+The build hook reads the architecture map data embedded in the committed HTML.
+It counts unique directed links in the initial map, excluding intra-component
+edges. The file count comes from the map's file list. Colors distinguish
+illustrations and have no scoring meaning. In both directions a pair of nodes
+may share the same arc. Open the map for direction and import evidence.
+Only the small previews are in the gallery index. Each self-contained HTML
+report loads on demand and works offline once downloaded.

@@ -39,6 +39,9 @@ markdown_extensions:
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - md_in_html
 
+hooks:
+  - gallery/catalog.py
+
 plugins:
   - search
   - git-revision-date-localized:
@@ -54,6 +57,7 @@ extra_javascript:
 
 nav:
   - Home: index.md
+  - Gallery: gallery/index.md
   - Live demo: https://demo.ast-metrics.dev/
   - Getting started:
     - Why?: getting-started/index.md

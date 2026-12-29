@@ -9,6 +9,7 @@
 
 Homepage: https://ast-metrics.dev
 Documentation: https://ast-metrics.dev
+Architecture gallery: https://ast-metrics.dev/gallery/
 Source: https://github.com/ast-metrics/ast-metrics
 
 ## What makes it different

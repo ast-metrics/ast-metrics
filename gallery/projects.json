@@ -1,0 +1,146 @@
+[
+  {
+    "slug": "django",
+    "name": "Django",
+    "language": "Python",
+    "repo": "django/django",
+    "versions": [
+      {
+        "tag": "5.1",
+        "commit": "373cb3037fe4e67adbac9ac43340391e859aa957"
+      },
+      {
+        "tag": "5.2",
+        "commit": "9e7cc2b628fe8fd3895986af9b7fc9525034c1b0"
+      }
+    ]
+  },
+  {
+    "slug": "laravel",
+    "name": "Laravel",
+    "language": "PHP",
+    "repo": "laravel/framework",
+    "versions": [
+      {
+        "tag": "v11.0.0",
+        "commit": "6089f679d6d29e6071a6448ed5e96de02e57fedb"
+      },
+      {
+        "tag": "v12.0.0",
+        "commit": "bd8aeb64d3f9fa4b11690d702bdf289f5f32ae97"
+      }
+    ]
+  },
+  {
+    "slug": "vue",
+    "name": "Vue",
+    "language": "TypeScript",
+    "repo": "vuejs/core",
+    "versions": [
+      {
+        "tag": "v3.4.0",
+        "commit": "d702b66482ec24f9c8c1b81d3cdf461d0299ab7f"
+      },
+      {
+        "tag": "v3.5.0",
+        "commit": "6402b984087dd48f1a11f444a225d4ac6b2b7b9e"
+      }
+    ]
+  },
+  {
+    "slug": "hugo",
+    "name": "Hugo",
+    "language": "Go",
+    "repo": "gohugoio/hugo",
+    "versions": [
+      {
+        "tag": "v0.140.0",
+        "commit": "3f35721fb2c75a1f7cc5a7a14400b66e73d4b06e"
+      },
+      {
+        "tag": "v0.145.0",
+        "commit": "666444f0a52132f9fec9f71cf25b441cc6a4f355"
+      }
+    ]
+  },
+  {
+    "slug": "ripgrep",
+    "name": "ripgrep",
+    "language": "Rust",
+    "repo": "BurntSushi/ripgrep",
+    "versions": [
+      {
+        "tag": "13.0.0",
+        "commit": "af6b6c543b224d348a8876f0c06245d9ea7929c5"
+      },
+      {
+        "tag": "14.1.1",
+        "commit": "4649aa9700619f94cf9c66876e9549d83420e16c"
+      }
+    ]
+  },
+  {
+    "slug": "junit",
+    "name": "JUnit",
+    "language": "Java",
+    "repo": "junit-team/junit5",
+    "versions": [
+      {
+        "tag": "r5.11.0",
+        "commit": "6b8e42b7a7d1606962341a61941c60b045646278"
+      },
+      {
+        "tag": "r5.12.0",
+        "commit": "2750b0402e38fbed2c15ec47e8b422aa812a9e1e"
+      }
+    ]
+  },
+  {
+    "slug": "humanizer",
+    "name": "Humanizer",
+    "language": "C#",
+    "repo": "Humanizr/Humanizer",
+    "versions": [
+      {
+        "tag": "v2.13.14",
+        "commit": "18167e56c082449cc4fe805b8429e3127a7b7f93"
+      },
+      {
+        "tag": "v2.14.1",
+        "commit": "3ebc38de585fc641a04b0e78ed69468453b0f8a1"
+      }
+    ]
+  },
+  {
+    "slug": "jekyll",
+    "name": "Jekyll",
+    "language": "Ruby",
+    "repo": "jekyll/jekyll",
+    "versions": [
+      {
+        "tag": "v4.3.0",
+        "commit": "9c2c01bb7a6e6c2e6711dcdb14f968dee4aaac2a"
+      },
+      {
+        "tag": "v4.4.0",
+        "commit": "cda8c3a402841c6b442b24b191be1c7d6849003c"
+      }
+    ]
+  },
+  {
+    "slug": "fmt",
+    "name": "{fmt}",
+    "language": "C++",
+    "repo": "fmtlib/fmt",
+    "versions": [
+      {
+        "tag": "10.2.1",
+        "commit": "e69e5f977d458f2650bb346dadf2ad30c5320281"
+      },
+      {
+        "tag": "11.1.4",
+        "commit": "123913715afeb8a437e6388b4473fcc4753e1c9a"
+      }
+    ]
+  }
+]
