@@ -1,13 +1,9 @@
-<p align="center" style="text-align:center">
-<img alt="AST Metrics" src="https://raw.githubusercontent.com/ast-metrics/ast-metrics/main/docs/logo-ast-metrics-condensed.png" height="200px"/>
+<p align="center">
+  <img src="docs/logo-ast-metrics-large.png" width="220" alt="AST Metrics" />
 </p>
 
-<p align="center" style="text-align:center">
-<b>Code is written faster than it can be reviewed.</b>
-<br />
-AST Metrics reads your whole codebase (complexity, architecture, coupling, bus factor, test quality)
-<br />
-and, on every pull request, points at the few things that got worse.
+<p align="center">
+  <b>Static analysis for nine languages, from individual functions to system architecture.</b>
 </p>
 
 <p align="center" style="text-align:center">
@@ -22,99 +18,100 @@ and, on every pull request, points at the few things that got worse.
 <img src="docs/languages/ruby.png" width="36" height="36" alt="Ruby" title="Ruby" />
 </p>
 
-<p align="center" style="text-align:center">
-<a href="https://demo.ast-metrics.dev/"><img alt="ast-metrics analyze runs in the terminal, prints a summary with the hotspots, then the HTML report opens: a plain-language verdict, the architecture in layers, the dependency graph" src="docs/demo.gif" width="860" /></a>
-<br />
-<i>One command, two seconds, then the report. <a href="https://demo.ast-metrics.dev/">Explore this one live</a>, or <a href="https://analyze.ast-metrics.dev">run it on any public repository</a> without installing anything.</i>
+<p align="center">
+  <a href="https://demo.ast-metrics.dev/">Explore the live report</a> ·
+  <a href="#getting-started">Install</a> ·
+  <a href="https://ast-metrics.dev/">Documentation</a> ·
+  <a href=".github/CONTRIBUTING.md">Contributing</a>
 </p>
 
-<p align="center" style="text-align:center">
-<b>No server. No account. One binary.</b> Same code, same verdict. Nothing leaves your machine.
-<br />
-<b>20,000+ lines of code analyzed per second</b>, on a laptop.
-</p>
+AST Metrics parses your code, maps dependencies and brings in Git history to show how the system evolved. Follow a dependency across modules, see which functions make a file hard to read, and check how often that file changes.
 
-<p align="center" style="text-align:center">
-<a href="https://github.com/ast-metrics/ast-metrics/actions/workflows/test.yml"><img src="https://github.com/ast-metrics/ast-metrics/actions/workflows/test.yml/badge.svg" alt="CI"></a>
-<img src="https://img.shields.io/github/v/release/ast-metrics/ast-metrics" alt="GitHub Release">
-<a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
-<a href="https://github.com/sponsors/Halleck45"><img src="https://img.shields.io/static/v1?label=Sponsor&amp;message=%E2%9D%A4&amp;logo=GitHub&amp;color=%23fe8e86" alt=""></a>
-<img src="https://img.shields.io/github/downloads/ast-metrics/ast-metrics/total" alt="GitHub all releases">
-<a href="https://goreportcard.com/report/github.com/ast-metrics/ast-metrics"><img src="https://goreportcard.com/badge/github.com/ast-metrics/ast-metrics" alt="Go Report Card"></a>
-<a href="https://pkg.go.dev/github.com/ast-metrics/ast-metrics"><img src="https://pkg.go.dev/badge/github.com/ast-metrics/ast-metrics.svg" alt="Go Reference"></a>
-<a href="https://github.com/avelino/awesome-go"><img src="https://awesome.re/mentioned-badge-flat.svg" alt="Mentioned in Awesome Go"></a>
-</p>
-
-<p align="center" style="text-align:center">
-<a href="https://ast-metrics.dev/">Documentation</a> | <a href=".github/CONTRIBUTING.md">Contributing</a>
-</p>
-
-<br />
+[![AST Metrics analyzing a project in the terminal and opening the interactive HTML report](docs/demo.gif)](https://demo.ast-metrics.dev/)
 
 ## Getting Started
 
-Install with Homebrew (macOS, Linux):
+Install with Homebrew on macOS or Linux, or [choose another installation method](https://ast-metrics.dev/getting-started/install/).
 
-```console
+```sh
 brew install ast-metrics/tap/ast-metrics
 ```
 
-or with the install script (any platform, downloads an `./ast-metrics` binary in the current directory):
+From the root of your project, run
 
-```console
-curl -fsSL https://install.ast-metrics.dev | sh
+```sh
+ast-metrics analyze --report-html=report .
 ```
 
-Then analyze your project:
+Open `report/index.html` in your browser. The analysis runs locally and the report works offline. For a terminal summary, run `ast-metrics analyze --brief .` or use `--tui` for the interactive dashboard.
 
-```console
-ast-metrics analyze /path/to/your/code
-```
+## Explore the codebase
 
-You get every metric right in your terminal. Add `--brief` for a short summary with three places to start, `--report-html=<dir>` for a full report, or `--tui` to explore the results in a full-screen dashboard. Nothing is written to disk unless you ask for it.
-
-> Docker image, npm, pip, Composer, `.deb`/`.rpm` packages and manual downloads: see the [installation instructions](https://ast-metrics.dev/getting-started/install/).
-
-## Review a pull request, without the noise
-
-```console
-ast-metrics review
-```
-
-It compares your branch with its base and reports only new or worsened findings: a new overly complex function, a coupling regression, a class that lost maintainability. Legacy code stays quiet. Unlike AI code reviewers, it is deterministic and free: same code, same verdict, no per-seat pricing. The worst damage comes first, with the line to look at. Add `--fail-on=high` when you want it to block the merge, or `--base HEAD` to look only at what you have not committed yet.
-
-➡️ [Reviewing your changes](https://ast-metrics.dev/getting-started/review-changes/) · [Syntax errors and the local cache](docs/review.md)
-
-## What you get
-
-| | |
+| What you want to understand | Where to look |
 |---|---|
-| **PR review** | `ast-metrics review` flags only what got worse against the base branch |
-| **Architectural analysis** | Coupling, instability, community detection: catch design drift early |
-| **Code metrics** | Cyclomatic complexity, maintainability index, lines of code |
-| **Activity metrics** | Commit history and bus factor: know who owns what |
-| **Linter** | Enforce thresholds on complexity, coupling, volume and architecture |
-| **CI/CD ready** | GitHub Actions, GitLab CI, any pipeline; exits non-zero on violations |
-| **Report formats** | HTML dashboard, JSON, Markdown, SARIF, OpenMetrics |
-| **MCP server** | Give AI coding agents architectural awareness |
+| Which parts of the system depend on each other? | Follow imports between components, inspect layers and cycles, and see which modules form communities in the dependency graph. |
+| Why is a function difficult to follow? | Compare cyclomatic complexity, which measures independent paths, with cognitive complexity, which gives extra weight to nested decisions. |
+| Where would a refactoring pay off? | Look for complex code that changes frequently and has many dependents. Check the linked tests before editing. |
+| Which files tend to change together? | Inspect Git history for files edited in the same commits, including pairs with no direct import between them. |
+| Where is knowledge concentrated? | Compare contributor activity and bus factor across components. |
 
-<p align="center" style="text-align:center">
-<a href="https://analyze.ast-metrics.dev/ast-metrics/ast-metrics"><img alt="The interactive dependency graph: hubs, natural communities and circular dependencies at a glance" src="https://raw.githubusercontent.com/ast-metrics/ast-metrics/main/docs/report-dependencies.png" /></a>
-<br />
-<i>The dependency graph: hubs, natural communities and circular dependencies at a glance.</i>
-</p>
+![Dependency graph showing hubs, communities and cycles](docs/report-dependencies.png)
 
-## Before and after you change something
+### Trace a dependency
 
-```bash
-ast-metrics plan                              # what to refactor first, and why
-ast-metrics impact src/store.go               # what depends on this file, which tests to run
-ast-metrics review -o changes.html            # a page that shows what your branch did
+```sh
+ast-metrics arch -o architecture.html
 ```
 
-The last one writes a page you can open offline and send to a reviewer. It shows the import that closes a cycle, the functions that got harder to follow, and the files that usually change along with the ones you touched.
+Choose two components in the [architecture explorer](docs/architecture-explorer.md). It finds a shortest path between them and shows the file imports behind each step. Swap the endpoints to check whether there is a path back.
 
-➡️ [Plan and impact](docs/impact.md) · [Architecture maps and comparisons](docs/architecture-explorer.md)
+### See how the architecture evolved
+
+```sh
+ast-metrics analyze --history --report-html=report .
+```
+
+With a year of Git history available, you can follow components as they split or merge and trace a dependency that cuts across layers back to the commit that introduced it.
+
+### Plan a change
+
+```sh
+ast-metrics plan
+ast-metrics impact src/store.go
+```
+
+`plan` ranks up to three refactoring candidates by default and explains the ranking. Give `impact` a file in your project to see dependent files and suggested tests. [How plan and impact work](docs/impact.md)
+
+## Review a pull request
+
+From a feature branch, compare your changes with a local `main` branch.
+
+```sh
+ast-metrics review --base main -o review.html
+```
+
+Open `review.html` in your browser. The report works offline. Check for private paths and commit references before sharing it.
+
+Run `ast-metrics review` for terminal output. Use `--base HEAD` to review uncommitted changes or `--fail-on=high` to block a merge on high-severity findings.
+
+[Review guide](https://ast-metrics.dev/getting-started/review-changes/) · [Syntax errors and the local cache](docs/review.md)
+
+<details>
+<summary>Example · A new dependency cycle and a rise in complexity</summary>
+
+In the [sample shop](scripts/demo-review.py), checkout already depends on payments through orders. This import in `payments/pay.ts` closes the loop.
+
+```diff
++ import { checkout } from '../checkout/submit';
+```
+
+[Trace the cycle](https://ast-metrics.dev/review.html#change-0) through `payments → checkout → orders → payments`.
+
+In the same change, three nested conditions raised the cognitive complexity of `shippingFee` from **1 to 7**. The first adds one point, the second adds two and the third adds three. [See the score for each line](https://ast-metrics.dev/review.html#complexity-4-cognitive).
+
+The payment limit also went from 10 to 11. The test file still expects 10. [See why AST Metrics suggested checking it](https://ast-metrics.dev/review.html#watch-0-0) based on the last ten commits that changed the payment code.
+
+</details>
 
 ## Lint your architecture
 
@@ -140,9 +137,9 @@ On each pull request, the action runs `ast-metrics review` and comments with onl
 
 ➡️ [CI/CD guides: GitHub Actions, GitLab CI](https://ast-metrics.dev/ci/github-actions/)
 
-## Give your AI agent architectural awareness
+## Use AST Metrics from a coding agent
 
-AI coding agents read code linearly. Running as an [MCP server](https://modelcontextprotocol.io/), AST Metrics gives Claude Code, Cursor or Copilot on-demand access to complexity, coupling, dependencies and risk, so you can ask things like *"What are the riskiest files to refactor?"* or *"What would break if I change the UserService class?"*.
+Start the [MCP server](https://modelcontextprotocol.io/) to let your agent query the project.
 
 ```bash
 ast-metrics mcp .
@@ -150,13 +147,11 @@ ast-metrics mcp .
 
 Before an edit, `get_change_impact` tells the agent which files and tests depend on the one it is about to touch.
 
-An agent writes faster than anyone reviews, and a cycle between two modules takes one import. After a change, one command says what it did to the architecture, in about a second:
+After editing, call `check_architecture_change` to look for new cycles and repeated code. To run the same check in a Git hook, use
 
 ```bash
 ast-metrics architecture --since HEAD --strict
 ```
-
-It names the import that closes a cycle and the way back, and the lines the change wrote that already exist elsewhere, with the file and line to reuse instead. It fails when the change made the architecture worse, so it works as a hook. The same check is the MCP tool `check_architecture_change`.
 
 ➡️ [MCP server setup and tools](https://ast-metrics.dev/ai/mcp-server/)
 
@@ -164,11 +159,7 @@ It names the import that closes a cycle and the way back, and the lines the chan
 
 Go, PHP, Python, Rust, Java, C#, TypeScript, C++ and Ruby.
 
-The same model scores every language: an `if` costs the same in Go as in Ruby,
-and a line of code is counted the same way in PHP as in C++. Compare a Python
-service with its Rust rewrite and the numbers mean the same thing. The
-[language matrix](docs/language-conformance.md) lists what is checked and where
-each parser stops.
+The [language matrix](docs/language-conformance.md) documents how each parser handles complexity, logical lines, dependency resolution and test discovery. It includes examples and known limitations.
 
 <details>
 <summary>How C++ is read</summary>
@@ -184,6 +175,16 @@ paths.
 </details>
 
 ## Contributing
+
+<p align="center" style="text-align:center">
+<a href="https://github.com/ast-metrics/ast-metrics/actions/workflows/test.yml"><img src="https://github.com/ast-metrics/ast-metrics/actions/workflows/test.yml/badge.svg" alt="CI"></a>
+<img src="https://img.shields.io/github/v/release/ast-metrics/ast-metrics" alt="GitHub Release">
+<a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+<a href="https://github.com/sponsors/Halleck45"><img src="https://img.shields.io/static/v1?label=Sponsor&amp;message=%E2%9D%A4&amp;logo=GitHub&amp;color=%23fe8e86" alt=""></a>
+<img src="https://img.shields.io/github/downloads/ast-metrics/ast-metrics/total" alt="GitHub all releases">
+<a href="https://goreportcard.com/report/github.com/ast-metrics/ast-metrics"><img src="https://goreportcard.com/badge/github.com/ast-metrics/ast-metrics" alt="Go Report Card"></a>
+<a href="https://pkg.go.dev/github.com/ast-metrics/ast-metrics"><img src="https://pkg.go.dev/badge/github.com/ast-metrics/ast-metrics.svg" alt="Go Reference"></a>
+<a href="https://github.com/avelino/awesome-go"><img src="https://awesome.re/mentioned-badge-flat.svg" alt="Mentioned in Awesome Go"></a></p>
 
 Discussions, bug reports and pull requests are welcome: [start here](.github/CONTRIBUTING.md). AST Metrics is open-source software [licensed under the MIT license](LICENSE).
 
