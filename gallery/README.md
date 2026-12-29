@@ -34,7 +34,7 @@ files change independently.
    snapshots against the source tags before committing.
 3. Commit the manifest and exports together. Run `mkdocs build --strict` and
    check both release selections, the highlighted component and the comparison.
-   A link like `/gallery/?release=earlier#vue` opens the earlier snapshot card.
+   A link like `/gallery/?release=earlier#vue` opens the earlier map directly.
 
 The build hook reads the architecture map data embedded in the committed HTML.
 It counts unique directed links in the initial map, excluding intra-component

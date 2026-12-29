@@ -13,29 +13,58 @@ try {
   await page.goto(url.href);
   const projects = page.locator(".atlas article:visible");
   const count = await projects.count();
-  assert(count >= 9);
+  assert(count >= 30);
   for (const width of [320, 390, 1360]) {
     await page.setViewportSize({width, height: 850});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     assert.equal(await page.locator(".snapshot:visible").count(), count);
   }
 
+  const help = page.locator(".legend a");
+  const tip = page.locator("#map-tip");
+  await help.hover();
+  assert(await tip.isVisible());
+  await page.keyboard.press("Escape");
+  assert(await tip.isHidden());
+  await help.click();
+  assert(await tip.isVisible());
+  await page.locator("h1").first().click();
+  assert(await tip.isHidden());
+
   const search = page.locator(".atlas input");
-  await search.fill("C#");
+  const language = page.locator(".atlas select");
+  await language.selectOption("C#");
+  assert(await projects.count() > 1);
+  await search.fill("Humanizer");
   assert.equal(await projects.count(), 1);
   await page.locator(".atlas-tools button").first().click();
-  const selected = page.locator(".snapshot:visible .summary a");
-  assert.match(await selected.getAttribute("href"), /before\.html$/);
-  await page.reload();
+  if (url.protocol !== "file:") await page.reload();
   assert.equal(await projects.count(), 1);
-  assert.match(await selected.getAttribute("href"), /before\.html$/);
+  await page.locator("#humanizer h2 a:visible").click();
+  assert(page.url().endsWith("/humanizer/before.html"));
+  await page.goto(url.href);
   await search.fill("no matches");
   await page.locator(".atlas-empty button").click();
   assert.equal(await projects.count(), count);
 
+  for (const slug of ["django", "humanizer"]) {
+    await page.goto(url.href + "#" + slug);
+    await page.waitForURL("**/" + slug + "/map.html*");
+    await page.goto(url.href);
+    await page.locator("#" + slug + " h2 a:visible").click();
+    assert(page.url().includes("/" + slug + "/map.html"));
+    await page.goto(url.href);
+  }
+
+  const cards = await projects.allInnerTexts();
+  for (const text of cards) {
+    assert(!/Imported by|\d+ files|\d+ links|\b[0-9a-f]{7}\b/.test(text), text);
+    assert(text.includes("Open map"));
+  }
+
   const links = await page.locator(".atlas .drawing").evaluateAll(items =>
-    items.map(link => [link.href, link.parentElement.querySelector(".focus a").textContent]));
-  const changes = await page.locator(".compare a").evaluateAll(items => items.map(link => link.href));
+    items.map(link => [link.href, link.dataset.component]));
+  const changes = await page.locator("a.compare:visible").evaluateAll(items => items.map(link => link.href));
   assert.equal(links.length, count * 2);
   assert.equal(changes.length, count);
   for (const [link, label] of links) {
@@ -44,7 +73,7 @@ try {
   }
   for (const link of changes) {
     await page.goto(link);
-    assert(await page.locator("article").count(), link);
+    assert(await page.locator("article, .score-row").count(), link);
   }
   assert.deepEqual(errors, []);
   console.log(`Verified ${links.length} maps and ${changes.length} release comparisons`);

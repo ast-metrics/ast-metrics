@@ -142,5 +142,501 @@
         "commit": "123913715afeb8a437e6388b4473fcc4753e1c9a"
       }
     ]
+  },
+  {
+    "slug": "vite",
+    "name": "Vite",
+    "language": "TypeScript",
+    "repo": "vitejs/vite",
+    "versions": [
+      {
+        "tag": "v6.0.0",
+        "commit": "814120f2ad387ca3d1e16c7dd403b04ca4b97f75"
+      },
+      {
+        "tag": "v6.1.0",
+        "commit": "051370a332df99d107365ed6beab418ef017eff6"
+      }
+    ]
+  },
+  {
+    "slug": "fastapi",
+    "name": "FastAPI",
+    "language": "Python",
+    "repo": "fastapi/fastapi",
+    "versions": [
+      {
+        "tag": "0.110.0",
+        "commit": "e40747f10ae911910e9cb9a9684576f3b21304c9"
+      },
+      {
+        "tag": "0.115.0",
+        "commit": "40e33e492dbf4af6172997f4e3238a32e56cbe26"
+      }
+    ]
+  },
+  {
+    "slug": "gin",
+    "name": "Gin",
+    "language": "Go",
+    "repo": "gin-gonic/gin",
+    "versions": [
+      {
+        "tag": "v1.9.1",
+        "commit": "4ea0e648e38a63d6caff14100f5eab5c50912bcd"
+      },
+      {
+        "tag": "v1.10.0",
+        "commit": "75ccf94d605a05fe24817fc2f166f6f2959d5cea"
+      }
+    ]
+  },
+  {
+    "slug": "flask",
+    "name": "Flask",
+    "language": "Python",
+    "repo": "pallets/flask",
+    "versions": [
+      {
+        "tag": "3.0.0",
+        "commit": "735a4701d6d5e848241e7d7535db898efb62d400"
+      },
+      {
+        "tag": "3.1.0",
+        "commit": "ab8149664182b662453a563161aa89013c806dc9"
+      }
+    ]
+  },
+  {
+    "slug": "tokio",
+    "name": "Tokio",
+    "language": "Rust",
+    "repo": "tokio-rs/tokio",
+    "versions": [
+      {
+        "tag": "tokio-1.42.0",
+        "commit": "bb9d57017e100985f86d8ca41ac105ee9140423e"
+      },
+      {
+        "tag": "tokio-1.44.0",
+        "commit": "8182ecf2628d5e80dac52b8ed1ea466dbb0925b9"
+      }
+    ]
+  },
+  {
+    "slug": "composer",
+    "name": "Composer",
+    "language": "PHP",
+    "repo": "composer/composer",
+    "versions": [
+      {
+        "tag": "2.7.0",
+        "commit": "96d107e2bfe61bb9eafe55a9d45bd7faed1dd461"
+      },
+      {
+        "tag": "2.8.0",
+        "commit": "d5e75c21ceeb6829918a75ed63b56c576b4a6261"
+      }
+    ]
+  },
+  {
+    "slug": "nestjs",
+    "name": "NestJS",
+    "language": "TypeScript",
+    "repo": "nestjs/nest",
+    "versions": [
+      {
+        "tag": "v10.4.0",
+        "commit": "5bcd0247980d66b91afcc338a64768c10a1f98b1"
+      },
+      {
+        "tag": "v11.0.0",
+        "commit": "e19b5866a21ad28c0229f0a0f988ca1339c2a592"
+      }
+    ]
+  },
+  {
+    "slug": "requests",
+    "name": "Requests",
+    "language": "Python",
+    "repo": "psf/requests",
+    "versions": [
+      {
+        "tag": "v2.31.0",
+        "commit": "147c8511ddbfa5e8f71bbf5c18ede0c4ceb3bba4"
+      },
+      {
+        "tag": "v2.32.3",
+        "commit": "0e322af87745eff34caffe4df68456ebc20d9068"
+      }
+    ]
+  },
+  {
+    "slug": "mockito",
+    "name": "Mockito",
+    "language": "Java",
+    "repo": "mockito/mockito",
+    "versions": [
+      {
+        "tag": "v5.14.0",
+        "commit": "8a0e586e73f7f307c83c341698ec86fd3c4e18a6"
+      },
+      {
+        "tag": "v5.15.2",
+        "commit": "e04dbbe3c83badb0d7d6d9cd700f456e227a9bb3"
+      }
+    ]
+  },
+  {
+    "slug": "clap",
+    "name": "clap",
+    "language": "Rust",
+    "repo": "clap-rs/clap",
+    "versions": [
+      {
+        "tag": "v4.4.0",
+        "commit": "2e4964541886a524992b08b2adb823850d59b669"
+      },
+      {
+        "tag": "v4.5.0",
+        "commit": "a751c5fe65cd33cb09e85ff3039b4fd0182cdb6e"
+      }
+    ]
+  },
+  {
+    "slug": "caddy",
+    "name": "Caddy",
+    "language": "Go",
+    "repo": "caddyserver/caddy",
+    "versions": [
+      {
+        "tag": "v2.8.4",
+        "commit": "7088605cc11c52c2777ab613dfc5c2a9816006e4"
+      },
+      {
+        "tag": "v2.9.1",
+        "commit": "0e570e0cc717f02cf3800ae741df70cd074c7275"
+      }
+    ]
+  },
+  {
+    "slug": "monolog",
+    "name": "Monolog",
+    "language": "PHP",
+    "repo": "Seldaek/monolog",
+    "versions": [
+      {
+        "tag": "3.8.0",
+        "commit": "32e515fdc02cdafbe4593e30a9350d486b125b67"
+      },
+      {
+        "tag": "3.9.0",
+        "commit": "10d85740180ecba7896c87e06a166e0c95a0e3b6"
+      }
+    ]
+  },
+  {
+    "slug": "jsonnet",
+    "name": "Json.NET",
+    "language": "C#",
+    "repo": "JamesNK/Newtonsoft.Json",
+    "versions": [
+      {
+        "tag": "13.0.2",
+        "commit": "4fba53a324c445f06ee08e45a015c346000a7ef2"
+      },
+      {
+        "tag": "13.0.3",
+        "commit": "0a2e291c0d9c0c7675d445703e51750363a549ef"
+      }
+    ]
+  },
+  {
+    "slug": "query",
+    "name": "TanStack Query",
+    "language": "TypeScript",
+    "repo": "TanStack/query",
+    "versions": [
+      {
+        "tag": "v5.60.0",
+        "commit": "3ea6c0c875ca680da34e05a66d06c8880b5e8687"
+      },
+      {
+        "tag": "v5.66.0",
+        "commit": "ebe996d70dd46b4f3c926b3cc9671a88bfdae349"
+      }
+    ]
+  },
+  {
+    "slug": "pytest",
+    "name": "pytest",
+    "language": "Python",
+    "repo": "pytest-dev/pytest",
+    "versions": [
+      {
+        "tag": "8.2.0",
+        "commit": "6bd3f313447290380cbc2db30fb9ee5cca7eb941"
+      },
+      {
+        "tag": "8.3.0",
+        "commit": "a7d5a8eba9addd119432fa71880b51052a89812f"
+      }
+    ]
+  },
+  {
+    "slug": "phpunit",
+    "name": "PHPUnit",
+    "language": "PHP",
+    "repo": "sebastianbergmann/phpunit",
+    "versions": [
+      {
+        "tag": "11.4.0",
+        "commit": "89fe0c530133c08f7fff89d3d727154e4e504925"
+      },
+      {
+        "tag": "11.5.0",
+        "commit": "0569902506a6c0878930b87ea79ec3b50ea563f7"
+      }
+    ]
+  },
+  {
+    "slug": "sinatra",
+    "name": "Sinatra",
+    "language": "Ruby",
+    "repo": "sinatra/sinatra",
+    "versions": [
+      {
+        "tag": "v3.2.0",
+        "commit": "4e8fdb5172a81c1c237388f264e5684a4a15ed4f"
+      },
+      {
+        "tag": "v4.0.0",
+        "commit": "b626e2d82c23b4fde0b51782fd32ca27ccde1d1a"
+      }
+    ]
+  },
+  {
+    "slug": "dapper",
+    "name": "Dapper",
+    "language": "C#",
+    "repo": "DapperLib/Dapper",
+    "versions": [
+      {
+        "tag": "2.1.35",
+        "commit": "360367ca5475425944fb390433cb0f1817ad2dcb"
+      },
+      {
+        "tag": "2.1.44",
+        "commit": "b51cc77596f092de88e844ce8f2c75d6fd371936"
+      }
+    ]
+  },
+  {
+    "slug": "zod",
+    "name": "Zod",
+    "language": "TypeScript",
+    "repo": "colinhacks/zod",
+    "versions": [
+      {
+        "tag": "v3.23.8",
+        "commit": "ca42965df46b2f7e2747db29c40a26bcb32a51d5"
+      },
+      {
+        "tag": "v3.24.1",
+        "commit": "65adeeacef0274abbda5438470a3d2bfd376256d"
+      }
+    ]
+  },
+  {
+    "slug": "pydantic",
+    "name": "Pydantic",
+    "language": "Python",
+    "repo": "pydantic/pydantic",
+    "versions": [
+      {
+        "tag": "v2.9.0",
+        "commit": "ed92d0a921d3464f08c5aa67dcbd262bf67110b1"
+      },
+      {
+        "tag": "v2.10.0",
+        "commit": "910bc54b6d5c05e4eabb4a9076def9e7ed23d38a"
+      }
+    ]
+  },
+  {
+    "slug": "axum",
+    "name": "axum",
+    "language": "Rust",
+    "repo": "tokio-rs/axum",
+    "versions": [
+      {
+        "tag": "axum-v0.7.9",
+        "commit": "9983bc1da460becd3a0f08c513d610411e84dd43"
+      },
+      {
+        "tag": "axum-v0.8.4",
+        "commit": "8762520da82cd99b78b35869069b36cfa305d4b9"
+      }
+    ]
+  },
+  {
+    "slug": "redux",
+    "name": "Redux",
+    "language": "TypeScript",
+    "repo": "reduxjs/redux",
+    "versions": [
+      {
+        "tag": "v5.0.0",
+        "commit": "549589e25fb98006226fe83a597bb3a03fe96362"
+      },
+      {
+        "tag": "v5.0.1",
+        "commit": "50b010210df25c470386f7e39a9389a4a77b3842"
+      }
+    ]
+  },
+  {
+    "slug": "rich",
+    "name": "Rich",
+    "language": "Python",
+    "repo": "Textualize/rich",
+    "versions": [
+      {
+        "tag": "v13.8.0",
+        "commit": "9ec419154102acce7363e3958bec6c261864d7fb"
+      },
+      {
+        "tag": "v13.9.4",
+        "commit": "43d3b04725ab9731727fb1126e35980c62f32377"
+      }
+    ]
+  },
+  {
+    "slug": "gson",
+    "name": "Gson",
+    "language": "Java",
+    "repo": "google/gson",
+    "versions": [
+      {
+        "tag": "gson-parent-2.11.0",
+        "commit": "828a97be0f8d58108b140b77df8dc76b657f4a87"
+      },
+      {
+        "tag": "gson-parent-2.12.1",
+        "commit": "29e3d1d2cc0ce4175378e511a87f538561625515"
+      }
+    ]
+  },
+  {
+    "slug": "symfony",
+    "name": "Symfony",
+    "language": "PHP",
+    "repo": "symfony/symfony",
+    "versions": [
+      {
+        "tag": "v7.2.0",
+        "commit": "df8cd437bf489cf5aebe7e01e61daad120321c3b"
+      },
+      {
+        "tag": "v7.3.0",
+        "commit": "5babe8da13d379288ec141f9b5e325a1a6c39611"
+      }
+    ]
+  },
+  {
+    "slug": "prometheus",
+    "name": "Prometheus",
+    "language": "Go",
+    "repo": "prometheus/prometheus",
+    "versions": [
+      {
+        "tag": "v3.0.0",
+        "commit": "c5d009d57fcccb7247e1191a0b10d74b06295388"
+      },
+      {
+        "tag": "v3.1.0",
+        "commit": "7086161a93b262aa0949dbf2aba15a5a7b13e0a3"
+      }
+    ]
+  },
+  {
+    "slug": "esbuild",
+    "name": "esbuild",
+    "language": "Go",
+    "repo": "evanw/esbuild",
+    "versions": [
+      {
+        "tag": "v0.24.0",
+        "commit": "d34e79e2a998c21bb71d57b92b0017ca11756912"
+      },
+      {
+        "tag": "v0.25.0",
+        "commit": "e9174d671b1882758cd32ac5e146200f5bee3e45"
+      }
+    ]
+  },
+  {
+    "slug": "spdlog",
+    "name": "spdlog",
+    "language": "C++",
+    "repo": "gabime/spdlog",
+    "versions": [
+      {
+        "tag": "v1.14.1",
+        "commit": "27cb4c76708608465c413f6d0e6b8d99a4d84302"
+      },
+      {
+        "tag": "v1.15.0",
+        "commit": "8e5613379f5140fefb0b60412fbf1f5406e7c7f8"
+      }
+    ]
+  },
+  {
+    "slug": "hookform",
+    "name": "React Hook Form",
+    "language": "TypeScript",
+    "repo": "react-hook-form/react-hook-form",
+    "versions": [
+      {
+        "tag": "v7.53.0",
+        "commit": "35e2d7744c250b2844717b753bc48a81c9ac4e56"
+      },
+      {
+        "tag": "v7.54.0",
+        "commit": "893ffcecee60605b9cdaa268562a3abc398029e4"
+      }
+    ]
+  },
+  {
+    "slug": "httpx",
+    "name": "HTTPX",
+    "language": "Python",
+    "repo": "encode/httpx",
+    "versions": [
+      {
+        "tag": "0.27.0",
+        "commit": "326b9431c761e1ef1e00b9f760d1f654c8db48c6"
+      },
+      {
+        "tag": "0.28.0",
+        "commit": "80960fa31918d7663c3f4c3ad61661cf0e80628f"
+      }
+    ]
+  },
+  {
+    "slug": "pinia",
+    "name": "Pinia",
+    "language": "TypeScript",
+    "repo": "vuejs/pinia",
+    "versions": [
+      {
+        "tag": "pinia@2.2.0",
+        "commit": "edd900663df403864067678abf6e3f02289a8af0"
+      },
+      {
+        "tag": "v2.3.0",
+        "commit": "1d8f3411deae55cd7987785bd286005fe86566be"
+      }
+    ]
   }
 ]
