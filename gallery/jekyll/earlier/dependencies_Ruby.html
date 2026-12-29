@@ -1,0 +1,2969 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<title>Jekyll v4.3.0 · Dependencies - Ruby</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+rel="stylesheet">
+<style>
+:root {
+--font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+--font-mono: 'JetBrains Mono', monospace;
+}
+/* Quiet text is slate 500 (#64748b) on the white cards and on the
+slate 50 page wash, and slate 600 (#475569) on tinted pills and
+segmented tracks. Those are the lightest greys that still clear
+the 4.5:1 contrast ratio the report is asserted against. */
+body {
+font-family: var(--font-sans);
+background-color: #f8fafc;
+/* Slate 50 */
+color: #0f172a;
+/* Slate 900 */
+}
+.font-mono {
+font-family: var(--font-mono);
+}
+/* Page canvas: a very light wash so white cards still read as raised */
+.report-canvas {
+background:
+radial-gradient(1200px 500px at 12% -8%, #eef4ff 0%, rgba(238, 244, 255, 0) 60%),
+radial-gradient(900px 420px at 92% 4%, #f4f1ff 0%, rgba(244, 241, 255, 0) 55%),
+#f6f8fb;
+min-height: 100vh;
+}
+.card-graph {
+height: 135px;
+}
+/* Sortable tables. Only the headers enhanced by the sorting script
+(see the end of the body) become interactive. */
+.sortable th {
+cursor: default;
+}
+.sortable th.sort-header {
+cursor: pointer;
+}
+.sortable th .sort-btn {
+display: inline-flex;
+align-items: center;
+gap: 0.25rem;
+font: inherit;
+color: inherit;
+letter-spacing: inherit;
+text-transform: inherit;
+text-align: inherit;
+background: none;
+border: 0;
+padding: 0;
+cursor: pointer;
+}
+.sortable th .sort-btn:focus-visible {
+outline: 2px solid #93c5fd;
+/* Blue 300 */
+outline-offset: 2px;
+border-radius: 2px;
+}
+/* Direction indicator: idle (both ways), then ascending / descending */
+.sortable th .sort-arrow::after {
+content: '\2195';
+font-size: 0.85em;
+line-height: 1;
+opacity: 0.3;
+}
+.sortable th[aria-sort="ascending"] .sort-arrow::after {
+content: '\2191';
+opacity: 0.8;
+}
+.sortable th[aria-sort="descending"] .sort-arrow::after {
+content: '\2193';
+opacity: 0.8;
+}
+.progress {
+height: 10px;
+background-color: #e4e4e4;
+border-radius: 20px;
+overflow: hidden;
+}
+[x-cloak] {
+display: none !important;
+}
+/* Animations */
+@keyframes fadeInUp {
+from {
+opacity: 0;
+transform: translateY(10px);
+}
+to {
+opacity: 1;
+transform: translateY(0);
+}
+}
+.animate-fade-in-up {
+animation: fadeInUp 0.5s ease-out forwards;
+}
+.stagger-1 {
+animation-delay: 0.1s;
+}
+.stagger-2 {
+animation-delay: 0.2s;
+}
+.stagger-3 {
+animation-delay: 0.3s;
+}
+.stagger-4 {
+animation-delay: 0.4s;
+}
+.stagger-5 {
+animation-delay: 0.5s;
+}
+/* Clean Google Labs style tooltip */
+.graph-tooltip {
+position: fixed;
+pointer-events: none;
+z-index: 50;
+background: rgba(255, 255, 255, 0.95);
+backdrop-filter: blur(4px);
+color: #1e293b;
+font-size: 12px;
+line-height: 1.5;
+padding: 8px 12px;
+border-radius: 8px;
+box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+border: 1px solid #e2e8f0;
+transform: translate(-50%, calc(-100% - 12px));
+opacity: 0;
+transition: opacity 150ms ease, transform 150ms ease;
+white-space: normal;
+max-width: 280px;
+}
+.graph-tooltip.visible {
+opacity: 1;
+transform: translate(-50%, calc(-100% - 8px));
+}
+/* Navigation sidebar - hidden on mobile, overlay when toggled */
+@media (max-width: 1023px) {
+.nav-sidebar {
+position: fixed;
+left: 0;
+top: 0;
+z-index: 40;
+width: 260px;
+transform: translateX(-100%);
+transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+box-shadow: none;
+}
+.nav-sidebar.nav-open {
+display: flex;
+transform: translateX(0);
+box-shadow: 4px 0 12px rgba(0,0,0,0.1);
+}
+}
+/* File explorer sidebar */
+.file-sidebar {
+position: fixed;
+right: 0;
+top: 0;
+height: 100vh;
+z-index: 40;
+background: white;
+border-left: 1px solid #e2e8f0;
+transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+transform: translateX(100%);
+display: flex;
+flex-direction: column;
+}
+.file-sidebar.translate-x-0 { transform: translateX(0); }
+.file-sidebar.translate-x-full { transform: translateX(100%); }
+@media (min-width: 1024px) { .file-sidebar { width: 320px; } }
+@media (max-width: 1023px) { .file-sidebar { width: 85vw; max-width: 360px; } }
+/* ------------------------------------------------------------------
+Shared report components.
+Every page is built from the same few pieces, in this order:
+1. .page-hero      the verdict: what this page found, in words
+2. .kpi-strip      the two to four numbers that back the verdict
+3. .soft-card      one card per idea, with .card-title/.card-sub
+4. .stat-tile      a single metric, with its meter and its target
+5. .insight        a one-sentence diagnosis, colored by severity
+Severity is always expressed with the same three words in class
+names and data attributes: good, warn, bad.
+------------------------------------------------------------------ */
+/* 1. Page hero: verdict sentence + supporting numbers */
+.page-hero {
+background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 45%, #ecfdf5 100%);
+border: 1px solid #e2e8f0;
+border-radius: 24px;
+padding: 2rem;
+}
+@media (min-width: 768px) {
+.page-hero { padding: 2.5rem; }
+}
+.page-kicker {
+font-size: 11px;
+font-weight: 600;
+letter-spacing: 0.14em;
+text-transform: uppercase;
+color: #64748b;
+}
+.verdict-title {
+font-size: 1.875rem;
+line-height: 1.15;
+font-weight: 700;
+letter-spacing: -0.02em;
+color: #0f172a;
+}
+@media (min-width: 768px) {
+.verdict-title { font-size: 2.25rem; }
+}
+/* Second half of the verdict, deliberately quieter than the first */
+.verdict-muted { color: #64748b; }
+.verdict-lead {
+font-size: 0.9375rem;
+line-height: 1.65;
+color: #475569;
+max-width: 60ch;
+}
+.verdict-lead strong {
+font-weight: 600;
+color: #0f172a;
+}
+/* 2. KPI strip: big numbers, quiet labels, thin separators */
+.kpi-strip {
+display: flex;
+flex-wrap: wrap;
+gap: 2rem;
+}
+.kpi-value {
+font-size: 1.875rem;
+font-weight: 700;
+letter-spacing: -0.03em;
+line-height: 1.1;
+color: #0f172a;
+font-family: var(--font-mono);
+}
+.kpi-label {
+font-size: 11px;
+color: #64748b;
+margin-top: 0.25rem;
+line-height: 1.4;
+}
+.kpi-strip--divided > * + * {
+padding-left: 2rem;
+border-left: 1px solid #e2e8f0;
+}
+/* 3. Soft card: calmer than .dashboard-card, no hover lift */
+.soft-card {
+background: white;
+border: 1px solid #e2e8f0;
+border-radius: 20px;
+padding: 1.5rem;
+}
+.card-title {
+font-size: 1.0625rem;
+font-weight: 600;
+letter-spacing: -0.01em;
+color: #0f172a;
+}
+/* Every card says what it shows, in plain words */
+.card-sub {
+font-size: 0.8125rem;
+color: #64748b;
+margin-top: 0.125rem;
+}
+/* 4. Stat tile: one metric, its meter, its target */
+.stat-tile {
+background: white;
+border: 1px solid #e2e8f0;
+border-radius: 16px;
+padding: 1.125rem 1.25rem;
+}
+.stat-tile-label {
+font-size: 0.8125rem;
+color: #64748b;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 0.5rem;
+}
+.stat-tile-value {
+font-size: 1.75rem;
+font-weight: 700;
+letter-spacing: -0.03em;
+line-height: 1.15;
+color: #0f172a;
+margin-top: 0.375rem;
+font-family: var(--font-mono);
+}
+.stat-tile-target {
+font-size: 11px;
+color: #64748b;
+margin-top: 0.5rem;
+}
+/* Meter: shared by stat tiles, verdict rows and list rows */
+.meter {
+height: 6px;
+border-radius: 999px;
+background: #e8ecf1;
+overflow: hidden;
+margin-top: 0.625rem;
+}
+.meter-fill {
+height: 100%;
+border-radius: 999px;
+transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* Severity colors, one source of truth */
+.dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; display: inline-block; }
+.sev-good { background-color: #22c55e; }
+.sev-warn { background-color: #f59e0b; }
+.sev-bad { background-color: #ef4444; }
+.sev-none { background-color: #cbd5e1; }
+.text-good { color: #15803d; }
+.text-warn { color: #b45309; }
+.text-bad { color: #b91c1c; }
+.text-none { color: #64748b; }
+/* Level pill: "High risk", "Isolated", ... */
+.level-pill {
+display: inline-flex;
+align-items: center;
+gap: 0.5rem;
+font-size: 0.75rem;
+font-weight: 600;
+padding: 0.375rem 0.875rem;
+border-radius: 999px;
+background: white;
+border: 1px solid #e2e8f0;
+color: #334155;
+}
+.level-pill--good { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.level-pill--warn { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+.level-pill--bad { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+/* 5. Insight: a single sentence of diagnosis */
+.insight {
+display: flex;
+gap: 0.75rem;
+align-items: flex-start;
+font-size: 0.875rem;
+line-height: 1.6;
+padding: 0.875rem 1.125rem;
+border-radius: 14px;
+border: 1px solid #e2e8f0;
+background: #f8fafc;
+color: #334155;
+}
+.insight strong { font-weight: 600; color: #0f172a; }
+.insight--good { background: #f0fdf4; border-color: #bbf7d0; }
+.insight--warn { background: #fffbeb; border-color: #fde68a; }
+.insight--bad { background: #fef2f2; border-color: #fecaca; }
+.insight .dot { margin-top: 0.45rem; }
+/* List rows: name on the left, value on the right */
+.data-row {
+display: flex;
+align-items: center;
+gap: 0.875rem;
+padding: 0.75rem 0;
+border-bottom: 1px solid #f1f5f9;
+}
+.data-row:last-child { border-bottom: 0; }
+.row-name {
+font-size: 0.875rem;
+font-weight: 500;
+color: #0f172a;
+min-width: 0;
+}
+.row-meta {
+font-size: 0.75rem;
+color: #64748b;
+margin-top: 0.125rem;
+}
+.row-value {
+font-family: var(--font-mono);
+font-size: 0.875rem;
+font-weight: 600;
+color: #0f172a;
+text-align: right;
+flex-shrink: 0;
+}
+/* Code identifiers, wherever they appear in prose */
+.ident {
+font-family: var(--font-mono);
+font-size: 0.875em;
+background: rgba(148, 163, 184, 0.16);
+padding: 0.1em 0.4em;
+border-radius: 5px;
+}
+/* Summary rows on the dashboard: each one links to the screen where
+that metric can be acted on. */
+.summary-row {
+display: flex;
+align-items: center;
+gap: 0.75rem;
+padding: 0.875rem 0.75rem;
+margin: 0 -0.75rem;
+border-bottom: 1px solid rgba(226, 232, 240, 0.6);
+border-radius: 10px;
+transition: background 0.15s ease;
+}
+.summary-row:last-child { border-bottom: 0; }
+.summary-row:hover { background: rgba(255, 255, 255, 0.55); }
+.summary-row-label {
+display: flex;
+align-items: center;
+gap: 0.375rem;
+min-width: 0;
+font-size: 1rem;
+font-weight: 500;
+color: #0f172a;
+}
+.summary-row-arrow {
+width: 0.875rem;
+height: 0.875rem;
+flex-shrink: 0;
+color: #64748b;
+opacity: 0;
+transform: translateX(-3px);
+transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.summary-row:hover .summary-row-arrow,
+.summary-row-label:focus-visible .summary-row-arrow {
+opacity: 1;
+transform: translateX(0);
+}
+/* ---- Navigation ------------------------------------------------- */
+.nav-link, .nav-group-btn {
+display: flex;
+align-items: center;
+gap: 0.75rem;
+width: 100%;
+padding: 0.5rem 0.75rem;
+border-radius: 10px;
+font-size: 0.875rem;
+font-weight: 500;
+color: #475569;
+text-align: left;
+background: none;
+border: 0;
+cursor: pointer;
+transition: background 0.15s ease, color 0.15s ease;
+}
+.nav-link + .nav-link, .nav-group, .nav-link + .nav-group { margin-top: 0.125rem; }
+.nav-link:hover, .nav-group-btn:hover { background: #f1f5f9; color: #0f172a; }
+.nav-link--active {
+background: #eff6ff;
+color: #1d4ed8;
+font-weight: 600;
+}
+.nav-link--active:hover { background: #eff6ff; color: #1d4ed8; }
+.nav-link--quiet { color: #64748b; }
+.nav-icon { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+.nav-chevron {
+width: 0.875rem;
+height: 0.875rem;
+margin-left: auto;
+flex-shrink: 0;
+color: #cbd5e1;
+transition: transform 0.2s ease;
+}
+/* The groups are native <details>, so the menu paints in its final
+state without waiting for any script (no jump on load). */
+.nav-group > summary { list-style: none; }
+.nav-group > summary::-webkit-details-marker { display: none; }
+.nav-group[open] > summary .nav-chevron { transform: rotate(90deg); }
+.nav-sublist {
+margin: 0.125rem 0 0.25rem 0;
+padding-left: 2.1rem;
+display: flex;
+flex-direction: column;
+}
+.nav-sublink {
+padding: 0.375rem 0.75rem;
+border-radius: 8px;
+font-size: 0.8125rem;
+color: #64748b;
+transition: background 0.15s ease, color 0.15s ease;
+}
+.nav-sublink:hover { background: #f1f5f9; color: #0f172a; }
+/* A small badge after the entries that ask for more from the reader */
+.nav-sublink:has(.nav-badge) { white-space: nowrap; }
+/* The sidebar keeps a fixed width: a seventh of a wide screen is too
+much, a seventh of a laptop too little for the longest entries. */
+@media (min-width: 1024px) {
+body div.lg\:grid.lg\:grid-cols-7 { grid-template-columns: 14rem repeat(6, minmax(0, 1fr)) !important; }
+}
+.nav-badge {
+display: inline-block; vertical-align: super; margin-left: 0.2rem;
+font-size: 0.4375rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1;
+color: #7c3aed; background: #f5f3ff; border-radius: 999px; padding: 0.15rem 0.3rem;
+}
+.nav-sublink--active .nav-badge { color: #6d28d9; background: #ede9fe; }
+.nav-sublink--active {
+color: #1d4ed8;
+font-weight: 600;
+background: #eff6ff;
+}
+.nav-sublink--active:hover { background: #eff6ff; color: #1d4ed8; }
+/* Contributor chip: initials, overlaid by a Gravatar when one exists.
+Chips overlap slightly, like a stack of faces. */
+.contributor-chip {
+position: relative;
+width: 34px;
+height: 34px;
+border-radius: 999px;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+font-size: 11px;
+font-weight: 600;
+color: white;
+flex-shrink: 0;
+overflow: hidden;
+border: 2px solid white;
+box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+.contributor-chip + .contributor-chip { margin-left: -10px; }
+.contributor-chip-img {
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+object-fit: cover;
+}
+/* Segmented control, used for language tabs and small view switches */
+.seg {
+display: inline-flex;
+align-items: center;
+gap: 2px;
+padding: 3px;
+background: rgba(226, 232, 240, 0.7);
+border-radius: 999px;
+}
+.seg-item {
+font-size: 0.8125rem;
+font-weight: 500;
+color: #475569;
+padding: 0.375rem 0.875rem;
+border-radius: 999px;
+white-space: nowrap;
+transition: background 0.15s ease, color 0.15s ease;
+}
+.seg-item:hover { color: #0f172a; background: rgba(255, 255, 255, 0.6); }
+.seg-item--active {
+background: white;
+color: #0f172a;
+font-weight: 600;
+box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.seg-item--active:hover { background: white; }
+/* Wrap only the report scope controls. Long folder names and mixed
+language projects must fit without overlapping the menu button. */
+.scope-switcher > div { max-width: 100%; min-width: 0; }
+.scope-switcher .seg { min-width: 0; flex-wrap: wrap; border-radius: 1.25rem; }
+.scope-switcher .seg-item { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.scope-switcher .seg-item span { white-space: nowrap; }
+@media (max-width: 1023px) {
+.scope-switcher { padding-left: 2.75rem; }
+.scope-switcher .seg-item { padding: .5rem .75rem; }
+}
+/* Section heading between two groups of cards */
+.section-title {
+font-size: 0.75rem;
+font-weight: 600;
+letter-spacing: 0.12em;
+text-transform: uppercase;
+color: #64748b;
+}
+/* Single tooltip bubble shared by the whole report: any element carrying
+data-tip (above it) or data-nav-tip (beside it) shows it on hover and
+on keyboard focus. It lives at the end of <body> and is placed by
+script: a bubble nested in the page would be clipped by the scrolling
+wrappers of the wide tables and by the sidebar. */
+.tip {
+position: fixed; top: 0; left: 0; z-index: 70; pointer-events: none;
+max-width: 280px;
+background: #1e293b; color: #f8fafc;
+font-size: 11px; font-weight: 400; line-height: 1.5;
+text-align: left; text-transform: none; letter-spacing: 0;
+padding: 8px 10px; border-radius: 8px;
+box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2);
+opacity: 0; visibility: hidden; transition: opacity 0.12s ease;
+}
+.tip.is-on { opacity: 1; visibility: visible; }
+.tip-arrow { position: absolute; width: 0; height: 0; border: 5px solid transparent; }
+.tip--top .tip-arrow { top: 100%; border-top-color: #1e293b; }
+.tip--bottom .tip-arrow { bottom: 100%; border-bottom-color: #1e293b; }
+.tip--right .tip-arrow { right: 100%; border-right-color: #1e293b; }
+[data-tip] { cursor: help; }
+[data-tip]:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 4px; }
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body>
+<!-- Mobile nav toggle -->
+<button id="nav-toggle" onclick="document.getElementById('nav-sidebar').classList.toggle('nav-open');document.getElementById('nav-backdrop').classList.toggle('hidden');"
+aria-label="Toggle navigation menu"
+class="lg:hidden fixed top-4 left-4 z-50 w-10 h-10 bg-white border border-slate-200 rounded-lg shadow flex items-center justify-center text-slate-600">
+<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+</svg>
+</button>
+<!-- Mobile nav backdrop -->
+<div id="nav-backdrop" class="hidden fixed inset-0 bg-black/30 z-30 lg:hidden"
+onclick="document.getElementById('nav-sidebar').classList.remove('nav-open');this.classList.add('hidden');"></div>
+<div class="lg:grid lg:grid-cols-7">
+<aside id="nav-sidebar"
+class="nav-sidebar hidden lg:flex self-start lg:sticky top-0 col-span-1 flex-col h-screen px-4 py-8 overflow-y-auto bg-white border-r rtl:border-r-0 rtl:border-l">
+<a href="https://github.com/ast-metrics/ast-metrics">
+<img src="images/logo-ast-metrics-small.png" alt="AST Metrics" class="h-auto mx-auto hover:opacity-70">
+</a>
+<div class="flex flex-col justify-between flex-1 mt-12">
+<a href="../../index.html?release=earlier" class="block mb-4 text-sm">← Gallery<br><strong>Jekyll v4.3.0</strong></a>
+<!-- Navigation. Grouped by the question the reader is asking,
+rather than by the metric family. The group holding the
+current page opens itself. -->
+<nav aria-label="Report sections">
+<a href="index_Ruby.html"
+class="nav-link "
+data-nav-tip="The verdict and the scores at a glance. Start here."
+>
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h12A2.25 2.25 0 0 1 20.25 6v3H3.75V6ZM3.75 12h7.5v8.25H6A2.25 2.25 0 0 1 3.75 18v-6ZM14.25 12h6v6A2.25 2.25 0 0 1 18 20.25h-3.75V12Z" />
+</svg>
+<span>Overview</span>
+</a>
+<!-- What the code is made of -->
+<details class="nav-group" data-nav-group="code">
+<summary class="nav-group-btn">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25M6.75 17.25 1.5 12l5.25-5.25M14.25 3.75l-4.5 16.5" />
+</svg>
+<span>The code</span>
+<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+</summary>
+<div class="nav-sublist">
+<a href="explorer_Ruby.html" class="nav-sublink " data-nav-tip="Every file, with its size, complexity and risk."
+>Files</a>
+<a href="classes_Ruby.html" class="nav-sublink " data-nav-tip="Every class, with its metrics."
+>Classes</a>
+<a href="testquality_Ruby.html" class="nav-sublink " data-nav-tip="How isolated and how traceable the tests are."
+>Tests</a>
+<a href="metrics_Ruby.html" class="nav-sublink " data-nav-tip="Every metric with its definition. For the curious."
+>All metrics <span class="nav-badge">advanced</span></a>
+</div>
+</details>
+<!-- How the pieces fit together -->
+<details class="nav-group" data-nav-group="archi" open>
+<summary class="nav-group-btn">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" />
+</svg>
+<span>Architecture</span>
+<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+</summary>
+<div class="nav-sublist">
+<a href="architecture_Ruby.html" class="nav-sublink " data-nav-tip="The components in layers, what runs against them, the way out."
+>Map</a>
+<a href="dependencies_Ruby.html" class="nav-sublink nav-sublink--active" data-nav-tip="Who depends on whom, package by package."
+aria-current="page">Dependencies</a>
+<a href="communities_Ruby.html" class="nav-sublink " data-nav-tip="The modules the code forms on its own, where they leak, what to cut first. Advanced."
+>Natural groups <span class="nav-badge">advanced</span></a>
+<a href="classification_Ruby.html" class="nav-sublink " data-nav-tip="What each class does: controller, repository, value object."
+>Roles</a>
+</div>
+</details>
+<!-- What may bite -->
+<details class="nav-group" data-nav-group="health">
+<summary class="nav-group-btn">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+</svg>
+<span>Health</span>
+<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+</summary>
+<div class="nav-sublist">
+<a href="linters_Ruby.html" class="nav-sublink " data-nav-tip="The rules the code breaks, and the ones it respects."
+>Rule violations</a>
+<a href="risks_Ruby.html" class="nav-sublink " data-nav-tip="The files where complexity meets churn: where a change is most likely to hurt."
+>Observations</a>
+</div>
+</details>
+<a href="busfactor_Ruby.html"
+class="nav-link "
+data-nav-tip="Who knows which part of the code, and what happens if they leave."
+>
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+</svg>
+<span>Team</span>
+</a>
+<a href="https://ast-metrics.dev/" class="nav-link nav-link--quiet">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+</svg>
+<span>Help</span>
+</a>
+</nav>
+<script>
+// Reopen the groups the reader left open, and remember any
+// change. Runs synchronously, right after the menu markup,
+// so the state is settled before the first paint.
+(function () {
+var state = {};
+try { state = JSON.parse(localStorage.getItem('ast-nav-open') || '{}'); } catch (e) { }
+document.querySelectorAll('details[data-nav-group]').forEach(function (group) {
+var key = group.getAttribute('data-nav-group');
+if (state[key]) group.open = true;
+group.addEventListener('toggle', function () {
+state[key] = group.open;
+try { localStorage.setItem('ast-nav-open', JSON.stringify(state)); } catch (e) { /* private mode */ }
+});
+});
+})();
+</script>
+</div>
+<!-- Project links -->
+<div class="flex items-center gap-2 px-4 pt-4 border-t border-gray-100">
+<a aria-label="Visit Github repository of AST Metrics"
+href="https://github.com/ast-metrics/ast-metrics/"
+class="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors">
+<svg viewBox="0 0 24 24" aria-hidden="true" class="h-5 w-5 fill-current">
+<path fill-rule="evenodd" clip-rule="evenodd"
+d="M12 2C6.477 2 2 6.463 2 11.97c0 4.404 2.865 8.14 6.839 9.458.5.092.682-.216.682-.48 0-.236-.008-.864-.013-1.695-2.782.602-3.369-1.337-3.369-1.337-.454-1.151-1.11-1.458-1.11-1.458-.908-.618.069-.606.069-.606 1.003.07 1.531 1.027 1.531 1.027.892 1.524 2.341 1.084 2.91.828.092-.643.35-1.083.636-1.332-2.22-.251-4.555-1.107-4.555-4.927 0-1.088.39-1.979 1.029-2.675-.103-.252-.446-1.266.098-2.638 0 0 .84-.268 2.75 1.022A9.607 9.607 0 0 1 12 6.82c.85.004 1.705.114 2.504.336 1.909-1.29 2.747-1.022 2.747-1.022.546 1.372.202 2.386.1 2.638.64.696 1.028 1.587 1.028 2.675 0 3.83-2.339 4.673-4.566 4.92.359.307.678.915.678 1.846 0 1.332-.012 2.407-.012 2.734 0 .267.18.577.688.48 3.97-1.32 6.833-5.054 6.833-9.458C22 6.463 17.522 2 12 2Z">
+</path>
+</svg>
+</a>
+<a aria-label="Sponsor AST Metrics on GitHub"
+href="https://github.com/sponsors/Halleck45"
+class="flex items-center gap-1.5 p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-pink-600 transition-colors">
+<svg viewBox="0 0 16 16" aria-hidden="true" class="h-5 w-5 fill-current">
+<path d="M4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.565 20.565 0 0 0 8 13.393a20.561 20.561 0 0 0 3.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.749.749 0 0 1-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5ZM8 14.25l-.345.666a.752.752 0 0 0 .69 0L8 14.25Zm-.008-12.306C6.936 1.257 5.775.75 4.25.75 2.104.75 0 2.535 0 5.5c0 2.909 2.067 5.283 3.885 6.85a21.994 21.994 0 0 0 3.65 2.52l.028.014.008.004.001.001c.276.135.579.135.856 0l.001-.001.008-.004.028-.014a15.005 15.005 0 0 0 .459-.246 21.99 21.99 0 0 0 3.192-2.274C13.933 10.783 16 8.409 16 5.5c0-2.965-2.104-4.75-4.25-4.75-1.525 0-2.686.507-3.742 1.194Z" />
+</svg>
+<span class="text-sm">Sponsor</span>
+</a>
+</div>
+</aside>
+<!-- Tooltips: one bubble for the whole page, kept inside the viewport.
+Events are delegated, so tooltips also work on the rows the tables
+render at runtime. -->
+<script>
+(function () {
+'use strict';
+var SELECTOR = '[data-tip], [data-nav-tip]';
+var GAP = 9;   // distance between the anchor and the bubble, arrow included
+var EDGE = 8;  // minimum distance to the edges of the viewport
+var bubble, label, arrow, anchor;
+function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+function build() {
+bubble = document.createElement('div');
+bubble.id = 'report-tip';
+bubble.className = 'tip';
+bubble.setAttribute('role', 'tooltip');
+label = document.createElement('span');
+arrow = document.createElement('span');
+arrow.className = 'tip-arrow';
+bubble.appendChild(label);
+bubble.appendChild(arrow);
+document.body.appendChild(bubble);
+}
+function show(el) {
+var text = el.getAttribute('data-tip') || el.getAttribute('data-nav-tip');
+if (!text) return;
+if (!bubble) build();
+anchor = el;
+label.textContent = text;
+bubble.style.maxWidth = Math.min(280, window.innerWidth - 2 * EDGE) + 'px';
+bubble.classList.add('is-on');
+el.setAttribute('aria-describedby', bubble.id);
+place();
+}
+function place() {
+var r = anchor.getBoundingClientRect();
+var w = bubble.offsetWidth, h = bubble.offsetHeight;
+// sidebar entries get the bubble beside them, everything else above,
+// and below when there is no room above
+var side = anchor.hasAttribute('data-nav-tip') ? 'right'
+: (r.top - h - GAP >= EDGE ? 'top' : 'bottom');
+var left, top;
+if (side === 'right') {
+left = r.right + GAP;
+top = r.top + (r.height - h) / 2;
+} else {
+left = r.left + (r.width - w) / 2;
+top = side === 'top' ? r.top - h - GAP : r.bottom + GAP;
+}
+left = clamp(left, EDGE, Math.max(EDGE, window.innerWidth - w - EDGE));
+top = clamp(top, EDGE, Math.max(EDGE, window.innerHeight - h - EDGE));
+bubble.className = 'is-on tip tip--' + side;
+bubble.style.left = Math.round(left) + 'px';
+bubble.style.top = Math.round(top) + 'px';
+// the arrow keeps pointing at the anchor, wherever the bubble landed
+if (side === 'right') {
+arrow.style.left = '';
+arrow.style.top = Math.round(clamp(r.top + r.height / 2 - top, 10, h - 10) - 5) + 'px';
+} else {
+arrow.style.top = '';
+arrow.style.left = Math.round(clamp(r.left + r.width / 2 - left, 10, w - 10) - 5) + 'px';
+}
+}
+function hide() {
+if (!anchor) return;
+anchor.removeAttribute('aria-describedby');
+anchor = null;
+bubble.className = 'tip';
+}
+function anchorOf(event) {
+var el = event.target;
+return el && el.closest ? el.closest(SELECTOR) : null;
+}
+document.addEventListener('mouseover', function (event) {
+var el = anchorOf(event);
+if (el === anchor) return;
+hide();
+if (el) show(el);
+});
+document.addEventListener('mouseout', function (event) {
+if (anchor && anchorOf(event) === anchor && !anchor.contains(event.relatedTarget)) hide();
+});
+// on focus only for keyboard users: a click should not pop a bubble
+document.addEventListener('focusin', function (event) {
+var el = anchorOf(event);
+if (!el || !el.matches(':focus-visible')) return;
+hide();
+show(el);
+});
+document.addEventListener('focusout', hide);
+document.addEventListener('keydown', function (event) { if (event.key === 'Escape') hide(); });
+window.addEventListener('scroll', hide, true);
+window.addEventListener('resize', hide);
+})();
+</script>
+<main class="col-span-full lg:col-span-6">
+<div class="report-canvas py-8 px-6 md:px-8">
+<script src="data/data_Ruby.js"></script>
+<style>
+/* Page-specific only: the graph surface, its HUD (search, zoom, panel),
+the tooltip and the view switch. Everything else comes from the shared
+components in layout.html. */
+/* The drawing surface: a dotted canvas, like a design tool */
+#dep-shell {
+position: relative;
+height: clamp(560px, 68vh, 860px);
+border: 1px solid #e2e8f0;
+border-radius: 16px;
+overflow: hidden;
+background-color: #fcfdff;
+background-image: radial-gradient(circle, #e5eaf1 1px, transparent 1px);
+background-size: 22px 22px;
+}
+#dep-shell:fullscreen {
+height: 100vh;
+border-radius: 0;
+}
+#dep-graph-canvas {
+position: absolute;
+inset: 0;
+cursor: grab;
+}
+#dep-graph-canvas.dragging { cursor: grabbing; }
+#dep-graph-canvas canvas {
+opacity: 0;
+transition: opacity 0.45s ease;
+}
+#dep-shell.dep-ready #dep-graph-canvas canvas { opacity: 1; }
+.dep-tooltip {
+position: fixed;
+pointer-events: none;
+z-index: 50;
+background: rgba(255,255,255,0.96);
+backdrop-filter: blur(6px);
+color: #1e293b;
+font-size: 12px;
+line-height: 1.5;
+padding: 8px 12px;
+border-radius: 10px;
+box-shadow: 0 8px 20px rgba(15,23,42,0.12);
+border: 1px solid #e2e8f0;
+opacity: 0;
+transition: opacity 150ms ease;
+max-width: 360px;
+word-break: break-all;
+}
+.dep-tooltip.visible { opacity: 1; }
+.dep-tooltip .tip-hint { color: #64748b; font-size: 11px; }
+/* Discreet segmented control for "By file / By folder" */
+.dep-seg {
+display: inline-flex;
+background: #f1f5f9;
+border-radius: 10px;
+padding: 3px;
+gap: 2px;
+}
+.dep-seg label {
+cursor: pointer;
+font-size: 12px;
+font-weight: 500;
+/* Slate 600, not 500: on the tinted track 500 falls under 4.5:1 */
+color: #475569;
+padding: 0.3rem 0.7rem;
+border-radius: 8px;
+white-space: nowrap;
+transition: background-color 0.15s ease, color 0.15s ease;
+}
+.dep-seg label input { position: absolute; opacity: 0; width: 0; height: 0; }
+.dep-seg label:hover { color: #334155; }
+.dep-seg label:has(input:checked) {
+background: white;
+color: #0f172a;
+box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.dep-seg label:focus-within { outline: 2px solid #3b82f6; outline-offset: 1px; }
+/* Floating search, top-left of the surface */
+.dep-search {
+position: absolute;
+left: 14px;
+top: 14px;
+width: min(260px, 60%);
+z-index: 30;
+}
+.dep-search > svg {
+position: absolute;
+left: 10px;
+top: 50%;
+transform: translateY(-50%);
+width: 14px;
+height: 14px;
+color: #64748b;
+pointer-events: none;
+}
+.dep-search input {
+width: 100%;
+font-size: 12.5px;
+padding: 0.5rem 0.75rem 0.5rem 2rem;
+border-radius: 10px;
+border: 1px solid #e2e8f0;
+background: rgba(255,255,255,0.94);
+backdrop-filter: blur(6px);
+color: #0f172a;
+outline: none;
+box-shadow: 0 4px 12px rgba(15,23,42,0.06);
+transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.dep-search input:focus {
+border-color: #93c5fd;
+box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+}
+.dep-search input::placeholder { color: #64748b; }
+.dep-search-results {
+position: absolute;
+top: calc(100% + 6px);
+left: 0;
+right: 0;
+background: white;
+border: 1px solid #e2e8f0;
+border-radius: 12px;
+box-shadow: 0 12px 28px rgba(15,23,42,0.14);
+overflow: hidden;
+display: none;
+}
+.dep-search-results.open { display: block; }
+.dep-search-item {
+padding: 0.5rem 0.75rem;
+cursor: pointer;
+border-bottom: 1px solid #f8fafc;
+}
+.dep-search-item:last-child { border-bottom: 0; }
+.dep-search-item:hover, .dep-search-item.active { background: #f1f5f9; }
+.dep-search-item .name { font-size: 12.5px; font-weight: 500; color: #0f172a; }
+.dep-search-item .meta { font-size: 11px; color: #64748b; margin-top: 1px; }
+/* Floating zoom / fit / fullscreen, bottom-right of the surface */
+.dep-fab-group {
+position: absolute;
+right: 14px;
+bottom: 14px;
+display: flex;
+flex-direction: column;
+border-radius: 12px;
+overflow: hidden;
+border: 1px solid #e2e8f0;
+box-shadow: 0 6px 16px rgba(15,23,42,0.10);
+z-index: 20;
+}
+.dep-fab {
+width: 34px;
+height: 34px;
+display: flex;
+align-items: center;
+justify-content: center;
+background: rgba(255,255,255,0.95);
+backdrop-filter: blur(6px);
+border: 0;
+color: #475569;
+cursor: pointer;
+transition: background-color 0.15s ease, color 0.15s ease;
+}
+.dep-fab + .dep-fab { border-top: 1px solid #eef2f6; }
+.dep-fab:hover { background: #f1f5f9; color: #0f172a; }
+.dep-fab svg { width: 15px; height: 15px; }
+/* Selection panel, top-right of the surface */
+.dep-panel {
+position: absolute;
+top: 14px;
+right: 14px;
+width: 300px;
+max-width: calc(100% - 28px);
+max-height: calc(100% - 28px);
+overflow: auto;
+background: rgba(255,255,255,0.97);
+backdrop-filter: blur(8px);
+border: 1px solid #e2e8f0;
+border-radius: 16px;
+box-shadow: 0 16px 40px rgba(15,23,42,0.14);
+display: none;
+z-index: 25;
+}
+.dep-panel.open { display: block; }
+.dep-panel-head {
+display: flex;
+align-items: flex-start;
+justify-content: space-between;
+gap: 0.5rem;
+padding: 0.875rem 1rem 0.625rem;
+border-bottom: 1px solid #f1f5f9;
+}
+.dep-panel-close {
+border: 0;
+background: transparent;
+color: #64748b;
+cursor: pointer;
+padding: 2px;
+border-radius: 6px;
+flex-shrink: 0;
+}
+.dep-panel-close:hover { background: #f1f5f9; color: #334155; }
+.dep-panel-section { padding: 0.625rem 1rem; }
+.dep-panel-section + .dep-panel-section { border-top: 1px solid #f8fafc; }
+.dep-panel-section-title {
+font-size: 10.5px;
+font-weight: 600;
+letter-spacing: 0.1em;
+text-transform: uppercase;
+color: #64748b;
+margin-bottom: 0.375rem;
+}
+.dep-panel-list { max-height: 150px; overflow: auto; }
+.dep-panel-list a {
+display: block;
+font-size: 12.5px;
+color: #334155;
+padding: 0.25rem 0.375rem;
+border-radius: 7px;
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+cursor: pointer;
+}
+.dep-panel-list a:hover { background: #f1f5f9; color: #0f172a; }
+.dep-panel-foot { padding: 0.75rem 1rem 0.875rem; }
+.dep-panel-open {
+display: block;
+width: 100%;
+text-align: center;
+font-size: 12.5px;
+font-weight: 600;
+color: #1d4ed8;
+background: #eff6ff;
+border: 1px solid #bfdbfe;
+border-radius: 10px;
+padding: 0.45rem 0.5rem;
+transition: background-color 0.15s ease;
+}
+.dep-panel-open:hover { background: #dbeafe; }
+/* Small monospace chips: cycle chains, isolated files */
+.dep-chip {
+font-family: var(--font-mono);
+font-size: 11.5px;
+background: #f1f5f9;
+border: 1px solid #e2e8f0;
+padding: 0.15rem 0.45rem;
+border-radius: 7px;
+color: #334155;
+white-space: nowrap;
+}
+a.dep-chip:hover { background: #e2e8f0; color: #0f172a; }
+.dep-cycle-row {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 0.3rem 0.4rem;
+padding: 0.625rem 0;
+border-bottom: 1px solid #f1f5f9;
+}
+.dep-cycle-row:last-child { border-bottom: 0; }
+.dep-cycle-arrow { color: #cbd5e1; font-size: 11px; }
+@keyframes dep-spin { to { transform: rotate(360deg); } }
+</style>
+<!-- language tabs -->
+<!-- Scope switcher: include with pageBase="classes". The available scopes are
+computed in Go (buildScopes in html_report_generator.go): the whole project,
+then one per language, then one per analyzed folder (only when several
+folders were given on the command line). The "All languages" view is always
+offered, so a single-language project still shows the distinction between
+the whole project and that language. -->
+<div class="scope-switcher flex flex-wrap items-center justify-end gap-x-5 gap-y-2 mb-6">
+<div class="seg" role="tablist" aria-label="Filter by language">
+<a role="tab" href="dependencies.html"
+class="seg-item "
+aria-selected="false">All languages
+<span class="text-slate-600 font-normal">160</span></a><a role="tab" href="dependencies_PHP.html"
+class="seg-item "
+aria-selected="false">PHP
+<span class="text-slate-600 font-normal">1</span></a><a role="tab" href="dependencies_Ruby.html"
+class="seg-item seg-item--active"
+aria-selected="true" aria-current="page">Ruby
+<span class="text-slate-600 font-normal">159</span></a>
+</div>
+</div>
+<!-- end language tabs -->
+<div id="dep-empty" class="hidden text-center py-16 text-gray-500">
+<svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-16 w-16 mb-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" />
+</svg>
+<p class="text-lg font-medium">No dependency data available</p>
+<p class="text-sm mt-1">Dependencies are resolved from class imports and external references.</p>
+</div>
+<div id="dep-content" class="hidden">
+<!-- Verdict -->
+<div class="page-hero animate-fade-in-up mt-8">
+<div class="flex flex-wrap items-start justify-between gap-8">
+<div class="min-w-0">
+<p class="page-kicker mb-3">HOW THE FILES DEPEND ON EACH OTHER &middot; RUBY</p>
+<h1 class="verdict-title" id="dep-verdict-title">Reading the dependency graph&hellip;</h1>
+<p class="verdict-lead mt-4" id="dep-verdict-lead"></p>
+</div>
+<div class="kpi-strip kpi-strip--divided shrink-0">
+<div>
+<div class="kpi-value" id="kpi-files">0</div>
+<div class="kpi-label">linked files</div>
+</div>
+<div>
+<div class="kpi-value" id="kpi-edges">0</div>
+<div class="kpi-label">links</div>
+</div>
+<div>
+<div class="kpi-value" id="kpi-avg">0</div>
+<div class="kpi-label">links per file</div>
+</div>
+<div>
+<div class="kpi-value" id="kpi-cycles">0</div>
+<div class="kpi-label">circular chains</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Graph -->
+<div class="soft-card mt-6 animate-fade-in-up stagger-1">
+<div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+<div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-500">
+<span class="flex items-center gap-2"><span class="dot" style="background:#0d9488"></span> Mostly uses others</span>
+<span class="flex items-center gap-2"><span class="dot" style="background:#7c3aed"></span> Mostly used</span>
+<span class="flex items-center gap-2"><span class="dot" style="background:#3b82f6"></span> Balanced</span>
+<span id="dep-legend-cycle" class="hidden flex items-center gap-2"><span class="dot" style="background:#d97706"></span> Part of a cycle</span>
+<span class="text-gray-500">size = number of links</span>
+</div>
+<div id="dep-view-toggle" class="dep-seg">
+<label><input type="radio" name="dep-view" value="files"><span>By file</span></label>
+<label id="dep-view-folder-label"><input type="radio" name="dep-view" value="folders"><span>By folder</span></label>
+</div>
+</div>
+<!-- Breadcrumb for drill-down -->
+<div id="dep-breadcrumb" class="hidden mb-3 flex items-center gap-2 text-sm text-gray-600">
+<a href="#" id="dep-breadcrumb-root" class="text-blue-600 hover:underline font-medium">All folders</a>
+<span class="text-gray-500">&rsaquo;</span>
+<span id="dep-breadcrumb-current" class="font-medium text-gray-800"></span>
+</div>
+<!-- Drawing surface -->
+<div id="dep-shell">
+<div id="dep-graph-canvas"></div>
+<!-- Search -->
+<div class="dep-search">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z" />
+</svg>
+<input type="text" id="dep-search-input" placeholder="Find a file&hellip;" autocomplete="off" spellcheck="false">
+<div id="dep-search-results" class="dep-search-results"></div>
+</div>
+<!-- Zoom / fit / fullscreen -->
+<div class="dep-fab-group">
+<button type="button" class="dep-fab" id="dep-zoom-in" title="Zoom in">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
+</button>
+<button type="button" class="dep-fab" id="dep-zoom-out" title="Zoom out">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"/></svg>
+</button>
+<button type="button" class="dep-fab" id="dep-zoom-fit" title="Fit to view">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8V6a3 3 0 0 1 3-3h2M16 3h2a3 3 0 0 1 3 3v2M21 16v2a3 3 0 0 1-3 3h-2M8 21H6a3 3 0 0 1-3-3v-2"/></svg>
+</button>
+<button type="button" class="dep-fab" id="dep-fullscreen" title="Fullscreen">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15m11.25 5.25-5.25-5.25m5.25 5.25v-4.5m0 4.5h-4.5"/></svg>
+</button>
+</div>
+<!-- Selection panel -->
+<div id="dep-panel" class="dep-panel">
+<div class="dep-panel-head">
+<div class="min-w-0">
+<div class="row-name truncate" id="dep-panel-name"></div>
+<div class="row-meta truncate" id="dep-panel-meta"></div>
+</div>
+<button type="button" class="dep-panel-close" id="dep-panel-close" title="Close">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:14px;height:14px"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
+</button>
+</div>
+<div class="dep-panel-section">
+<div class="dep-panel-section-title" id="dep-panel-uses-title">Uses</div>
+<div class="dep-panel-list" id="dep-panel-uses"></div>
+</div>
+<div class="dep-panel-section">
+<div class="dep-panel-section-title" id="dep-panel-usedby-title">Used by</div>
+<div class="dep-panel-list" id="dep-panel-usedby"></div>
+</div>
+<div class="dep-panel-foot">
+<a href="#" class="dep-panel-open" id="dep-panel-open">Open in explorer</a>
+</div>
+</div>
+<!-- Loading skeleton -->
+<div id="dep-graph-loading" class="absolute inset-0 flex flex-col items-center justify-center" style="z-index:15;background:rgba(252,253,255,0.92);">
+<div class="relative" style="width:140px;height:140px;">
+<div style="position:absolute;inset:0;border-radius:50%;border:3px solid #e2e8f0;"></div>
+<div style="position:absolute;inset:0;border-radius:50%;border:3px solid transparent;border-top-color:#3b82f6;animation:dep-spin 0.8s linear infinite;"></div>
+<svg viewBox="0 0 100 100" style="position:absolute;inset:15%;width:70%;height:70%;opacity:0.15;">
+<circle cx="30" cy="30" r="8" fill="#94a3b8"/><circle cx="70" cy="25" r="6" fill="#94a3b8"/><circle cx="50" cy="65" r="10" fill="#94a3b8"/><circle cx="20" cy="70" r="5" fill="#94a3b8"/><circle cx="80" cy="60" r="7" fill="#94a3b8"/>
+<line x1="30" y1="30" x2="70" y2="25" stroke="#cbd5e1" stroke-width="1.5"/><line x1="30" y1="30" x2="50" y2="65" stroke="#cbd5e1" stroke-width="1.5"/><line x1="70" y1="25" x2="50" y2="65" stroke="#cbd5e1" stroke-width="1.5"/><line x1="50" y1="65" x2="80" y2="60" stroke="#cbd5e1" stroke-width="1.5"/><line x1="20" y1="70" x2="50" y2="65" stroke="#cbd5e1" stroke-width="1.5"/>
+</svg>
+</div>
+<p class="mt-4 text-sm text-gray-500 font-medium">Laying out the dependency graph&hellip;</p>
+</div>
+</div>
+<!-- Files with no link at all, kept out of the drawing -->
+<details id="dep-isolated" class="hidden mt-3">
+<summary class="text-xs text-gray-500 cursor-pointer select-none hover:text-gray-700" id="dep-isolated-summary"></summary>
+<div class="mt-2 flex flex-wrap gap-1.5" id="dep-isolated-chips"></div>
+</details>
+</div>
+<!-- Circular dependencies -->
+<div class="soft-card mt-6 animate-fade-in-up stagger-2">
+<div class="mb-3">
+<h2 class="card-title">Circular dependencies</h2>
+<p class="card-sub">Files that end up depending on themselves through others.</p>
+</div>
+<div id="dep-cycles-body"></div>
+</div>
+<!-- Where the coupling sits -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+<div class="soft-card animate-fade-in-up stagger-3">
+<div class="mb-3">
+<h2 class="card-title">Handle with care</h2>
+<p class="card-sub">Many files depend on these. A change here propagates. Hover a row to spot it in the graph.</p>
+</div>
+<div id="dep-afferent-list"></div>
+</div>
+<div class="soft-card animate-fade-in-up stagger-4">
+<div class="mb-3">
+<h2 class="card-title">Heavily wired</h2>
+<p class="card-sub">These files need many others to work.</p>
+</div>
+<div id="dep-efferent-list"></div>
+</div>
+</div>
+</div>
+<div id="dep-tooltip" class="dep-tooltip"></div>
+</div>
+</main>
+<!-- File explorer sidebar: a real nested tree, flattened into one list so Alpine
+can render any depth with a single loop. -->
+<div x-data="fileSidebar()" x-cloak
+@keydown.window="if ((e=$event).ctrlKey && e.key==='b') { e.preventDefault(); toggle(); }">
+<!-- Mobile backdrop -->
+<div x-show="open" x-transition:enter="transition-opacity ease-out duration-300"
+x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+x-transition:leave="transition-opacity ease-in duration-200"
+x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+@click="toggle()" class="fixed inset-0 bg-black/30 z-40 lg:hidden"></div>
+<!-- Sidebar panel -->
+<div :class="open ? 'translate-x-0' : 'translate-x-full'" class="file-sidebar" id="file-sidebar-panel">
+<!-- Header -->
+<div class="flex items-center justify-between px-5 pt-5 pb-3">
+<h2 class="card-title text-base">Files</h2>
+<button @click="toggle()" aria-label="Close the file explorer"
+class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-600 transition-colors">
+<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+</svg>
+</button>
+</div>
+<!-- Search -->
+<div class="px-5 pb-3">
+<div class="relative">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2">
+<path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+</svg>
+<input type="search" x-model.debounce.200ms="query" aria-label="Search a file"
+placeholder="Search a file"
+class="w-full bg-slate-50 border border-slate-200 rounded-full pl-10 pr-3 py-2 text-sm
+placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500
+focus:border-transparent focus:bg-white transition-colors">
+</div>
+</div>
+<!-- Scope: everything, or only files carrying a risk -->
+<div class="px-5 pb-3">
+<div class="seg w-full" role="tablist" aria-label="Filter files">
+<button role="tab" class="seg-item flex-1 text-center" :class="onlyAtRisk ? '' : 'seg-item--active'"
+:aria-selected="onlyAtRisk ? 'false' : 'true'" @click="onlyAtRisk = false">All</button>
+<button role="tab" class="seg-item flex-1 text-center" :class="onlyAtRisk ? 'seg-item--active' : ''"
+:aria-selected="onlyAtRisk ? 'true' : 'false'" @click="onlyAtRisk = true">
+At risk <span class="text-slate-600 font-normal" x-text="atRiskCount"></span>
+</button>
+</div>
+</div>
+<!-- Tree -->
+<div class="overflow-y-auto flex-1 px-3 pb-4">
+<template x-for="n in visibleNodes" :key="n.id">
+<div>
+<!-- Folder -->
+<button x-show="n.type === 'dir'" @click="toggleDir(n)"
+:style="`padding-left: ${0.5 + n.depth * 0.75}rem`"
+:aria-expanded="n.expanded ? 'true' : 'false'"
+class="w-full flex items-center gap-1.5 pr-2 py-1.5 rounded-lg text-left
+text-slate-500 hover:bg-slate-50 transition-colors group">
+<svg :class="n.expanded ? 'rotate-90' : ''"
+class="w-3 h-3 shrink-0 text-slate-300 group-hover:text-slate-500 transition-transform"
+xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+<span class="dot shrink-0" :class="n.sev"></span>
+<span class="font-mono text-xs truncate" x-text="n.name" :title="n.path"></span>
+</button>
+<!-- File -->
+<button x-show="n.type === 'file'" @click="selectFile(n.file)"
+:data-sb-path="n.path"
+:style="`padding-left: ${1.5 + n.depth * 0.75}rem`"
+:aria-current="n.file && selectedPath === n.file.path ? 'true' : 'false'"
+class="w-full flex items-center gap-1.5 pr-3 py-1.5 rounded-full text-left transition-colors"
+:class="n.file && selectedPath === n.file.path
+? 'bg-slate-900 text-white'
+: 'text-slate-600 hover:bg-slate-50'">
+<span class="dot shrink-0" :class="n.sev"></span>
+<span class="font-mono text-xs truncate" x-text="n.name" :title="n.path"></span>
+<span x-show="n.file && n.file.isTest"
+class="shrink-0 px-1 py-px rounded text-[10px] font-medium leading-tight"
+:class="n.file && selectedPath === n.file.path ? 'bg-white/20 text-white' : 'bg-violet-50 text-violet-600'">test</span>
+</button>
+</div>
+</template>
+<p x-show="!visibleNodes.length" class="text-xs text-slate-500 text-center py-8">
+<span x-show="query">No file matches <span class="font-medium" x-text="query"></span>.</span>
+<span x-show="!query && onlyAtRisk">No file carries a risk.</span>
+</p>
+</div>
+<!-- Legend -->
+<div class="px-5 py-3 border-t border-slate-100 flex items-center gap-4 text-[11px] text-slate-500">
+<span class="flex items-center gap-1.5"><span class="dot sev-good"></span> clean</span>
+<span class="flex items-center gap-1.5"><span class="dot sev-warn"></span> some risks</span>
+<span class="flex items-center gap-1.5"><span class="dot sev-bad"></span> many risks</span>
+</div>
+</div>
+<!-- FAB toggle -->
+<button x-show="!open" x-transition @click="toggle()"
+class="fixed bottom-6 right-6 z-50 w-12 h-12 bg-slate-800 hover:bg-slate-900 text-white rounded-full shadow-lg flex items-center justify-center transition-colors"
+title="Browse files (Ctrl+B)"
+aria-label="Browse files">
+<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+</svg>
+</button>
+</div>
+<script>
+function fileSidebar() {
+const isDesktop = window.innerWidth >= 1024;
+const stored = localStorage.getItem('ast-sidebar-open');
+const isExplorerPage = false;
+// The tree is the explorer's main navigation, so it is always open there.
+// Everywhere else it is a side tool: closed until asked for (FAB or Ctrl+B).
+const initialOpen = isExplorerPage ? true : (stored !== null ? stored === 'true' : false);
+return {
+open: initialOpen,
+query: '',
+onlyAtRisk: false,
+files: [],
+risksByPath: {},
+nodes: [],
+collapsed: {},
+selectedPath: '',
+isExplorerPage: isExplorerPage,
+init() {
+const d = window.__AST_DATA__ || {};
+this.files = d.files || [];
+this.risksByPath = d.risks || {};
+this.buildTree();
+if (this.open && isDesktop) this.pushMain(true);
+if (this.isExplorerPage) {
+window.addEventListener('explorer-file-selected', (e) => {
+if (e.detail && e.detail.path) {
+this.selectedPath = e.detail.path;
+this.revealPath(e.detail.path);
+}
+});
+// The explorer may have selected a deep-linked file before this
+// component was listening, so resolve ?file= here as well.
+this.selectFromQuery();
+}
+},
+toggle() {
+this.open = !this.open;
+localStorage.setItem('ast-sidebar-open', this.open);
+if (window.innerWidth >= 1024) this.pushMain(this.open);
+document.body.style.overflow = (this.open && window.innerWidth < 1024) ? 'hidden' : '';
+},
+pushMain(push) {
+const main = document.querySelector('main.col-span-full, main.col-span-6');
+if (main) {
+main.style.transition = 'margin-right 0.3s ease';
+main.style.marginRight = push ? '320px' : '0';
+}
+},
+// Resolve ?file=<hash|shortPath|path> the same way the explorer does
+selectFromQuery() {
+let param = null;
+try { param = new URLSearchParams(window.location.search).get('file'); } catch (e) { return; }
+if (!param) return;
+const f = this.files.find(x => (x.pathHash || '') === param)
+|| this.files.find(x => (x.shortPath || '') === param)
+|| this.files.find(x => (x.path || '') === param);
+if (!f) return;
+this.selectedPath = f.path;
+this.revealPath(f.path);
+},
+// Risks are keyed by path hash, like everywhere else in the report data
+risksFor(f) { return this.risksByPath[f.pathHash] || []; },
+severityOf(count) {
+if (count >= 3) return 'sev-bad';
+if (count >= 1) return 'sev-warn';
+return 'sev-good';
+},
+get atRiskCount() {
+return this.files.filter(f => this.risksFor(f).length > 0).length;
+},
+// Build a nested tree, then flatten it into an ordered list of nodes that
+// carry their own depth. One Alpine loop can then render any depth.
+buildTree() {
+const root = { children: new Map(), files: [] };
+for (const f of this.files) {
+const parts = (f.shortPath || f.path || '').split('/').filter(Boolean);
+const fileName = parts.pop();
+let node = root;
+for (const part of parts) {
+if (!node.children.has(part)) node.children.set(part, { children: new Map(), files: [] });
+node = node.children.get(part);
+}
+node.files.push({ name: fileName, file: f });
+}
+const out = [];
+let seq = 0;
+const walk = (node, depth, prefix) => {
+for (const [name, child] of [...node.children.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+const path = prefix ? prefix + '/' + name : name;
+// A folder inherits the worst severity of what it contains
+const worst = this.worstSeverityIn(child);
+out.push({ id: 'd' + (seq++), type: 'dir', name, path, depth, sev: worst });
+walk(child, depth + 1, path);
+}
+for (const entry of node.files.sort((a, b) => a.name.localeCompare(b.name))) {
+const count = this.risksFor(entry.file).length;
+out.push({
+id: 'f' + (seq++), type: 'file', name: entry.name,
+path: entry.file.shortPath || entry.file.path,
+depth, file: entry.file, sev: this.severityOf(count),
+});
+}
+};
+walk(root, 0, '');
+this.nodes = out;
+// A large tree opens on its first level only: thirteen thousand
+// files unfolded are a hundred and fifty thousand elements, and
+// seconds before any page of the report shows.
+if (out.length > 1500) {
+const folded = {};
+for (const n of out) if (n.type === 'dir' && n.depth >= 1) folded[n.path] = true;
+this.collapsed = folded;
+}
+},
+worstSeverityIn(node) {
+let max = 0;
+const visit = (n) => {
+for (const entry of n.files) max = Math.max(max, this.risksFor(entry.file).length);
+for (const child of n.children.values()) visit(child);
+};
+visit(node);
+return this.severityOf(max);
+},
+// Visibility is derived: a node shows when no ancestor is collapsed. A
+// search or the "at risk" filter hides non-matching files and any folder
+// left empty by the filter.
+get visibleNodes() {
+// Closed, the panel holds nothing: it is on every page.
+if (!this.open) return [];
+const q = this.query.trim().toLowerCase();
+const keep = new Set();
+if (q || this.onlyAtRisk) {
+for (const n of this.nodes) {
+if (n.type !== 'file') continue;
+if (q && !(n.path || '').toLowerCase().includes(q)) continue;
+if (this.onlyAtRisk && this.risksFor(n.file).length === 0) continue;
+keep.add(n.path);
+const parts = (n.path || '').split('/');
+for (let i = 1; i < parts.length; i++) keep.add(parts.slice(0, i).join('/'));
+}
+}
+const out = [];
+for (const n of this.nodes) {
+if ((q || this.onlyAtRisk) && !keep.has(n.path)) continue;
+// While filtering, everything matching stays expanded
+const collapsedAncestor = (q || this.onlyAtRisk) ? false : this.hasCollapsedAncestor(n.path);
+if (collapsedAncestor) continue;
+out.push(n.type === 'dir'
+? { ...n, expanded: (q || this.onlyAtRisk) ? true : !this.collapsed[n.path] }
+: n);
+}
+return out;
+},
+hasCollapsedAncestor(path) {
+const parts = (path || '').split('/');
+for (let i = 1; i < parts.length; i++) {
+if (this.collapsed[parts.slice(0, i).join('/')]) return true;
+}
+return false;
+},
+toggleDir(n) {
+this.collapsed = { ...this.collapsed, [n.path]: !this.collapsed[n.path] };
+},
+// Make sure a deep-linked file is neither hidden inside a collapsed
+// folder nor off-screen in a long tree
+revealPath(fullPath) {
+const f = this.files.find(x => x.path === fullPath);
+const rel = (f && (f.shortPath || f.path)) || fullPath;
+const parts = rel.split('/');
+const next = { ...this.collapsed };
+for (let i = 1; i < parts.length; i++) delete next[parts.slice(0, i).join('/')];
+this.collapsed = next;
+this.$nextTick(() => {
+const el = document.querySelector(`[data-sb-path="${CSS.escape(rel)}"]`);
+if (el) el.scrollIntoView({ block: 'center' });
+});
+},
+selectFile(f) {
+this.selectedPath = f.path;
+if (this.isExplorerPage) {
+this.$dispatch('sidebar-select-file', { path: f.path, pathHash: f.pathHash || f.shortPath || f.path });
+} else {
+window.location.href = 'explorer_Ruby.html?file=' + encodeURIComponent(f.pathHash || f.shortPath || f.path);
+}
+},
+};
+}
+</script>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js-legacy@7.3.3/dist/pixi-legacy.min.js" defer></script>
+<!-- Generic table sorting: makes every <table class="sortable"> header clickable. No dependency. -->
+<script type="text/javascript">
+(function () {
+'use strict';
+// Number at the beginning of a cell: "12", "-3.5", "1 234", "1.2 K", "45%"
+var LEADING_NUMBER = /^([+-]?\d[\d\s,.]*)\s*([kmgt])?\s*%?/i;
+var SCALES = { k: 1e3, m: 1e6, g: 1e9, t: 1e12 };
+var EMPTY_VALUES = ['', '-', '--', 'n/a', 'na'];
+function cellText(row, index) {
+var cell = row.cells[index];
+if (!cell) {
+return '';
+}
+// Non breaking spaces are common in formatted numbers
+return (cell.textContent || '').replace(/ /g, ' ').trim();
+}
+// Returns a number, or null when the cell holds no numeric value.
+function parseNumber(text) {
+if (EMPTY_VALUES.indexOf(text.toLowerCase()) !== -1) {
+return null;
+}
+var match = text.match(LEADING_NUMBER);
+if (!match) {
+return null;
+}
+var digits = match[1].replace(/\s/g, '');
+if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits)) {
+digits = digits.replace(/,/g, ''); // "1,234" : thousand separator
+} else {
+digits = digits.replace(',', '.'); // "1,2" : decimal comma
+}
+var value = parseFloat(digits);
+if (isNaN(value)) {
+return null;
+}
+return value * (SCALES[(match[2] || '').toLowerCase()] || 1);
+}
+// Rows spanning several columns (empty states, notices) are never sorted.
+function isSortableRow(row) {
+for (var i = 0; i < row.cells.length; i++) {
+if (row.cells[i].colSpan > 1) {
+return false;
+}
+}
+return true;
+}
+function sortableRows(table) {
+var body = table.tBodies[0];
+if (!body) {
+return [];
+}
+// body.rows only contains real <tr>, so Alpine <template> blocks are ignored
+return Array.prototype.filter.call(body.rows, isSortableRow);
+}
+// Headers of the last row of the <thead>.
+function headerCells(table) {
+var head = table.tHead;
+if (!head || !head.rows.length) {
+return [];
+}
+var row = head.rows[head.rows.length - 1];
+return Array.prototype.filter.call(row.cells, function (cell) {
+return cell.tagName === 'TH';
+});
+}
+// Auto detection: numeric when most of the filled cells parse as numbers.
+function isNumericColumn(rows, index) {
+var numeric = 0;
+var filled = 0;
+for (var i = 0; i < rows.length; i++) {
+var text = cellText(rows[i], index);
+if (!text) {
+continue;
+}
+filled++;
+if (parseNumber(text) !== null) {
+numeric++;
+}
+}
+return filled > 0 && (numeric / filled) >= 0.6;
+}
+function reorder(table, state) {
+var body = table.tBodies[0];
+if (!body) {
+return;
+}
+var factor = state.direction === 'descending' ? -1 : 1;
+var allRows = Array.prototype.slice.call(body.rows);
+var items = allRows.filter(isSortableRow).map(function (row, position) {
+var text = cellText(row, state.index);
+return {
+row: row,
+position: position,
+text: text,
+value: state.numeric ? parseNumber(text) : null
+};
+});
+items.sort(function (a, b) {
+if (state.numeric) {
+// Cells without value always land at the bottom
+if (a.value === null || b.value === null) {
+if (a.value === b.value) {
+return a.position - b.position;
+}
+return a.value === null ? 1 : -1;
+}
+if (a.value !== b.value) {
+return (a.value - b.value) * factor;
+}
+} else {
+if (!a.text || !b.text) {
+if (a.text === b.text) {
+return a.position - b.position;
+}
+return a.text ? -1 : 1;
+}
+var comparison = a.text.localeCompare(b.text, undefined, { numeric: true, sensitivity: 'base' });
+if (comparison !== 0) {
+return comparison * factor;
+}
+}
+return a.position - b.position; // stable for ties
+});
+// Re-inject the sorted rows, keeping the non sortable rows at their own index
+var fragment = document.createDocumentFragment();
+var cursor = 0;
+allRows.forEach(function (row) {
+fragment.appendChild(isSortableRow(row) ? items[cursor++].row : row);
+});
+body.appendChild(fragment);
+}
+// Applies the sort without letting our own DOM moves wake up the observer.
+function applySort(table, state) {
+var observer = table.astSortObserver;
+if (observer) {
+observer.disconnect();
+}
+reorder(table, state);
+if (observer) {
+observer.observe(table.tBodies[0], { childList: true, subtree: true, characterData: true });
+}
+}
+// Some tables are rendered client side (Alpine x-for in linters.html): rows appear or are
+// rewritten after a filter change, which would silently reset the order. We watch the tbody
+// and replay the current sort. Alpine keeps its own references to the rows, so moving them
+// around does not break its bookkeeping: it may reorder them on the next update, and we
+// simply sort again.
+function watchRerenders(table) {
+var body = table.tBodies[0];
+if (!body || typeof MutationObserver === 'undefined') {
+return;
+}
+var scheduled = false;
+var observer = new MutationObserver(function () {
+if (scheduled || !table.astSortState) {
+return;
+}
+scheduled = true;
+// setTimeout, not requestAnimationFrame: also runs in a hidden tab,
+// and after the current batch of framework updates
+window.setTimeout(function () {
+scheduled = false;
+if (table.astSortState) {
+applySort(table, table.astSortState);
+}
+}, 0);
+});
+table.astSortObserver = observer;
+observer.observe(body, { childList: true, subtree: true, characterData: true });
+}
+function setupTable(table) {
+var headers = headerCells(table);
+if (!headers.length || !table.tBodies[0]) {
+return;
+}
+watchRerenders(table);
+headers.forEach(function (header, index) {
+if (!(header.textContent || '').trim()) {
+return; // decorative column (icon only): nothing to sort on
+}
+header.classList.add('sort-header');
+header.setAttribute('aria-sort', 'none');
+// The existing content is moved into a button: native click, Enter and Space support,
+// while the <th> keeps its columnheader role and its aria-sort attribute.
+var button = document.createElement('button');
+button.type = 'button';
+button.className = 'sort-btn';
+button.setAttribute('tabindex', '0');
+while (header.firstChild) {
+button.appendChild(header.firstChild);
+}
+var arrow = document.createElement('span');
+arrow.className = 'sort-arrow';
+arrow.setAttribute('aria-hidden', 'true');
+button.appendChild(arrow);
+header.appendChild(button);
+button.addEventListener('click', function () {
+var previous = table.astSortState;
+var ascending = !(previous && previous.index === index && previous.direction === 'ascending');
+var method = header.getAttribute('data-sort-method');
+var numeric = method === 'number';
+if (!numeric && method !== 'text') {
+numeric = isNumericColumn(sortableRows(table), index);
+}
+headers.forEach(function (other) {
+if (other.hasAttribute('aria-sort')) {
+other.setAttribute('aria-sort', 'none');
+}
+});
+var direction = ascending ? 'ascending' : 'descending';
+header.setAttribute('aria-sort', direction);
+table.astSortState = { index: index, direction: direction, numeric: numeric };
+applySort(table, table.astSortState);
+});
+});
+}
+document.addEventListener('DOMContentLoaded', function () {
+Array.prototype.forEach.call(document.querySelectorAll('table.sortable'), setupTable);
+});
+})();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+function waitForLibs(cb) {
+if (window.d3 && typeof d3.forceSimulation === 'function' && window.PIXI) { cb(); return; }
+var iv = setInterval(function() {
+if (window.d3 && typeof d3.forceSimulation === 'function' && window.PIXI) { clearInterval(iv); cb(); }
+}, 100);
+setTimeout(function() { clearInterval(iv); }, 10000);
+}
+waitForLibs(function() {
+var _d = window.__AST_DATA__ || {};
+var deps = _d.fileDeps || {};
+var folderDeps = _d.folderDeps || null;
+var dict = _d.dictionary || {};
+function resolve(h) { return dict[h] || h; }
+var fileKeys = Object.keys(deps);
+if (fileKeys.length === 0 && !folderDeps) {
+document.getElementById('dep-empty').classList.remove('hidden');
+return;
+}
+document.getElementById('dep-content').classList.remove('hidden');
+// ---- File-level graph model -----------------------------------------
+var totalEdgesFile = 0;
+var nodeMapFile = {};
+var outAdjFile = {};
+fileKeys.forEach(function(fp) {
+if (!nodeMapFile[fp]) nodeMapFile[fp] = { id: fp, eff: 0, aff: 0 };
+var entry = deps[fp];
+if (entry.efferent) {
+entry.efferent.forEach(function(d) {
+if (!nodeMapFile[d.path]) nodeMapFile[d.path] = { id: d.path, eff: 0, aff: 0 };
+nodeMapFile[fp].eff++;
+nodeMapFile[d.path].aff++;
+if (!outAdjFile[fp]) outAdjFile[fp] = [];
+outAdjFile[fp].push(d.path);
+totalEdgesFile++;
+});
+}
+});
+var nodesFile = Object.values(nodeMapFile);
+var linkedFiles = nodesFile.filter(function(n) { return n.eff + n.aff > 0; });
+var isolatedFiles = nodesFile.filter(function(n) { return n.eff + n.aff === 0; });
+var totalFilesKPI = linkedFiles.length;
+var avgCoupling = totalFilesKPI > 0 ? ((2 * totalEdgesFile) / totalFilesKPI).toFixed(1) : '0.0';
+document.getElementById('kpi-files').textContent = totalFilesKPI;
+document.getElementById('kpi-edges').textContent = totalEdgesFile;
+document.getElementById('kpi-avg').textContent = avgCoupling;
+// ---- Small helpers ---------------------------------------------------
+function esc(s) {
+return String(s).replace(/[&<>"]/g, function(c) {
+return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+});
+}
+function baseName(p) {
+var parts = String(p).split('/').filter(Boolean);
+return parts.length ? parts[parts.length - 1] : String(p);
+}
+// Keeps the last folders only: absolute paths are unreadable in a list
+function dirOf(p) {
+var parts = String(p).split('/').filter(Boolean);
+parts.pop();
+if (!parts.length) return '';
+return parts.length > 3 ? '…/' + parts.slice(-3).join('/') : parts.join('/');
+}
+function identOf(node) {
+return '<code class="ident">' + esc(baseName(resolve(node.id))) + '</code>';
+}
+function plural(n, word) {
+return n + ' ' + word + (n === 1 ? '' : 's');
+}
+function explorerUrl(id) {
+return 'explorer_Ruby.html?file=' + encodeURIComponent(id);
+}
+// Human fraction of the project touched by a change in one file.
+function fractionPhrase(ratio) {
+if (!(ratio > 0)) return '';
+if (ratio >= 0.85) return 'almost the whole project';
+var d = Math.round(1 / ratio);
+var words = {
+2: 'half the project', 3: 'a third of the project', 4: 'a quarter of the project',
+5: 'a fifth of the project', 6: 'a sixth of the project', 7: 'a seventh of the project',
+8: 'an eighth of the project', 9: 'a ninth of the project', 10: 'a tenth of the project'
+};
+if (d <= 1) return 'the whole project';
+if (words[d]) return 'about ' + words[d];
+return 'less than a tenth of the project';
+}
+// ---- Circular dependencies (Tarjan, iterative) -----------------------
+function tarjanSCC(ids, outAdj) {
+var index = 0, S = [], onStack = {}, idx = {}, low = {}, sccs = [];
+ids.forEach(function(v0) {
+if (idx[v0] !== undefined) return;
+var stack = [{ v: v0, i: 0 }];
+idx[v0] = low[v0] = index++; S.push(v0); onStack[v0] = true;
+while (stack.length) {
+var fr = stack[stack.length - 1];
+var nbrs = outAdj[fr.v] || [];
+if (fr.i < nbrs.length) {
+var w = nbrs[fr.i++];
+if (idx[w] === undefined) {
+idx[w] = low[w] = index++; S.push(w); onStack[w] = true;
+stack.push({ v: w, i: 0 });
+} else if (onStack[w] && idx[w] < low[fr.v]) {
+low[fr.v] = idx[w];
+}
+} else {
+stack.pop();
+if (stack.length) {
+var p = stack[stack.length - 1].v;
+if (low[fr.v] < low[p]) low[p] = low[fr.v];
+}
+if (low[fr.v] === idx[fr.v]) {
+var comp = [], w2;
+do { w2 = S.pop(); onStack[w2] = false; comp.push(w2); } while (w2 !== fr.v);
+if (comp.length > 1) sccs.push(comp);
+}
+}
+}
+});
+return sccs;
+}
+// Shortest loop through the first file of the group, for display
+function representativeCycle(scc, outAdj) {
+var start = scc[0];
+var inScc = new Set(scc);
+var prev = {};
+var seen = new Set([start]);
+var queue = [start];
+while (queue.length) {
+var v = queue.shift();
+var nbrs = outAdj[v] || [];
+for (var k = 0; k < nbrs.length; k++) {
+var w = nbrs[k];
+if (!inScc.has(w)) continue;
+if (w === start) {
+var path = [v], cur = v;
+while (cur !== start) { cur = prev[cur]; path.push(cur); }
+path.reverse();
+path.push(start);
+return path;
+}
+if (!seen.has(w)) { seen.add(w); prev[w] = v; queue.push(w); }
+}
+}
+return scc.concat([scc[0]]);
+}
+var sccs = tarjanSCC(Object.keys(nodeMapFile), outAdjFile);
+var sccIdByNode = {};
+sccs.forEach(function(scc, i) {
+scc.forEach(function(id) { sccIdByNode[id] = i; });
+});
+var cycles = sccs
+.map(function(scc) { return { files: scc, path: representativeCycle(scc, outAdjFile) }; })
+.sort(function(a, b) { return a.files.length - b.files.length; });
+var filesInCycles = Object.keys(sccIdByNode).length;
+document.getElementById('kpi-cycles').textContent = cycles.length;
+if (cycles.length > 0) {
+document.getElementById('dep-legend-cycle').classList.remove('hidden');
+}
+// ---- Verdict ---------------------------------------------------------
+var byAff = linkedFiles.slice().sort(function(a, b) { return b.aff - a.aff || a.id.localeCompare(b.id); });
+var byEff = linkedFiles.slice().sort(function(a, b) { return b.eff - a.eff || a.id.localeCompare(b.id); });
+var maxAff = byAff.length ? byAff[0].aff : 0;
+var maxEff = byEff.length ? byEff[0].eff : 0;
+// A file is a hotspot when it is depended on by a meaningful share of
+// the graph, and is close to the most depended-on file (handles ties).
+var hotspotFloor = Math.max(4, Math.ceil(totalFilesKPI * 0.10));
+var hotspots = byAff.filter(function(n) {
+return n.aff >= hotspotFloor && n.aff >= maxAff * 0.5;
+});
+var hotspotIds = new Set(hotspots.map(function(n) { return n.id; }));
+var titleEl = document.getElementById('dep-verdict-title');
+var leadEl = document.getElementById('dep-verdict-lead');
+var titleHtml, leadHtml;
+if (totalEdgesFile === 0) {
+titleHtml = 'Nothing links these files together.'
++ '<br><span class="verdict-muted">No dependency to untangle.</span>';
+leadHtml = nodesFile.length > 0
+? 'AST Metrics found <strong>' + plural(nodesFile.length, 'file') + '</strong> but no reference from one to another. Imports may be dynamic, or these files simply stand alone.'
+: 'No dependency could be resolved from imports or class references.';
+} else if (totalFilesKPI <= 2) {
+titleHtml = 'Only ' + plural(totalFilesKPI, 'file') + ' take part in the graph.'
++ '<br><span class="verdict-muted">Too small to say anything about coupling.</span>';
+leadHtml = 'They share <strong>' + plural(totalEdgesFile, 'link') + '</strong>. Analyze more of the codebase to see the real shape of the dependencies.';
+} else if (hotspots.length === 0) {
+titleHtml = 'No single file holds the graph together.'
++ '<br><span class="verdict-muted">The dependencies are evenly spread.</span>';
+leadHtml = 'The most depended-on file, ' + identOf(byAff[0]) + ', is used by <strong>'
++ plural(maxAff, 'file') + '</strong> out of <strong>' + totalFilesKPI
++ ' linked</strong>: no single change ripples far.';
+} else if (hotspots.length <= 2) {
+var names = hotspots.map(identOf).join(' and ');
+titleHtml = 'The graph is healthy, except around ' + names + '.'
++ '<br><span class="verdict-muted">Everything else stays loosely coupled.</span>';
+if (hotspots.length === 1) {
+var frac = fractionPhrase(hotspots[0].aff / totalFilesKPI);
+leadHtml = '<strong>' + plural(hotspots[0].aff, 'file') + '</strong> depend on it directly'
++ (frac ? ': changing it moves ' + frac + '.' : '.');
+} else {
+leadHtml = 'They are used directly by <strong>' + hotspots[0].aff + '</strong> and <strong>'
++ plural(hotspots[1].aff, 'file') + '</strong>, out of <strong>' + totalFilesKPI
++ ' linked files</strong>. A change in either one travels far.';
+}
+} else {
+titleHtml = plural(hotspots.length, 'file') + ' sit at the centre of the graph.'
++ '<br><span class="verdict-muted">Most changes ripple through them.</span>';
+var fracTop = fractionPhrase(byAff[0].aff / totalFilesKPI);
+leadHtml = 'The most exposed, ' + identOf(byAff[0]) + ', is used by <strong>'
++ plural(byAff[0].aff, 'file') + '</strong>'
++ (fracTop ? ': touching it moves ' + fracTop + '.' : '.');
+}
+if (cycles.length > 0 && totalEdgesFile > 0) {
+leadHtml += ' AST Metrics also found <strong>' + plural(cycles.length, 'circular chain')
++ '</strong>, listed further down.';
+}
+titleEl.innerHTML = titleHtml;
+leadEl.innerHTML = leadHtml;
+// ---- Circular dependencies card --------------------------------------
+(function renderCycles() {
+var body = document.getElementById('dep-cycles-body');
+if (!body) return;
+if (cycles.length === 0) {
+body.innerHTML = '<div class="insight insight--good"><span class="dot sev-good"></span>'
++ '<span>No file ends up depending on itself through others. Dependencies flow one way.</span></div>';
+return;
+}
+var sev = (cycles.length >= 3 || filesInCycles >= 6) ? 'bad' : 'warn';
+var html = '<div class="insight insight--' + sev + '"><span class="dot sev-' + sev + '"></span>'
++ '<span><strong>' + plural(filesInCycles, 'file') + '</strong> are caught in '
++ plural(cycles.length, 'circular chain')
++ '. Breaking a single link in each chain frees the files it holds together.</span></div>';
+var shown = cycles.slice(0, 8);
+html += shown.map(function(c) {
+var chips = c.path.map(function(id) {
+return '<a class="dep-chip" href="' + explorerUrl(id) + '" title="' + esc(resolve(id)) + '">'
++ esc(baseName(resolve(id))) + '</a>';
+}).join('<span class="dep-cycle-arrow">&rarr;</span>');
+var meta = c.files.length > 2
+? '<span class="row-meta shrink-0 ml-auto">' + plural(c.files.length, 'file') + ' entangled</span>'
+: '';
+return '<div class="dep-cycle-row">' + chips + meta + '</div>';
+}).join('');
+if (cycles.length > shown.length) {
+html += '<p class="text-xs text-gray-500 mt-2">and ' + (cycles.length - shown.length) + ' more circular chains.</p>';
+}
+body.innerHTML = html;
+})();
+// ---- Coupling lists ---------------------------------------------------
+function sevOf(count) {
+if (count >= 15) return 'sev-bad';
+if (count >= 6) return 'sev-warn';
+return 'sev-none';
+}
+function renderCouplingList(containerId, ranked, key, maxValue, withDot) {
+var el = document.getElementById(containerId);
+if (!el) return;
+var rows = ranked.filter(function(n) { return n[key] > 0; }).slice(0, 8);
+if (!rows.length) {
+el.innerHTML = '<p class="text-sm text-gray-500 py-3">No file in this category.</p>';
+return;
+}
+var html = rows.map(function(n) {
+var full = resolve(n.id);
+var value = n[key];
+var width = maxValue > 0 ? Math.max(4, Math.round(value / maxValue * 100)) : 0;
+var sev = sevOf(value);
+var folder = dirOf(full);
+return '<a href="' + explorerUrl(n.id) + '" class="data-row" data-dep-node="' + esc(n.id) + '" title="' + esc(full) + '">'
++ (withDot ? '<span class="dot ' + sev + '"></span>' : '')
++ '<div class="min-w-0 flex-1">'
++ '<div class="row-name truncate">' + esc(baseName(full)) + '</div>'
++ '<div class="row-meta truncate">' + (folder ? esc(folder) : '&nbsp;') + '</div>'
++ '</div>'
++ '<div class="w-24 shrink-0"><div class="meter" style="margin-top:0"><div class="meter-fill ' + sev + '" style="width:' + width + '%"></div></div></div>'
++ '<span class="row-value w-8">' + value + '</span>'
++ '</a>';
+}).join('');
+el.innerHTML = html;
+}
+renderCouplingList('dep-afferent-list', byAff, 'aff', maxAff, false);
+renderCouplingList('dep-efferent-list', byEff, 'eff', maxEff, true);
+// ---- Isolated files strip ---------------------------------------------
+(function renderIsolated() {
+if (!isolatedFiles.length) return;
+var det = document.getElementById('dep-isolated');
+var summary = document.getElementById('dep-isolated-summary');
+var chips = document.getElementById('dep-isolated-chips');
+det.classList.remove('hidden');
+summary.innerHTML = plural(isolatedFiles.length, 'file') + ' with no link at all, kept out of the drawing';
+chips.innerHTML = isolatedFiles
+.slice()
+.sort(function(a, b) { return resolve(a.id).localeCompare(resolve(b.id)); })
+.map(function(n) {
+return '<a class="dep-chip" href="' + explorerUrl(n.id) + '" title="' + esc(resolve(n.id)) + '">'
++ esc(baseName(resolve(n.id))) + '</a>';
+}).join('');
+})();
+// =======================================================================
+//  The graph itself
+// =======================================================================
+var shellEl = document.getElementById('dep-shell');
+var canvasEl = document.getElementById('dep-graph-canvas');
+var loadingEl = document.getElementById('dep-graph-loading');
+var tooltip = document.getElementById('dep-tooltip');
+var breadcrumb = document.getElementById('dep-breadcrumb');
+var breadcrumbRoot = document.getElementById('dep-breadcrumb-root');
+var breadcrumbCurrent = document.getElementById('dep-breadcrumb-current');
+var searchInput = document.getElementById('dep-search-input');
+var searchResults = document.getElementById('dep-search-results');
+var panelEl = document.getElementById('dep-panel');
+var hasFolderData = (folderDeps && folderDeps.folders && Object.keys(folderDeps.folders).length > 0);
+// Reverse map: file hash -> folder hash, for cross-highlighting
+var fileToFolder = {};
+if (hasFolderData && folderDeps.filesByFolder) {
+Object.keys(folderDeps.filesByFolder).forEach(function(dir) {
+folderDeps.filesByFolder[dir].forEach(function(f) { fileToFolder[f] = dir; });
+});
+}
+// Folders read better as soon as the file graph gets busy
+var state = { mode: 'files', expandedFolder: null };
+if (hasFolderData && totalFilesKPI > 60) state.mode = 'folders';
+var app = null;
+var worldContainer = null;
+var edgesGfx = null;
+var ringGfx = null;
+var scale = 1, panX = 0, panY = 0;
+var isPanning = false, panMoved = false, panStartX = 0, panStartY = 0, panStartPX = 0, panStartPY = 0;
+// Raised when a node consumed the click: the background handler below
+// sees the canvas as the event target either way, and would otherwise
+// clear the selection the node just made.
+var tapOnNode = false;
+var currentNodes = null;
+var currentLinks = null;
+var currentKind = 'files';
+var currentW = 0, currentH = 0;
+var layoutGen = 0;
+var selectedNode = null;
+var focusState = null;
+var viewAnimRAF = null;
+var labelRAF = null;
+function hexToPixi(hex) {
+if (typeof hex === 'string' && hex.charAt(0) === '#') {
+return parseInt(hex.substring(1), 16);
+}
+if (window.d3) {
+var c = d3.color(hex);
+if (c) return ((Math.round(c.r) & 0xff) << 16) | ((Math.round(c.g) & 0xff) << 8) | (Math.round(c.b) & 0xff);
+}
+return 0x888888;
+}
+// Color: teal=mostly uses others, purple=mostly used, blue=balanced
+function nodeColor(eff, aff) {
+var total = eff + aff;
+if (total === 0) return '#3b82f6';
+var ratio = eff / total;
+if (ratio > 0.65) return '#0d9488';
+if (ratio < 0.35) return '#7c3aed';
+return '#3b82f6';
+}
+function shortLabel(p, max) {
+max = max || 22;
+var parts = p.split('/');
+var name = parts[parts.length - 1];
+if (!name) name = parts[parts.length - 2] || p;
+if (name.length > max) name = name.substring(0, max - 1) + '…';
+return name;
+}
+function shortFolderLabel(p, max) {
+max = max || 28;
+var parts = p.split('/').filter(Boolean);
+var name = parts.length > 2 ? '…/' + parts.slice(-2).join('/') : p;
+if (name.length > max) name = name.substring(0, max - 1) + '…';
+return name;
+}
+function applyTransform() {
+if (!worldContainer) return;
+worldContainer.scale.set(scale);
+worldContainer.position.set(panX, panY);
+}
+function scheduleLabels() {
+if (labelRAF) return;
+labelRAF = requestAnimationFrame(function() {
+labelRAF = null;
+updateLabels();
+});
+}
+// ---- Pixi lifecycle ---------------------------------------------------
+function initPixiApp() {
+if (app) {
+app.destroy(true, { children: true, texture: true, baseTexture: true });
+app = null;
+worldContainer = null;
+edgesGfx = null;
+ringGfx = null;
+}
+var w = shellEl.clientWidth || 800;
+var h = shellEl.clientHeight || 600;
+app = new PIXI.Application({
+width: w,
+height: h,
+backgroundAlpha: 0,
+antialias: true,
+resolution: window.devicePixelRatio || 1,
+autoDensity: true,
+});
+canvasEl.innerHTML = '';
+canvasEl.appendChild(app.view);
+worldContainer = new PIXI.Container();
+app.stage.addChild(worldContainer);
+edgesGfx = new PIXI.Graphics();
+worldContainer.addChild(edgesGfx);
+ringGfx = new PIXI.Graphics();
+scale = 1; panX = 0; panY = 0;
+currentW = w; currentH = h;
+return { w: w, h: h };
+}
+// Pan and zoom listeners live on the shell, attached once: the canvas
+// element inside is destroyed and recreated on every render.
+shellEl.addEventListener('wheel', function(e) {
+if (!worldContainer) return;
+if (e.target.tagName !== 'CANVAS') return;
+e.preventDefault();
+var rect = canvasEl.getBoundingClientRect();
+var mouseX = e.clientX - rect.left;
+var mouseY = e.clientY - rect.top;
+var zoomFactor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+var newScale = Math.min(8, Math.max(0.1, scale * zoomFactor));
+panX = mouseX - (mouseX - panX) * (newScale / scale);
+panY = mouseY - (mouseY - panY) * (newScale / scale);
+scale = newScale;
+applyTransform();
+scheduleLabels();
+}, { passive: false });
+shellEl.addEventListener('pointerdown', function(e) {
+if (!worldContainer) return;
+if (e.target.tagName !== 'CANVAS') return;
+isPanning = true;
+panMoved = false;
+tapOnNode = false;
+panStartX = e.clientX;
+panStartY = e.clientY;
+panStartPX = panX;
+panStartPY = panY;
+canvasEl.classList.add('dragging');
+});
+window.addEventListener('pointermove', function(e) {
+if (!isPanning) return;
+var dx = e.clientX - panStartX;
+var dy = e.clientY - panStartY;
+if (Math.abs(dx) + Math.abs(dy) > 4) panMoved = true;
+panX = panStartPX + dx;
+panY = panStartPY + dy;
+applyTransform();
+});
+window.addEventListener('pointerup', function(e) {
+if (!isPanning) return;
+isPanning = false;
+canvasEl.classList.remove('dragging');
+scheduleLabels();
+// A motionless click on the background clears the selection.
+// PIXI dispatches its taps during the capture phase of this same
+// pointerup, so tapOnNode is already set when a node was hit.
+if (!panMoved && !tapOnNode && e.target.tagName === 'CANVAS') deselectNode();
+tapOnNode = false;
+});
+// ---- View animation (zoom buttons, fit, focus on search) --------------
+function animateView(targetScale, targetX, targetY, duration) {
+if (viewAnimRAF) cancelAnimationFrame(viewAnimRAF);
+var s0 = scale, x0 = panX, y0 = panY;
+var start = null;
+duration = duration || 260;
+function step(ts) {
+if (start === null) start = ts;
+var t = Math.min(1, (ts - start) / duration);
+var ease = 1 - Math.pow(1 - t, 3);
+scale = s0 + (targetScale - s0) * ease;
+panX = x0 + (targetX - x0) * ease;
+panY = y0 + (targetY - y0) * ease;
+applyTransform();
+if (t < 1) {
+viewAnimRAF = requestAnimationFrame(step);
+} else {
+viewAnimRAF = null;
+scheduleLabels();
+}
+}
+viewAnimRAF = requestAnimationFrame(step);
+}
+function fitTransform(nodes, W, H) {
+if (!nodes || !nodes.length) return null;
+var pad = 40;
+var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+nodes.forEach(function(d) {
+var rr = (d._radius || 8) + 18;
+if (d.x - rr < x0) x0 = d.x - rr;
+if (d.y - rr < y0) y0 = d.y - rr;
+if (d.x + rr > x1) x1 = d.x + rr;
+if (d.y + rr > y1) y1 = d.y + rr;
+});
+x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+var bw = x1 - x0, bh = y1 - y0;
+if (bw <= 0 || bh <= 0) return null;
+var s = Math.min(W / bw, H / bh, 1.6);
+return {
+scale: s,
+x: W / 2 - s * (x0 + bw / 2),
+y: H / 2 - s * (y0 + bh / 2)
+};
+}
+function fitToView(animated) {
+var t = fitTransform(currentNodes, currentW, currentH);
+if (!t) return;
+if (animated) {
+animateView(t.scale, t.x, t.y);
+} else {
+scale = t.scale; panX = t.x; panY = t.y;
+applyTransform();
+scheduleLabels();
+}
+}
+function zoomBy(factor) {
+var newScale = Math.min(8, Math.max(0.1, scale * factor));
+var cx = currentW / 2, cy = currentH / 2;
+animateView(newScale, cx - (cx - panX) * (newScale / scale), cy - (cy - panY) * (newScale / scale), 180);
+}
+function focusOnNode(d) {
+var target = Math.max(scale, 1.6);
+animateView(target, currentW / 2 - target * d.x, currentH / 2 - target * d.y, 320);
+}
+// ---- Edges: gentle curves with arrowheads ------------------------------
+function drawCurvedEdge(l, width, color, alpha) {
+var sx = l.source.x, sy = l.source.y;
+var tx = l.target.x, ty = l.target.y;
+var dx = tx - sx, dy = ty - sy;
+var len = Math.sqrt(dx * dx + dy * dy);
+if (len < 1) return;
+var ux = dx / len, uy = dy / len;
+// Trim at node borders
+var sr = (l.source._radius || 8) + 1;
+var tr = (l.target._radius || 8) + 3;
+var ax = sx + ux * sr, ay = sy + uy * sr;
+var bx = tx - ux * tr, by = ty - uy * tr;
+// Control point: midpoint pushed perpendicularly, for a soft bow
+var bow = Math.min(26, len * 0.12);
+var cx = (ax + bx) / 2 - uy * bow;
+var cy = (ay + by) / 2 + ux * bow;
+edgesGfx.lineStyle(width, color, alpha);
+edgesGfx.moveTo(ax, ay);
+edgesGfx.quadraticCurveTo(cx, cy, bx, by);
+// Arrowhead along the curve tangent at the target
+var tdx = bx - cx, tdy = by - cy;
+var tlen = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
+tdx /= tlen; tdy /= tlen;
+var arrow = Math.max(4, Math.min(7, width * 3.2));
+var px = -tdy * arrow * 0.6, py = tdx * arrow * 0.6;
+edgesGfx.lineStyle(0);
+edgesGfx.beginFill(color, Math.min(1, alpha + 0.15));
+edgesGfx.moveTo(bx, by);
+edgesGfx.lineTo(bx - tdx * arrow + px, by - tdy * arrow + py);
+edgesGfx.lineTo(bx - tdx * arrow - px, by - tdy * arrow - py);
+edgesGfx.closePath();
+edgesGfx.endFill();
+}
+var COLOR_EDGE = 0x94a3b8;
+var COLOR_CYCLE = 0xd97706;
+var COLOR_OUT = 0x0d9488;
+var COLOR_IN = 0x7c3aed;
+function drawEdges() {
+if (!edgesGfx || !currentLinks) return;
+edgesGfx.clear();
+var baseAlpha = currentKind === 'folders' ? 0.4 : 0.3;
+currentLinks.forEach(function(l) {
+var w = l._w || 1;
+if (focusState) {
+var sid = l.source.id, tid = l.target.id;
+if (sid === focusState.id) {
+drawCurvedEdge(l, Math.max(w, 1.8), COLOR_OUT, 0.9);
+} else if (tid === focusState.id) {
+drawCurvedEdge(l, Math.max(w, 1.8), COLOR_IN, 0.9);
+} else if (focusState.set.has(sid) && focusState.set.has(tid)) {
+drawCurvedEdge(l, w, COLOR_EDGE, 0.12);
+} else {
+drawCurvedEdge(l, w, COLOR_EDGE, 0.03);
+}
+} else if (l.inCycle) {
+drawCurvedEdge(l, Math.max(w, 1.5), COLOR_CYCLE, 0.6);
+} else {
+drawCurvedEdge(l, w, COLOR_EDGE, baseAlpha);
+}
+});
+}
+// ---- Labels: hubs always, the rest appears as you zoom in --------------
+var MAX_LABELS = 250;
+var LABEL_SCALE = 1.25;
+function markHubs(nodes) {
+var showAll = nodes.length <= 45;
+var sorted = nodes.slice().sort(function(a, b) { return (b.eff + b.aff) - (a.eff + a.aff); });
+var cut = new Set(sorted.slice(0, 14).map(function(n) { return n.id; }));
+nodes.forEach(function(n) {
+n._isHub = showAll || cut.has(n.id) || hotspotIds.has(n.id);
+});
+}
+function ensureLabel(d) {
+if (d._label) return d._label;
+var text = d._kind === 'folders' ? shortFolderLabel(resolve(d.id)) : shortLabel(resolve(d.id));
+var lbl = new PIXI.Text(text, {
+fontSize: 11,
+fill: '#334155',
+fontFamily: 'system-ui, -apple-system, sans-serif',
+stroke: '#ffffff',
+strokeThickness: 3,
+});
+lbl.anchor.set(0.5, 0);
+lbl.y = d._radius + 4;
+lbl.visible = false;
+d._sprite.addChild(lbl);
+d._label = lbl;
+return lbl;
+}
+function updateLabels() {
+if (!currentNodes) return;
+var count = 0;
+var zoomedIn = scale >= LABEL_SCALE;
+currentNodes.forEach(function(d) {
+if (!d._sprite) return;
+var show = false;
+if (focusState) {
+show = focusState.set.has(d.id);
+} else if (d._isHub) {
+show = true;
+} else if (zoomedIn) {
+var sx = d.x * scale + panX, sy = d.y * scale + panY;
+show = sx > -60 && sy > -60 && sx < currentW + 60 && sy < currentH + 60;
+}
+if (show && count < MAX_LABELS) {
+ensureLabel(d).visible = true;
+count++;
+} else if (d._label) {
+d._label.visible = false;
+}
+});
+}
+// ---- Focus, selection, panel -------------------------------------------
+function neighborsOf(d) {
+var set = new Set([d.id]);
+currentLinks.forEach(function(l) {
+if (l.source.id === d.id) set.add(l.target.id);
+if (l.target.id === d.id) set.add(l.source.id);
+});
+return set;
+}
+function applyFocus(d) {
+if (!currentNodes || !currentLinks) return;
+focusState = { id: d.id, set: neighborsOf(d) };
+currentNodes.forEach(function(n) {
+if (n._sprite) n._sprite.alpha = focusState.set.has(n.id) ? 1 : 0.12;
+});
+drawEdges();
+updateLabels();
+}
+function clearFocus() {
+if (selectedNode) { applyFocus(selectedNode); return; }
+focusState = null;
+if (currentNodes) currentNodes.forEach(function(n) { if (n._sprite) n._sprite.alpha = 1; });
+drawEdges();
+scheduleLabels();
+}
+function drawSelectionRing() {
+if (!ringGfx) return;
+ringGfx.clear();
+if (!selectedNode) return;
+ringGfx.lineStyle(2, 0x3b82f6, 0.9);
+ringGfx.drawCircle(selectedNode.x, selectedNode.y, (selectedNode._radius || 8) + 5);
+}
+function panelList(containerId, titleId, titleText, ids) {
+document.getElementById(titleId).textContent = titleText + ' (' + ids.length + ')';
+var el = document.getElementById(containerId);
+if (!ids.length) {
+el.innerHTML = '<p class="text-xs text-gray-500 py-1">None.</p>';
+return;
+}
+el.innerHTML = ids.map(function(id) {
+return '<a data-dep-goto="' + esc(id) + '" title="' + esc(resolve(id)) + '">' + esc(baseName(resolve(id))) + '</a>';
+}).join('');
+}
+function openPanel(d) {
+var full = resolve(d.id);
+document.getElementById('dep-panel-name').textContent = baseName(full);
+document.getElementById('dep-panel-meta').textContent = dirOf(full) || ' ';
+var entry = deps[d.id] || {};
+var uses = (entry.efferent || []).map(function(x) { return x.path; });
+var usedBy = (entry.afferent || []).map(function(x) { return x.path; });
+panelList('dep-panel-uses', 'dep-panel-uses-title', 'Uses', uses);
+panelList('dep-panel-usedby', 'dep-panel-usedby-title', 'Used by', usedBy);
+document.getElementById('dep-panel-open').setAttribute('href', explorerUrl(d.id));
+panelEl.classList.add('open');
+}
+function closePanel() {
+panelEl.classList.remove('open');
+}
+function selectNode(d) {
+selectedNode = d;
+applyFocus(d);
+drawSelectionRing();
+openPanel(d);
+}
+function deselectNode() {
+if (!selectedNode && !focusState) return;
+selectedNode = null;
+if (ringGfx) ringGfx.clear();
+closePanel();
+focusState = null;
+if (currentNodes) currentNodes.forEach(function(n) { if (n._sprite) n._sprite.alpha = 1; });
+drawEdges();
+scheduleLabels();
+}
+// Clicking a name inside the panel moves the selection there
+panelEl.addEventListener('click', function(e) {
+var a = e.target.closest('a[data-dep-goto]');
+if (!a) return;
+e.preventDefault();
+var id = a.getAttribute('data-dep-goto');
+var node = currentNodes && currentNodes.find(function(n) { return n.id === id; });
+if (node) {
+selectNode(node);
+focusOnNode(node);
+} else {
+window.location.href = explorerUrl(id);
+}
+});
+document.getElementById('dep-panel-close').addEventListener('click', deselectNode);
+document.addEventListener('keydown', function(e) {
+if (e.key !== 'Escape') return;
+searchResults.classList.remove('open');
+deselectNode();
+});
+// ---- Tooltip ------------------------------------------------------------
+function moveTooltip(ev) {
+var gp = ev.global || (ev.data && ev.data.global);
+if (!gp || !app) return;
+var rect = app.view.getBoundingClientRect();
+tooltip.style.left = (rect.left + gp.x + 14) + 'px';
+tooltip.style.top = (rect.top + gp.y - 10) + 'px';
+}
+// ---- Layout: simulate off-screen, then pack the islands ------------------
+function runLayout(nodes, links, kind, onDone) {
+var gen = ++layoutGen;
+var sim = d3.forceSimulation(nodes)
+.force('link', d3.forceLink(links).id(function(d) { return d.id; })
+.distance(kind === 'folders' ? 110 : 60))
+.force('charge', d3.forceManyBody().strength(kind === 'folders' ? -350 : -180))
+.force('x', d3.forceX(0).strength(0.06))
+.force('y', d3.forceY(0).strength(0.08))
+.force('collision', d3.forceCollide().radius(function(d) { return d._radius + (kind === 'folders' ? 14 : 7); }))
+.stop();
+var maxTicks = Math.min(400, 120 + nodes.length);
+var done = 0;
+function chunk() {
+if (gen !== layoutGen) return; // a newer render started
+var start = performance.now();
+while (done < maxTicks && sim.alpha() > 0.005 && performance.now() - start < 12) {
+sim.tick();
+done++;
+}
+if (done < maxTicks && sim.alpha() > 0.005) {
+requestAnimationFrame(chunk);
+} else {
+packComponents(nodes, links);
+onDone();
+}
+}
+requestAnimationFrame(chunk);
+}
+// Disconnected islands drift apart under repulsion; re-arrange their
+// bounding boxes on shelves so the drawing has no dead space.
+function packComponents(nodes, links) {
+var parent = {};
+function find(x) {
+while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+return x;
+}
+nodes.forEach(function(n) { parent[n.id] = n.id; });
+links.forEach(function(l) {
+var a = find(l.source.id), b = find(l.target.id);
+if (a !== b) parent[a] = b;
+});
+var comps = {};
+nodes.forEach(function(n) {
+var root = find(n.id);
+if (!comps[root]) comps[root] = { nodes: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+var c = comps[root];
+c.nodes.push(n);
+var pad = n._radius + 20;
+if (n.x - pad < c.x0) c.x0 = n.x - pad;
+if (n.y - pad < c.y0) c.y0 = n.y - pad;
+if (n.x + pad > c.x1) c.x1 = n.x + pad;
+if (n.y + pad > c.y1) c.y1 = n.y + pad;
+});
+var list = Object.values(comps);
+if (list.length <= 1) return;
+list.forEach(function(c) {
+c.w = c.x1 - c.x0;
+c.h = c.y1 - c.y0;
+});
+list.sort(function(a, b) { return b.w * b.h - a.w * a.h; });
+var totalArea = list.reduce(function(s, c) { return s + c.w * c.h; }, 0);
+var aspect = currentW > 0 && currentH > 0 ? currentW / currentH : 1.6;
+var rowLimit = Math.max(list[0].w, Math.sqrt(totalArea * aspect) * 1.15);
+var gap = 48;
+var cx = 0, cy = 0, rowH = 0;
+list.forEach(function(c) {
+if (cx > 0 && cx + c.w > rowLimit) {
+cx = 0;
+cy += rowH + gap;
+rowH = 0;
+}
+var dx = cx - c.x0, dy = cy - c.y0;
+c.nodes.forEach(function(n) { n.x += dx; n.y += dy; });
+cx += c.w + gap;
+if (c.h > rowH) rowH = c.h;
+});
+}
+// ---- Building the two views ----------------------------------------------
+function prepareFileGraph(filterFolder) {
+var nodes = [], links = [], nodeMap = {};
+if (filterFolder && folderDeps && folderDeps.filesByFolder) {
+// Drill-down: files of this folder plus their direct neighbours
+var folderFiles = new Set(folderDeps.filesByFolder[filterFolder] || []);
+var connectedFiles = new Set();
+folderFiles.forEach(function(fp) {
+var entry = deps[fp];
+if (!entry) return;
+if (entry.efferent) entry.efferent.forEach(function(d) { connectedFiles.add(d.path); });
+if (entry.afferent) entry.afferent.forEach(function(d) { connectedFiles.add(d.path); });
+});
+var relevant = new Set([...folderFiles, ...connectedFiles]);
+relevant.forEach(function(fp) {
+nodeMap[fp] = { id: fp, eff: 0, aff: 0, inFolder: folderFiles.has(fp) };
+});
+fileKeys.forEach(function(fp) {
+if (!relevant.has(fp)) return;
+var entry = deps[fp];
+if (entry.efferent) {
+entry.efferent.forEach(function(d) {
+if (relevant.has(d.path)) {
+nodeMap[fp].eff++;
+if (nodeMap[d.path]) nodeMap[d.path].aff++;
+links.push({ source: fp, target: d.path });
+}
+});
+}
+});
+nodes = Object.values(nodeMap);
+} else {
+// Full view: files that stand alone are listed below the graph instead
+linkedFiles.forEach(function(n) {
+nodeMap[n.id] = { id: n.id, eff: n.eff, aff: n.aff, inFolder: true };
+});
+fileKeys.forEach(function(fp) {
+if (!nodeMap[fp]) return;
+var entry = deps[fp];
+if (entry.efferent) {
+entry.efferent.forEach(function(d) {
+if (nodeMap[d.path]) links.push({ source: fp, target: d.path });
+});
+}
+});
+nodes = Object.values(nodeMap);
+}
+links.forEach(function(l) {
+var sid = typeof l.source === 'string' ? l.source : l.source.id;
+var tid = typeof l.target === 'string' ? l.target : l.target.id;
+l.inCycle = sccIdByNode[sid] !== undefined && sccIdByNode[sid] === sccIdByNode[tid];
+l._w = 1;
+});
+nodes.forEach(function(n) {
+n._radius = Math.min(4 + Math.sqrt(n.eff + n.aff) * 3, 24);
+n._kind = 'files';
+});
+return { nodes: nodes, links: links };
+}
+function prepareFolderGraph() {
+var folders = folderDeps.folders;
+var nodes = [], links = [], nodeMap = {};
+Object.keys(folders).forEach(function(dir) {
+var f = folders[dir];
+var effCount = 0, affCount = 0;
+if (f.efferent) f.efferent.forEach(function(e) { effCount += e.count; });
+if (f.afferent) f.afferent.forEach(function(e) { affCount += e.count; });
+nodeMap[dir] = { id: dir, eff: effCount, aff: affCount, fileCount: f.fileCount || 1 };
+});
+Object.keys(folders).forEach(function(dir) {
+var f = folders[dir];
+if (f.efferent) {
+f.efferent.forEach(function(e) {
+if (nodeMap[e.path]) links.push({ source: dir, target: e.path, count: e.count });
+});
+}
+});
+nodes = Object.values(nodeMap);
+var maxFC = d3.max(nodes, function(d) { return d.fileCount; }) || 1;
+nodes.forEach(function(d) {
+d._radius = Math.max(8, Math.min(6 + Math.sqrt(d.fileCount / maxFC) * 30, 40));
+d._kind = 'folders';
+});
+links.forEach(function(l) {
+l._w = Math.min(1 + Math.sqrt(l.count || 1) * 0.6, 4.5);
+l.inCycle = false;
+});
+return { nodes: nodes, links: links };
+}
+// ---- Render ---------------------------------------------------------------
+function renderGraph(kind, filterFolder) {
+selectedNode = null;
+focusState = null;
+closePanel();
+tooltip.classList.remove('visible');
+searchInput.value = '';
+searchResults.classList.remove('open');
+shellEl.classList.remove('dep-ready');
+loadingEl.style.display = 'flex';
+var dim = initPixiApp();
+currentKind = kind;
+searchInput.placeholder = kind === 'folders' ? 'Find a folder…' : 'Find a file…';
+var graph = kind === 'folders' ? prepareFolderGraph() : prepareFileGraph(filterFolder);
+var nodes = graph.nodes, links = graph.links;
+// Not published as currentNodes/currentLinks yet: sprites do not
+// exist until the layout is done, and hover/label handlers may
+// fire in between.
+currentNodes = null;
+currentLinks = null;
+if (!nodes.length) {
+loadingEl.style.display = 'none';
+shellEl.classList.add('dep-ready');
+return;
+}
+markHubs(nodes);
+runLayout(nodes, links, kind, function() {
+if (!app) return;
+var nodesContainer = new PIXI.Container();
+worldContainer.addChild(nodesContainer);
+worldContainer.addChild(ringGfx);
+nodes.forEach(function(d) {
+var nc = new PIXI.Container();
+nc.eventMode = 'static';
+nc.cursor = 'pointer';
+nc.x = d.x;
+nc.y = d.y;
+var color = nodeColor(d.eff, d.aff);
+var gfx = new PIXI.Graphics();
+// A hotspot named in the verdict wears a soft halo
+if (hotspotIds.has(d.id) && kind === 'files') {
+gfx.lineStyle(2, hexToPixi(color), 0.3);
+gfx.drawCircle(0, 0, d._radius + 4.5);
+gfx.lineStyle(0);
+}
+gfx.beginFill(hexToPixi(color), d.inFolder !== false ? 0.88 : 0.35);
+gfx.drawCircle(0, 0, d._radius);
+gfx.endFill();
+gfx.lineStyle(1.5, 0xffffff, 1);
+gfx.drawCircle(0, 0, d._radius);
+nc.addChild(gfx);
+nc.hitArea = new PIXI.Circle(0, 0, d._radius + 4);
+d._sprite = nc;
+d._label = null;
+nc.on('pointerover', function(ev) {
+if (kind === 'folders') {
+tooltip.innerHTML = '<strong>' + esc(resolve(d.id)) + '</strong><br>'
++ plural(d.fileCount, 'file') + ' &middot; uses ' + d.eff + ' &middot; used by ' + d.aff
++ '<br><span class="tip-hint">Click to open the folder</span>';
+} else {
+tooltip.innerHTML = '<strong>' + esc(resolve(d.id)) + '</strong><br>'
++ 'Uses ' + d.eff + ' &middot; used by ' + d.aff
++ '<br><span class="tip-hint">Click to inspect</span>';
+}
+tooltip.classList.add('visible');
+moveTooltip(ev);
+applyFocus(d);
+});
+nc.on('pointermove', moveTooltip);
+nc.on('pointerout', function() {
+tooltip.classList.remove('visible');
+clearFocus();
+});
+nc.on('pointertap', function() {
+tapOnNode = true;
+if (kind === 'folders') {
+state.mode = 'files';
+state.expandedFolder = d.id;
+breadcrumb.classList.remove('hidden');
+breadcrumbCurrent.textContent = resolve(d.id);
+document.querySelectorAll('input[name="dep-view"]').forEach(function(r) {
+if (r.value === 'files') r.checked = true;
+});
+renderGraph('files', d.id);
+} else {
+selectNode(d);
+}
+});
+nodesContainer.addChild(nc);
+});
+currentNodes = nodes;
+currentLinks = links;
+drawEdges();
+fitToView(false);
+updateLabels();
+loadingEl.style.display = 'none';
+shellEl.classList.add('dep-ready');
+});
+}
+// ---- Search -----------------------------------------------------------
+function searchMatches(q) {
+if (!currentNodes) return [];
+q = q.toLowerCase();
+var out = [];
+for (var i = 0; i < currentNodes.length && out.length < 8; i++) {
+var n = currentNodes[i];
+if (resolve(n.id).toLowerCase().indexOf(q) !== -1) out.push(n);
+}
+return out;
+}
+function pickSearchResult(node) {
+searchResults.classList.remove('open');
+searchInput.blur();
+if (currentKind === 'files') {
+selectNode(node);
+} else {
+applyFocus(node);
+}
+focusOnNode(node);
+}
+searchInput.addEventListener('input', function() {
+var q = this.value.trim();
+if (q.length < 2) { searchResults.classList.remove('open'); return; }
+var matches = searchMatches(q);
+if (!matches.length) {
+searchResults.innerHTML = '<div class="dep-search-item"><span class="meta">No match in this view.</span></div>';
+searchResults.classList.add('open');
+return;
+}
+searchResults.innerHTML = matches.map(function(n, i) {
+var full = resolve(n.id);
+return '<div class="dep-search-item' + (i === 0 ? ' active' : '') + '" data-idx="' + i + '">'
++ '<div class="name">' + esc(baseName(full)) + '</div>'
++ '<div class="meta">' + esc(dirOf(full) || full) + '</div>'
++ '</div>';
+}).join('');
+searchResults.classList.add('open');
+var items = searchResults.querySelectorAll('.dep-search-item');
+items.forEach(function(item, i) {
+item.addEventListener('mousedown', function(e) {
+e.preventDefault();
+pickSearchResult(matches[i]);
+});
+});
+});
+searchInput.addEventListener('keydown', function(e) {
+if (e.key === 'Enter') {
+var matches = searchMatches(this.value.trim());
+if (matches.length) pickSearchResult(matches[0]);
+}
+});
+searchInput.addEventListener('blur', function() {
+setTimeout(function() { searchResults.classList.remove('open'); }, 150);
+});
+// ---- HUD buttons --------------------------------------------------------
+document.getElementById('dep-zoom-in').addEventListener('click', function() { zoomBy(1.4); });
+document.getElementById('dep-zoom-out').addEventListener('click', function() { zoomBy(1 / 1.4); });
+document.getElementById('dep-zoom-fit').addEventListener('click', function() { fitToView(true); });
+document.getElementById('dep-fullscreen').addEventListener('click', function() {
+if (document.fullscreenElement) {
+document.exitFullscreen();
+} else if (shellEl.requestFullscreen) {
+shellEl.requestFullscreen();
+}
+});
+document.addEventListener('fullscreenchange', function() {
+setTimeout(function() {
+if (!app) return;
+currentW = shellEl.clientWidth;
+currentH = shellEl.clientHeight;
+app.renderer.resize(currentW, currentH);
+fitToView(false);
+}, 80);
+});
+// ---- Coupling lists highlight the graph ----------------------------------
+['dep-afferent-list', 'dep-efferent-list'].forEach(function(listId) {
+var el = document.getElementById(listId);
+if (!el) return;
+el.addEventListener('mouseover', function(e) {
+var row = e.target.closest('a[data-dep-node]');
+if (!row || !currentNodes) return;
+var id = row.getAttribute('data-dep-node');
+if (currentKind === 'folders') id = fileToFolder[id];
+if (!id) return;
+var node = currentNodes.find(function(n) { return n.id === id; });
+if (node) applyFocus(node);
+});
+el.addEventListener('mouseout', function(e) {
+if (e.relatedTarget && el.contains(e.relatedTarget)) return;
+clearFocus();
+});
+});
+// ---- Resize ---------------------------------------------------------------
+var depResizeRAF = null;
+var depResizeObserver = new ResizeObserver(function(entries) {
+if (!app || !worldContainer) return;
+var entry = entries[0];
+var newW = entry.contentRect.width;
+var newH = entry.contentRect.height;
+if (newW > 0 && (newW !== currentW || newH !== currentH)) {
+if (depResizeRAF) cancelAnimationFrame(depResizeRAF);
+depResizeRAF = requestAnimationFrame(function() {
+depResizeRAF = null;
+currentW = newW;
+currentH = newH;
+app.renderer.resize(newW, newH);
+fitToView(false);
+});
+}
+});
+depResizeObserver.observe(shellEl);
+// ---- View switching ---------------------------------------------------------
+var folderLabel = document.getElementById('dep-view-folder-label');
+if (!hasFolderData && folderLabel) {
+folderLabel.style.display = 'none';
+state.mode = 'files';
+}
+var radios = document.querySelectorAll('input[name="dep-view"]');
+radios.forEach(function(r) {
+if (r.value === state.mode) r.checked = true;
+});
+radios.forEach(function(radio) {
+radio.addEventListener('change', function() {
+var mode = this.value;
+state.expandedFolder = null;
+breadcrumb.classList.add('hidden');
+if (mode === 'folders' && hasFolderData) {
+state.mode = 'folders';
+renderGraph('folders', null);
+} else {
+state.mode = 'files';
+renderGraph('files', null);
+}
+});
+});
+breadcrumbRoot.addEventListener('click', function(e) {
+e.preventDefault();
+state.mode = 'folders';
+state.expandedFolder = null;
+breadcrumb.classList.add('hidden');
+radios.forEach(function(r) { if (r.value === 'folders') r.checked = true; });
+renderGraph('folders', null);
+});
+// Initial render
+renderGraph(state.mode, null);
+});
+});
+</script>
+</body>
+</html>

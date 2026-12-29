@@ -1,0 +1,2710 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<title>{fmt} 10.2.1 · Communities - Python</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+rel="stylesheet">
+<style>
+:root {
+--font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+--font-mono: 'JetBrains Mono', monospace;
+}
+/* Quiet text is slate 500 (#64748b) on the white cards and on the
+slate 50 page wash, and slate 600 (#475569) on tinted pills and
+segmented tracks. Those are the lightest greys that still clear
+the 4.5:1 contrast ratio the report is asserted against. */
+body {
+font-family: var(--font-sans);
+background-color: #f8fafc;
+/* Slate 50 */
+color: #0f172a;
+/* Slate 900 */
+}
+.font-mono {
+font-family: var(--font-mono);
+}
+/* Page canvas: a very light wash so white cards still read as raised */
+.report-canvas {
+background:
+radial-gradient(1200px 500px at 12% -8%, #eef4ff 0%, rgba(238, 244, 255, 0) 60%),
+radial-gradient(900px 420px at 92% 4%, #f4f1ff 0%, rgba(244, 241, 255, 0) 55%),
+#f6f8fb;
+min-height: 100vh;
+}
+.card-graph {
+height: 135px;
+}
+/* Sortable tables. Only the headers enhanced by the sorting script
+(see the end of the body) become interactive. */
+.sortable th {
+cursor: default;
+}
+.sortable th.sort-header {
+cursor: pointer;
+}
+.sortable th .sort-btn {
+display: inline-flex;
+align-items: center;
+gap: 0.25rem;
+font: inherit;
+color: inherit;
+letter-spacing: inherit;
+text-transform: inherit;
+text-align: inherit;
+background: none;
+border: 0;
+padding: 0;
+cursor: pointer;
+}
+.sortable th .sort-btn:focus-visible {
+outline: 2px solid #93c5fd;
+/* Blue 300 */
+outline-offset: 2px;
+border-radius: 2px;
+}
+/* Direction indicator: idle (both ways), then ascending / descending */
+.sortable th .sort-arrow::after {
+content: '\2195';
+font-size: 0.85em;
+line-height: 1;
+opacity: 0.3;
+}
+.sortable th[aria-sort="ascending"] .sort-arrow::after {
+content: '\2191';
+opacity: 0.8;
+}
+.sortable th[aria-sort="descending"] .sort-arrow::after {
+content: '\2193';
+opacity: 0.8;
+}
+.progress {
+height: 10px;
+background-color: #e4e4e4;
+border-radius: 20px;
+overflow: hidden;
+}
+[x-cloak] {
+display: none !important;
+}
+/* Animations */
+@keyframes fadeInUp {
+from {
+opacity: 0;
+transform: translateY(10px);
+}
+to {
+opacity: 1;
+transform: translateY(0);
+}
+}
+.animate-fade-in-up {
+animation: fadeInUp 0.5s ease-out forwards;
+}
+.stagger-1 {
+animation-delay: 0.1s;
+}
+.stagger-2 {
+animation-delay: 0.2s;
+}
+.stagger-3 {
+animation-delay: 0.3s;
+}
+.stagger-4 {
+animation-delay: 0.4s;
+}
+.stagger-5 {
+animation-delay: 0.5s;
+}
+/* Clean Google Labs style tooltip */
+.graph-tooltip {
+position: fixed;
+pointer-events: none;
+z-index: 50;
+background: rgba(255, 255, 255, 0.95);
+backdrop-filter: blur(4px);
+color: #1e293b;
+font-size: 12px;
+line-height: 1.5;
+padding: 8px 12px;
+border-radius: 8px;
+box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+border: 1px solid #e2e8f0;
+transform: translate(-50%, calc(-100% - 12px));
+opacity: 0;
+transition: opacity 150ms ease, transform 150ms ease;
+white-space: normal;
+max-width: 280px;
+}
+.graph-tooltip.visible {
+opacity: 1;
+transform: translate(-50%, calc(-100% - 8px));
+}
+/* Navigation sidebar - hidden on mobile, overlay when toggled */
+@media (max-width: 1023px) {
+.nav-sidebar {
+position: fixed;
+left: 0;
+top: 0;
+z-index: 40;
+width: 260px;
+transform: translateX(-100%);
+transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+box-shadow: none;
+}
+.nav-sidebar.nav-open {
+display: flex;
+transform: translateX(0);
+box-shadow: 4px 0 12px rgba(0,0,0,0.1);
+}
+}
+/* File explorer sidebar */
+.file-sidebar {
+position: fixed;
+right: 0;
+top: 0;
+height: 100vh;
+z-index: 40;
+background: white;
+border-left: 1px solid #e2e8f0;
+transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+transform: translateX(100%);
+display: flex;
+flex-direction: column;
+}
+.file-sidebar.translate-x-0 { transform: translateX(0); }
+.file-sidebar.translate-x-full { transform: translateX(100%); }
+@media (min-width: 1024px) { .file-sidebar { width: 320px; } }
+@media (max-width: 1023px) { .file-sidebar { width: 85vw; max-width: 360px; } }
+/* ------------------------------------------------------------------
+Shared report components.
+Every page is built from the same few pieces, in this order:
+1. .page-hero      the verdict: what this page found, in words
+2. .kpi-strip      the two to four numbers that back the verdict
+3. .soft-card      one card per idea, with .card-title/.card-sub
+4. .stat-tile      a single metric, with its meter and its target
+5. .insight        a one-sentence diagnosis, colored by severity
+Severity is always expressed with the same three words in class
+names and data attributes: good, warn, bad.
+------------------------------------------------------------------ */
+/* 1. Page hero: verdict sentence + supporting numbers */
+.page-hero {
+background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 45%, #ecfdf5 100%);
+border: 1px solid #e2e8f0;
+border-radius: 24px;
+padding: 2rem;
+}
+@media (min-width: 768px) {
+.page-hero { padding: 2.5rem; }
+}
+.page-kicker {
+font-size: 11px;
+font-weight: 600;
+letter-spacing: 0.14em;
+text-transform: uppercase;
+color: #64748b;
+}
+.verdict-title {
+font-size: 1.875rem;
+line-height: 1.15;
+font-weight: 700;
+letter-spacing: -0.02em;
+color: #0f172a;
+}
+@media (min-width: 768px) {
+.verdict-title { font-size: 2.25rem; }
+}
+/* Second half of the verdict, deliberately quieter than the first */
+.verdict-muted { color: #64748b; }
+.verdict-lead {
+font-size: 0.9375rem;
+line-height: 1.65;
+color: #475569;
+max-width: 60ch;
+}
+.verdict-lead strong {
+font-weight: 600;
+color: #0f172a;
+}
+/* 2. KPI strip: big numbers, quiet labels, thin separators */
+.kpi-strip {
+display: flex;
+flex-wrap: wrap;
+gap: 2rem;
+}
+.kpi-value {
+font-size: 1.875rem;
+font-weight: 700;
+letter-spacing: -0.03em;
+line-height: 1.1;
+color: #0f172a;
+font-family: var(--font-mono);
+}
+.kpi-label {
+font-size: 11px;
+color: #64748b;
+margin-top: 0.25rem;
+line-height: 1.4;
+}
+.kpi-strip--divided > * + * {
+padding-left: 2rem;
+border-left: 1px solid #e2e8f0;
+}
+/* 3. Soft card: calmer than .dashboard-card, no hover lift */
+.soft-card {
+background: white;
+border: 1px solid #e2e8f0;
+border-radius: 20px;
+padding: 1.5rem;
+}
+.card-title {
+font-size: 1.0625rem;
+font-weight: 600;
+letter-spacing: -0.01em;
+color: #0f172a;
+}
+/* Every card says what it shows, in plain words */
+.card-sub {
+font-size: 0.8125rem;
+color: #64748b;
+margin-top: 0.125rem;
+}
+/* 4. Stat tile: one metric, its meter, its target */
+.stat-tile {
+background: white;
+border: 1px solid #e2e8f0;
+border-radius: 16px;
+padding: 1.125rem 1.25rem;
+}
+.stat-tile-label {
+font-size: 0.8125rem;
+color: #64748b;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 0.5rem;
+}
+.stat-tile-value {
+font-size: 1.75rem;
+font-weight: 700;
+letter-spacing: -0.03em;
+line-height: 1.15;
+color: #0f172a;
+margin-top: 0.375rem;
+font-family: var(--font-mono);
+}
+.stat-tile-target {
+font-size: 11px;
+color: #64748b;
+margin-top: 0.5rem;
+}
+/* Meter: shared by stat tiles, verdict rows and list rows */
+.meter {
+height: 6px;
+border-radius: 999px;
+background: #e8ecf1;
+overflow: hidden;
+margin-top: 0.625rem;
+}
+.meter-fill {
+height: 100%;
+border-radius: 999px;
+transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* Severity colors, one source of truth */
+.dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; display: inline-block; }
+.sev-good { background-color: #22c55e; }
+.sev-warn { background-color: #f59e0b; }
+.sev-bad { background-color: #ef4444; }
+.sev-none { background-color: #cbd5e1; }
+.text-good { color: #15803d; }
+.text-warn { color: #b45309; }
+.text-bad { color: #b91c1c; }
+.text-none { color: #64748b; }
+/* Level pill: "High risk", "Isolated", ... */
+.level-pill {
+display: inline-flex;
+align-items: center;
+gap: 0.5rem;
+font-size: 0.75rem;
+font-weight: 600;
+padding: 0.375rem 0.875rem;
+border-radius: 999px;
+background: white;
+border: 1px solid #e2e8f0;
+color: #334155;
+}
+.level-pill--good { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.level-pill--warn { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+.level-pill--bad { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+/* 5. Insight: a single sentence of diagnosis */
+.insight {
+display: flex;
+gap: 0.75rem;
+align-items: flex-start;
+font-size: 0.875rem;
+line-height: 1.6;
+padding: 0.875rem 1.125rem;
+border-radius: 14px;
+border: 1px solid #e2e8f0;
+background: #f8fafc;
+color: #334155;
+}
+.insight strong { font-weight: 600; color: #0f172a; }
+.insight--good { background: #f0fdf4; border-color: #bbf7d0; }
+.insight--warn { background: #fffbeb; border-color: #fde68a; }
+.insight--bad { background: #fef2f2; border-color: #fecaca; }
+.insight .dot { margin-top: 0.45rem; }
+/* List rows: name on the left, value on the right */
+.data-row {
+display: flex;
+align-items: center;
+gap: 0.875rem;
+padding: 0.75rem 0;
+border-bottom: 1px solid #f1f5f9;
+}
+.data-row:last-child { border-bottom: 0; }
+.row-name {
+font-size: 0.875rem;
+font-weight: 500;
+color: #0f172a;
+min-width: 0;
+}
+.row-meta {
+font-size: 0.75rem;
+color: #64748b;
+margin-top: 0.125rem;
+}
+.row-value {
+font-family: var(--font-mono);
+font-size: 0.875rem;
+font-weight: 600;
+color: #0f172a;
+text-align: right;
+flex-shrink: 0;
+}
+/* Code identifiers, wherever they appear in prose */
+.ident {
+font-family: var(--font-mono);
+font-size: 0.875em;
+background: rgba(148, 163, 184, 0.16);
+padding: 0.1em 0.4em;
+border-radius: 5px;
+}
+/* Summary rows on the dashboard: each one links to the screen where
+that metric can be acted on. */
+.summary-row {
+display: flex;
+align-items: center;
+gap: 0.75rem;
+padding: 0.875rem 0.75rem;
+margin: 0 -0.75rem;
+border-bottom: 1px solid rgba(226, 232, 240, 0.6);
+border-radius: 10px;
+transition: background 0.15s ease;
+}
+.summary-row:last-child { border-bottom: 0; }
+.summary-row:hover { background: rgba(255, 255, 255, 0.55); }
+.summary-row-label {
+display: flex;
+align-items: center;
+gap: 0.375rem;
+min-width: 0;
+font-size: 1rem;
+font-weight: 500;
+color: #0f172a;
+}
+.summary-row-arrow {
+width: 0.875rem;
+height: 0.875rem;
+flex-shrink: 0;
+color: #64748b;
+opacity: 0;
+transform: translateX(-3px);
+transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.summary-row:hover .summary-row-arrow,
+.summary-row-label:focus-visible .summary-row-arrow {
+opacity: 1;
+transform: translateX(0);
+}
+/* ---- Navigation ------------------------------------------------- */
+.nav-link, .nav-group-btn {
+display: flex;
+align-items: center;
+gap: 0.75rem;
+width: 100%;
+padding: 0.5rem 0.75rem;
+border-radius: 10px;
+font-size: 0.875rem;
+font-weight: 500;
+color: #475569;
+text-align: left;
+background: none;
+border: 0;
+cursor: pointer;
+transition: background 0.15s ease, color 0.15s ease;
+}
+.nav-link + .nav-link, .nav-group, .nav-link + .nav-group { margin-top: 0.125rem; }
+.nav-link:hover, .nav-group-btn:hover { background: #f1f5f9; color: #0f172a; }
+.nav-link--active {
+background: #eff6ff;
+color: #1d4ed8;
+font-weight: 600;
+}
+.nav-link--active:hover { background: #eff6ff; color: #1d4ed8; }
+.nav-link--quiet { color: #64748b; }
+.nav-icon { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+.nav-chevron {
+width: 0.875rem;
+height: 0.875rem;
+margin-left: auto;
+flex-shrink: 0;
+color: #cbd5e1;
+transition: transform 0.2s ease;
+}
+/* The groups are native <details>, so the menu paints in its final
+state without waiting for any script (no jump on load). */
+.nav-group > summary { list-style: none; }
+.nav-group > summary::-webkit-details-marker { display: none; }
+.nav-group[open] > summary .nav-chevron { transform: rotate(90deg); }
+.nav-sublist {
+margin: 0.125rem 0 0.25rem 0;
+padding-left: 2.1rem;
+display: flex;
+flex-direction: column;
+}
+.nav-sublink {
+padding: 0.375rem 0.75rem;
+border-radius: 8px;
+font-size: 0.8125rem;
+color: #64748b;
+transition: background 0.15s ease, color 0.15s ease;
+}
+.nav-sublink:hover { background: #f1f5f9; color: #0f172a; }
+/* A small badge after the entries that ask for more from the reader */
+.nav-sublink:has(.nav-badge) { white-space: nowrap; }
+/* The sidebar keeps a fixed width: a seventh of a wide screen is too
+much, a seventh of a laptop too little for the longest entries. */
+@media (min-width: 1024px) {
+body div.lg\:grid.lg\:grid-cols-7 { grid-template-columns: 14rem repeat(6, minmax(0, 1fr)) !important; }
+}
+.nav-badge {
+display: inline-block; vertical-align: super; margin-left: 0.2rem;
+font-size: 0.4375rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1;
+color: #7c3aed; background: #f5f3ff; border-radius: 999px; padding: 0.15rem 0.3rem;
+}
+.nav-sublink--active .nav-badge { color: #6d28d9; background: #ede9fe; }
+.nav-sublink--active {
+color: #1d4ed8;
+font-weight: 600;
+background: #eff6ff;
+}
+.nav-sublink--active:hover { background: #eff6ff; color: #1d4ed8; }
+/* Contributor chip: initials, overlaid by a Gravatar when one exists.
+Chips overlap slightly, like a stack of faces. */
+.contributor-chip {
+position: relative;
+width: 34px;
+height: 34px;
+border-radius: 999px;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+font-size: 11px;
+font-weight: 600;
+color: white;
+flex-shrink: 0;
+overflow: hidden;
+border: 2px solid white;
+box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+.contributor-chip + .contributor-chip { margin-left: -10px; }
+.contributor-chip-img {
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+object-fit: cover;
+}
+/* Segmented control, used for language tabs and small view switches */
+.seg {
+display: inline-flex;
+align-items: center;
+gap: 2px;
+padding: 3px;
+background: rgba(226, 232, 240, 0.7);
+border-radius: 999px;
+}
+.seg-item {
+font-size: 0.8125rem;
+font-weight: 500;
+color: #475569;
+padding: 0.375rem 0.875rem;
+border-radius: 999px;
+white-space: nowrap;
+transition: background 0.15s ease, color 0.15s ease;
+}
+.seg-item:hover { color: #0f172a; background: rgba(255, 255, 255, 0.6); }
+.seg-item--active {
+background: white;
+color: #0f172a;
+font-weight: 600;
+box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.seg-item--active:hover { background: white; }
+/* Wrap only the report scope controls. Long folder names and mixed
+language projects must fit without overlapping the menu button. */
+.scope-switcher > div { max-width: 100%; min-width: 0; }
+.scope-switcher .seg { min-width: 0; flex-wrap: wrap; border-radius: 1.25rem; }
+.scope-switcher .seg-item { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.scope-switcher .seg-item span { white-space: nowrap; }
+@media (max-width: 1023px) {
+.scope-switcher { padding-left: 2.75rem; }
+.scope-switcher .seg-item { padding: .5rem .75rem; }
+}
+/* Section heading between two groups of cards */
+.section-title {
+font-size: 0.75rem;
+font-weight: 600;
+letter-spacing: 0.12em;
+text-transform: uppercase;
+color: #64748b;
+}
+/* Single tooltip bubble shared by the whole report: any element carrying
+data-tip (above it) or data-nav-tip (beside it) shows it on hover and
+on keyboard focus. It lives at the end of <body> and is placed by
+script: a bubble nested in the page would be clipped by the scrolling
+wrappers of the wide tables and by the sidebar. */
+.tip {
+position: fixed; top: 0; left: 0; z-index: 70; pointer-events: none;
+max-width: 280px;
+background: #1e293b; color: #f8fafc;
+font-size: 11px; font-weight: 400; line-height: 1.5;
+text-align: left; text-transform: none; letter-spacing: 0;
+padding: 8px 10px; border-radius: 8px;
+box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2);
+opacity: 0; visibility: hidden; transition: opacity 0.12s ease;
+}
+.tip.is-on { opacity: 1; visibility: visible; }
+.tip-arrow { position: absolute; width: 0; height: 0; border: 5px solid transparent; }
+.tip--top .tip-arrow { top: 100%; border-top-color: #1e293b; }
+.tip--bottom .tip-arrow { bottom: 100%; border-bottom-color: #1e293b; }
+.tip--right .tip-arrow { right: 100%; border-right-color: #1e293b; }
+[data-tip] { cursor: help; }
+[data-tip]:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 4px; }
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body>
+<!-- Mobile nav toggle -->
+<button id="nav-toggle" onclick="document.getElementById('nav-sidebar').classList.toggle('nav-open');document.getElementById('nav-backdrop').classList.toggle('hidden');"
+aria-label="Toggle navigation menu"
+class="lg:hidden fixed top-4 left-4 z-50 w-10 h-10 bg-white border border-slate-200 rounded-lg shadow flex items-center justify-center text-slate-600">
+<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+</svg>
+</button>
+<!-- Mobile nav backdrop -->
+<div id="nav-backdrop" class="hidden fixed inset-0 bg-black/30 z-30 lg:hidden"
+onclick="document.getElementById('nav-sidebar').classList.remove('nav-open');this.classList.add('hidden');"></div>
+<div class="lg:grid lg:grid-cols-7">
+<aside id="nav-sidebar"
+class="nav-sidebar hidden lg:flex self-start lg:sticky top-0 col-span-1 flex-col h-screen px-4 py-8 overflow-y-auto bg-white border-r rtl:border-r-0 rtl:border-l">
+<a href="https://github.com/ast-metrics/ast-metrics">
+<img src="images/logo-ast-metrics-small.png" alt="AST Metrics" class="h-auto mx-auto hover:opacity-70">
+</a>
+<div class="flex flex-col justify-between flex-1 mt-12">
+<a href="../../index.html?release=earlier" class="block mb-4 text-sm">← Gallery<br><strong>{fmt} 10.2.1</strong></a>
+<!-- Navigation. Grouped by the question the reader is asking,
+rather than by the metric family. The group holding the
+current page opens itself. -->
+<nav aria-label="Report sections">
+<a href="index_Python.html"
+class="nav-link "
+data-nav-tip="The verdict and the scores at a glance. Start here."
+>
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h12A2.25 2.25 0 0 1 20.25 6v3H3.75V6ZM3.75 12h7.5v8.25H6A2.25 2.25 0 0 1 3.75 18v-6ZM14.25 12h6v6A2.25 2.25 0 0 1 18 20.25h-3.75V12Z" />
+</svg>
+<span>Overview</span>
+</a>
+<!-- What the code is made of -->
+<details class="nav-group" data-nav-group="code">
+<summary class="nav-group-btn">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25M6.75 17.25 1.5 12l5.25-5.25M14.25 3.75l-4.5 16.5" />
+</svg>
+<span>The code</span>
+<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+</summary>
+<div class="nav-sublist">
+<a href="explorer_Python.html" class="nav-sublink " data-nav-tip="Every file, with its size, complexity and risk."
+>Files</a>
+<a href="classes_Python.html" class="nav-sublink " data-nav-tip="Every class, with its metrics."
+>Classes</a>
+<a href="testquality_Python.html" class="nav-sublink " data-nav-tip="How isolated and how traceable the tests are."
+>Tests</a>
+<a href="metrics_Python.html" class="nav-sublink " data-nav-tip="Every metric with its definition. For the curious."
+>All metrics <span class="nav-badge">advanced</span></a>
+</div>
+</details>
+<!-- How the pieces fit together -->
+<details class="nav-group" data-nav-group="archi" open>
+<summary class="nav-group-btn">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" />
+</svg>
+<span>Architecture</span>
+<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+</summary>
+<div class="nav-sublist">
+<a href="architecture_Python.html" class="nav-sublink " data-nav-tip="The components in layers, what runs against them, the way out."
+>Map</a>
+<a href="dependencies_Python.html" class="nav-sublink " data-nav-tip="Who depends on whom, package by package."
+>Dependencies</a>
+<a href="communities_Python.html" class="nav-sublink nav-sublink--active" data-nav-tip="The modules the code forms on its own, where they leak, what to cut first. Advanced."
+aria-current="page">Natural groups <span class="nav-badge">advanced</span></a>
+<a href="classification_Python.html" class="nav-sublink " data-nav-tip="What each class does: controller, repository, value object."
+>Roles</a>
+</div>
+</details>
+<!-- What may bite -->
+<details class="nav-group" data-nav-group="health">
+<summary class="nav-group-btn">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+</svg>
+<span>Health</span>
+<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+</summary>
+<div class="nav-sublist">
+<a href="linters_Python.html" class="nav-sublink " data-nav-tip="The rules the code breaks, and the ones it respects."
+>Rule violations</a>
+<a href="risks_Python.html" class="nav-sublink " data-nav-tip="The files where complexity meets churn: where a change is most likely to hurt."
+>Observations</a>
+</div>
+</details>
+<a href="busfactor_Python.html"
+class="nav-link "
+data-nav-tip="Who knows which part of the code, and what happens if they leave."
+>
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+</svg>
+<span>Team</span>
+</a>
+<a href="https://ast-metrics.dev/" class="nav-link nav-link--quiet">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+</svg>
+<span>Help</span>
+</a>
+</nav>
+<script>
+// Reopen the groups the reader left open, and remember any
+// change. Runs synchronously, right after the menu markup,
+// so the state is settled before the first paint.
+(function () {
+var state = {};
+try { state = JSON.parse(localStorage.getItem('ast-nav-open') || '{}'); } catch (e) { }
+document.querySelectorAll('details[data-nav-group]').forEach(function (group) {
+var key = group.getAttribute('data-nav-group');
+if (state[key]) group.open = true;
+group.addEventListener('toggle', function () {
+state[key] = group.open;
+try { localStorage.setItem('ast-nav-open', JSON.stringify(state)); } catch (e) { /* private mode */ }
+});
+});
+})();
+</script>
+</div>
+<!-- Project links -->
+<div class="flex items-center gap-2 px-4 pt-4 border-t border-gray-100">
+<a aria-label="Visit Github repository of AST Metrics"
+href="https://github.com/ast-metrics/ast-metrics/"
+class="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors">
+<svg viewBox="0 0 24 24" aria-hidden="true" class="h-5 w-5 fill-current">
+<path fill-rule="evenodd" clip-rule="evenodd"
+d="M12 2C6.477 2 2 6.463 2 11.97c0 4.404 2.865 8.14 6.839 9.458.5.092.682-.216.682-.48 0-.236-.008-.864-.013-1.695-2.782.602-3.369-1.337-3.369-1.337-.454-1.151-1.11-1.458-1.11-1.458-.908-.618.069-.606.069-.606 1.003.07 1.531 1.027 1.531 1.027.892 1.524 2.341 1.084 2.91.828.092-.643.35-1.083.636-1.332-2.22-.251-4.555-1.107-4.555-4.927 0-1.088.39-1.979 1.029-2.675-.103-.252-.446-1.266.098-2.638 0 0 .84-.268 2.75 1.022A9.607 9.607 0 0 1 12 6.82c.85.004 1.705.114 2.504.336 1.909-1.29 2.747-1.022 2.747-1.022.546 1.372.202 2.386.1 2.638.64.696 1.028 1.587 1.028 2.675 0 3.83-2.339 4.673-4.566 4.92.359.307.678.915.678 1.846 0 1.332-.012 2.407-.012 2.734 0 .267.18.577.688.48 3.97-1.32 6.833-5.054 6.833-9.458C22 6.463 17.522 2 12 2Z">
+</path>
+</svg>
+</a>
+<a aria-label="Sponsor AST Metrics on GitHub"
+href="https://github.com/sponsors/Halleck45"
+class="flex items-center gap-1.5 p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-pink-600 transition-colors">
+<svg viewBox="0 0 16 16" aria-hidden="true" class="h-5 w-5 fill-current">
+<path d="M4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.565 20.565 0 0 0 8 13.393a20.561 20.561 0 0 0 3.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.749.749 0 0 1-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5ZM8 14.25l-.345.666a.752.752 0 0 0 .69 0L8 14.25Zm-.008-12.306C6.936 1.257 5.775.75 4.25.75 2.104.75 0 2.535 0 5.5c0 2.909 2.067 5.283 3.885 6.85a21.994 21.994 0 0 0 3.65 2.52l.028.014.008.004.001.001c.276.135.579.135.856 0l.001-.001.008-.004.028-.014a15.005 15.005 0 0 0 .459-.246 21.99 21.99 0 0 0 3.192-2.274C13.933 10.783 16 8.409 16 5.5c0-2.965-2.104-4.75-4.25-4.75-1.525 0-2.686.507-3.742 1.194Z" />
+</svg>
+<span class="text-sm">Sponsor</span>
+</a>
+</div>
+</aside>
+<!-- Tooltips: one bubble for the whole page, kept inside the viewport.
+Events are delegated, so tooltips also work on the rows the tables
+render at runtime. -->
+<script>
+(function () {
+'use strict';
+var SELECTOR = '[data-tip], [data-nav-tip]';
+var GAP = 9;   // distance between the anchor and the bubble, arrow included
+var EDGE = 8;  // minimum distance to the edges of the viewport
+var bubble, label, arrow, anchor;
+function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+function build() {
+bubble = document.createElement('div');
+bubble.id = 'report-tip';
+bubble.className = 'tip';
+bubble.setAttribute('role', 'tooltip');
+label = document.createElement('span');
+arrow = document.createElement('span');
+arrow.className = 'tip-arrow';
+bubble.appendChild(label);
+bubble.appendChild(arrow);
+document.body.appendChild(bubble);
+}
+function show(el) {
+var text = el.getAttribute('data-tip') || el.getAttribute('data-nav-tip');
+if (!text) return;
+if (!bubble) build();
+anchor = el;
+label.textContent = text;
+bubble.style.maxWidth = Math.min(280, window.innerWidth - 2 * EDGE) + 'px';
+bubble.classList.add('is-on');
+el.setAttribute('aria-describedby', bubble.id);
+place();
+}
+function place() {
+var r = anchor.getBoundingClientRect();
+var w = bubble.offsetWidth, h = bubble.offsetHeight;
+// sidebar entries get the bubble beside them, everything else above,
+// and below when there is no room above
+var side = anchor.hasAttribute('data-nav-tip') ? 'right'
+: (r.top - h - GAP >= EDGE ? 'top' : 'bottom');
+var left, top;
+if (side === 'right') {
+left = r.right + GAP;
+top = r.top + (r.height - h) / 2;
+} else {
+left = r.left + (r.width - w) / 2;
+top = side === 'top' ? r.top - h - GAP : r.bottom + GAP;
+}
+left = clamp(left, EDGE, Math.max(EDGE, window.innerWidth - w - EDGE));
+top = clamp(top, EDGE, Math.max(EDGE, window.innerHeight - h - EDGE));
+bubble.className = 'is-on tip tip--' + side;
+bubble.style.left = Math.round(left) + 'px';
+bubble.style.top = Math.round(top) + 'px';
+// the arrow keeps pointing at the anchor, wherever the bubble landed
+if (side === 'right') {
+arrow.style.left = '';
+arrow.style.top = Math.round(clamp(r.top + r.height / 2 - top, 10, h - 10) - 5) + 'px';
+} else {
+arrow.style.top = '';
+arrow.style.left = Math.round(clamp(r.left + r.width / 2 - left, 10, w - 10) - 5) + 'px';
+}
+}
+function hide() {
+if (!anchor) return;
+anchor.removeAttribute('aria-describedby');
+anchor = null;
+bubble.className = 'tip';
+}
+function anchorOf(event) {
+var el = event.target;
+return el && el.closest ? el.closest(SELECTOR) : null;
+}
+document.addEventListener('mouseover', function (event) {
+var el = anchorOf(event);
+if (el === anchor) return;
+hide();
+if (el) show(el);
+});
+document.addEventListener('mouseout', function (event) {
+if (anchor && anchorOf(event) === anchor && !anchor.contains(event.relatedTarget)) hide();
+});
+// on focus only for keyboard users: a click should not pop a bubble
+document.addEventListener('focusin', function (event) {
+var el = anchorOf(event);
+if (!el || !el.matches(':focus-visible')) return;
+hide();
+show(el);
+});
+document.addEventListener('focusout', hide);
+document.addEventListener('keydown', function (event) { if (event.key === 'Escape') hide(); });
+window.addEventListener('scroll', hide, true);
+window.addEventListener('resize', hide);
+})();
+</script>
+<main class="col-span-full lg:col-span-6">
+<div class="report-canvas py-8 px-6 md:px-8">
+<script src="data/data_Python.js"></script>
+<!-- Scope switcher: include with pageBase="classes". The available scopes are
+computed in Go (buildScopes in html_report_generator.go): the whole project,
+then one per language, then one per analyzed folder (only when several
+folders were given on the command line). The "All languages" view is always
+offered, so a single-language project still shows the distinction between
+the whole project and that language. -->
+<div class="scope-switcher flex flex-wrap items-center justify-end gap-x-5 gap-y-2 mb-6">
+<div class="seg" role="tablist" aria-label="Filter by language">
+<a role="tab" href="communities.html"
+class="seg-item "
+aria-selected="false">All languages
+<span class="text-slate-600 font-normal">75</span></a><a role="tab" href="communities_C++.html"
+class="seg-item "
+aria-selected="false">C++
+<span class="text-slate-600 font-normal">67</span></a><a role="tab" href="communities_Python.html"
+class="seg-item seg-item--active"
+aria-selected="true" aria-current="page">Python
+<span class="text-slate-600 font-normal">8</span></a>
+</div>
+</div>
+<style>
+/* Community map: the SVG is drawn in Go; the page only adds hover states */
+.community-map { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.community-map .cm-box { cursor: pointer; }
+.community-map .cm-box rect { transition: stroke 0.15s ease, filter 0.15s ease; }
+.community-map .cm-box:hover rect:first-child { stroke: #94a3b8; filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.12)); }
+.community-map .cm-edge { transition: stroke-opacity 0.15s ease, stroke-width 0.15s ease; }
+.community-map.is-focused .cm-edge { stroke-opacity: 0.08; }
+.community-map.is-focused .cm-edge.is-lit { stroke-opacity: 1; }
+.community-map.is-focused .cm-box { opacity: 0.35; }
+.community-map.is-focused .cm-box.is-lit { opacity: 1; }
+.community-map.is-focused .cm-shared { opacity: 1; }
+.community-map text { pointer-events: none; }
+.community-map.is-zoomed .cm-box:not(.in-focus) { opacity: 0.22; }
+.community-map.is-zoomed .cm-edge { stroke-opacity: 0.12; }
+.community-map.is-zoomed .cm-edge.in-focus { stroke-opacity: 0.85; }
+.community-map.is-zoomed .cm-shared { opacity: 1; }
+.map-layer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.75rem; }
+.map-layer-bar[hidden] { display: none; }
+.map-layer-label { font-size: 0.75rem; color: #64748b; }
+.map-layer-legend[hidden] { display: none; }
+.map-layer-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; font-size: 0.75rem; color: #475569; }
+.map-layer-legend .swatch { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 3px; border: 1px solid #e2e8f0; vertical-align: -2px; margin-right: 0.3rem; }
+.map-layer-legend .note { color: #64748b; flex-basis: 100%; }
+.community-map-layout { display: flex; gap: 1.25rem; align-items: flex-start; }
+.community-folders { width: 17rem; flex-shrink: 0; border-left: 1px solid #f1f5f9; padding-left: 1.25rem; max-height: 720px; overflow-y: auto; }
+.community-folders-head { display: flex; flex-direction: column; gap: 0.15rem; margin-bottom: 0.75rem; }
+.folder-row { display: flex; align-items: center; gap: 0.35rem; width: 100%; text-align: left; padding: 0.3rem 0.5rem; border-radius: 8px; font-size: 0.8125rem; color: #334155; cursor: pointer; border: 0; background: transparent; }
+.folder-row:hover { background: #f8fafc; }
+.folder-row.is-active { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+.folder-row .caret { width: 0.9rem; color: #94a3b8; font-size: 0.7rem; flex-shrink: 0; }
+.folder-row .fname { font-family: var(--font-mono); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.folder-row .fcount { font-family: var(--font-mono); font-size: 0.6875rem; color: #64748b; flex-shrink: 0; }
+.comm-table tr.out-of-focus { display: none; }
+.zoom-table { margin-top: 1.25rem; border-top: 1px solid #f1f5f9; padding-top: 0.75rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.5rem 1.5rem; }
+.zoom-row { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0; font-size: 0.875rem; }
+.focus-chip { display: inline-block; font-size: 0.6875rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: #eff6ff; color: #1d4ed8; margin-left: 0.4rem; vertical-align: middle; }
+@media (max-width: 1100px) { .community-map-layout { flex-direction: column; } .community-folders { width: 100%; border-left: 0; padding-left: 0; max-height: 320px; } }
+.community-map.cuts-only .cm-edge:not(.cm-edge--cycle) { display: none; }
+/* Table of communities */
+.comm-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.comm-table td { overflow-wrap: anywhere; }
+.comm-table th {
+text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+text-transform: uppercase; color: #64748b; padding: 0.5rem 0.75rem;
+border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+}
+.comm-table td { padding: 0.875rem 0.75rem; vertical-align: top; border-bottom: 1px solid #f1f5f9; font-size: 0.875rem; }
+.comm-table tr:last-child td { border-bottom: 0; }
+.comm-table tr:target td { background: #eff6ff; }
+.comm-name { font-weight: 600; color: #0f172a; }
+.comm-hint { font-size: 0.75rem; color: #64748b; margin-top: 0.125rem; }
+.comm-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; display: inline-block; margin-top: 0.3rem; }
+.ns-chip {
+display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem;
+padding: 0.15rem 0.5rem; border-radius: 999px; background: #f1f5f9; color: #334155;
+margin: 0.125rem 0.25rem 0.125rem 0; max-width: 100%;
+}
+.ns-chip .ns-share { color: #64748b; font-family: var(--font-mono); font-size: 0.6875rem; }
+.ns-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; color: #0f172a; }
+.ns-top-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-share { color: #64748b; font-family: var(--font-mono); font-size: 0.6875rem; }
+.ns-meter { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: #e8ecf1; margin: 0.35rem 0; }
+.ns-meter > span { height: 100%; }
+.ns-others { font-size: 0.75rem; color: #475569; line-height: 1.5; display: flex; flex-wrap: wrap; gap: 0 0.6rem; }
+.ns-others > span { white-space: nowrap; }
+.link-list { font-size: 0.8125rem; color: #334155; line-height: 1.5; }
+.link-list .w { color: #64748b; font-family: var(--font-mono); font-size: 0.6875rem; }
+.link-detail summary { cursor: pointer; list-style: none; }
+.link-detail summary::-webkit-details-marker { display: none; }
+.link-detail summary::before { content: "▸"; display: inline-block; width: 0.9rem; color: #94a3b8; font-size: 0.7rem; }
+.link-detail[open] summary::before { content: "▾"; }
+.link-detail ul { margin: 0.2rem 0 0.4rem 0.9rem; font-size: 0.6875rem; font-family: var(--font-mono); color: #475569; }
+.link-detail li { overflow-wrap: anywhere; }
+.link-detail .arrow { color: #94a3b8; }
+.members summary { cursor: pointer; font-size: 0.75rem; color: #2563eb; }
+.members summary:hover { text-decoration: underline; }
+.members ul { margin-top: 0.5rem; column-width: 9rem; column-gap: 1.5rem; font-size: 0.75rem; }
+.members li { font-family: var(--font-mono); color: #334155; break-inside: avoid; padding: 0.1rem 0; }
+.members .ns-head { font-family: var(--font-sans); font-weight: 600; color: #0f172a; margin-top: 0.4rem; list-style: none; break-after: avoid; }
+.finding { display: flex; gap: 0.875rem; align-items: flex-start; padding: 0.875rem 0; border-bottom: 1px solid #f1f5f9; }
+.finding:last-child { border-bottom: 0; }
+.finding-kind {
+flex-shrink: 0; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+padding: 0.25rem 0.5rem; border-radius: 6px; margin-top: 0.1rem; min-width: 5.5rem; text-align: center;
+}
+.finding-kind--cycle { background: #fef2f2; color: #b91c1c; }
+.finding-kind--shared { background: #f1f5f9; color: #334155; }
+.finding-kind--shared-leak { background: #fffbeb; color: #b45309; }
+.finding-kind--split, .finding-kind--spread, .finding-kind--layered { background: #eff6ff; color: #1d4ed8; }
+.finding-kind--bridge { background: #f5f3ff; color: #6d28d9; }
+.finding-title { font-weight: 600; color: #0f172a; font-size: 0.9375rem; }
+.finding-detail { color: #475569; font-size: 0.875rem; line-height: 1.6; margin-top: 0.2rem; }
+.more-findings > summary { cursor: pointer; font-size: 0.8125rem; color: #2563eb; padding: 0.75rem 0 0.25rem; list-style: none; }
+.more-findings > summary::before { content: "▸ "; color: #94a3b8; }
+.more-findings[open] > summary::before { content: "▾ "; }
+.share-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #e8ecf1; margin-top: 0.75rem; }
+.share-bar > span { height: 100%; }
+.verdict-aside { font-size: 0.9375rem; color: #334155; line-height: 1.55; max-width: 42rem; }
+.verdict-link { color: inherit; text-decoration: underline; text-decoration-color: #cbd5e1; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.verdict-link:hover { text-decoration-color: currentColor; }
+.cycle-box { border-left: 3px solid #ef4444; background: #fff; border-radius: 0 8px 8px 0; padding: 0.6rem 0.9rem; margin-bottom: 0.9rem; font-size: 0.8125rem; color: #334155; }
+.cycle-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.cycle-head .finding-kind { flex-shrink: 0; min-width: 0; }
+.cycle-map-link { margin-left: auto; color: #2563eb; font-size: 0.75rem; white-space: nowrap; }
+.cycle-map-link:hover { text-decoration: underline; }
+.cycle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.5rem 1.5rem; margin-top: 0.5rem; }
+.cycle-cut summary { color: #b91c1c; }
+.members li.is-hit { background: #fef9c3; border-radius: 4px; padding: 0 0.25rem; margin-left: -0.25rem; }
+.freeze { margin-top: 0.6rem; font-size: 0.75rem; color: #475569; max-width: 30rem; line-height: 1.5; }
+.freeze-lock { font-size: 0.7rem; margin-right: 0.15rem; }
+.freeze-offer > summary { cursor: pointer; list-style: none; display: inline-block; padding: 0.2rem 0.6rem; border: 1px solid #e2e8f0; border-radius: 999px; background: white; color: #334155; font-weight: 500; }
+.freeze-offer > summary::-webkit-details-marker { display: none; }
+.freeze-offer > summary:hover { border-color: #94a3b8; color: #0f172a; }
+.freeze-how { margin-top: 0.5rem; max-width: 26rem; line-height: 1.5; }
+.freeze-how p { margin: 0.25rem 0; }
+.freeze-how pre { font-family: var(--font-mono); font-size: 0.6875rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.5rem 0.75rem; margin: 0.4rem 0; overflow-x: auto; }
+.freeze code { font-family: var(--font-mono); font-size: 0.6875rem; background: #f1f5f9; padding: 0.05rem 0.3rem; border-radius: 4px; }
+.community-map.after-cuts .cm-edge--cycle { display: none; }
+.map-caption { display: none; font-size: 0.8125rem; color: #334155; margin: 0.75rem 0 0; padding: 0.5rem 0.875rem; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; }
+.map-caption.is-shown { display: block; }
+.map-caption.map-caption--muted { background: #f8fafc; border-color: #e2e8f0; color: #475569; }
+.community-map .cm-block:focus { outline: none; }
+.community-map .cm-block:focus-visible rect:first-child { stroke: #2563eb; }
+.map-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.finding-kind--exposed { background: #fff7ed; color: #c2410c; }
+.finding-kind--history-crossed, .finding-kind--history-loose, .finding-kind--ownership-split, .finding-kind--ownership-scattered { background: #f0fdfa; color: #0f766e; }
+.thin-bar { height: 4px; border-radius: 999px; background: #e8ecf1; overflow: hidden; margin: 0.3rem 0 0.2rem; }
+.thin-bar > span { display: block; height: 100%; }
+.thin-bar--good > span { background: #22c55e; }
+.thin-bar--warn > span { background: #f59e0b; }
+.thin-bar--bad > span { background: #ef4444; }
+.cell-main { font-size: 0.8125rem; color: #0f172a; font-weight: 500; }
+.cell-sub { font-size: 0.75rem; color: #64748b; }
+.cell-note { font-size: 0.6875rem; color: #94a3b8; margin-top: 0.3rem; }
+.cell-note[data-tip] { cursor: help; text-decoration: underline dotted #cbd5e1; text-underline-offset: 2px; }
+.members li.is-border { text-decoration: underline dotted #94a3b8; text-underline-offset: 3px; cursor: help; }
+.members .entry-tag { display: inline-block; font-family: var(--font-sans); font-size: 0.5625rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #c2410c; background: #fff7ed; border-radius: 4px; padding: 0 0.3rem; margin-left: 0.3rem; vertical-align: 1px; }
+.members .legend { font-family: var(--font-sans); font-size: 0.6875rem; color: #94a3b8; margin-top: 0.4rem; column-span: all; }
+.comm-table.view-history .col-s, .comm-table.view-structure .col-h { display: none; }
+/* Where to start: a compact strip under the map */
+.start-strip { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #f1f5f9; }
+.start-kicker { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; margin-bottom: 0.25rem; }
+.start-empty { font-size: 0.8125rem; color: #475569; margin: 0.25rem 0 0; }
+.actions { list-style: none; margin: 0; padding: 0; }
+.action-row { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.4rem 0.5rem; margin: 0 -0.5rem; border-radius: 8px; color: inherit; text-decoration: none; }
+.action-row:hover { background: #f8fafc; }
+.action-dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; margin-top: 0.45rem; }
+.action-dot--cut { background: #ef4444; }
+.action-dot--move { background: #0f766e; }
+.action-dot--gather { background: #d97706; }
+.action-dot--invert { background: #7c3aed; }
+.action-title { display: block; font-weight: 600; color: #0f172a; font-size: 0.875rem; line-height: 1.4; }
+.action-row:hover .action-title { color: #1d4ed8; }
+.action-gain { display: block; color: #15803d; font-size: 0.75rem; font-weight: 500; line-height: 1.45; margin-top: 0.05rem; }
+.action-detail { display: block; color: #64748b; font-size: 0.75rem; line-height: 1.45; margin-top: 0.05rem; }
+.action-effort { flex-shrink: 0; align-self: flex-start; font-size: 0.6875rem; font-family: var(--font-mono); color: #475569; background: #f1f5f9; border-radius: 999px; padding: 0.15rem 0.55rem; white-space: nowrap; margin-top: 0.15rem; }
+/* Reading the communities: one card, three tabs */
+.seg--tabs .seg-item { font-size: 0.9375rem; padding: 0.5rem 1.1rem; }
+.tab-count { display: inline-block; font-family: var(--font-mono); font-size: 0.6875rem; font-weight: 500; color: #64748b; background: rgba(15, 23, 42, 0.06); border-radius: 999px; padding: 0.05rem 0.45rem; margin-left: 0.4rem; vertical-align: 1px; }
+.seg-item--active .tab-count { color: #334155; }
+.reading-panel > .card-sub { margin-bottom: 0.75rem; }
+.comm-row { cursor: pointer; }
+.comm-row:hover td { background: #fafbfd; }
+.comm-row.is-open td { border-bottom-color: transparent; }
+.comm-row:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.row-caret { color: #94a3b8; font-size: 0.7rem; width: 0.7rem; flex-shrink: 0; margin-top: 0.25rem; transition: transform 0.15s ease; display: inline-block; }
+.comm-row.is-open .row-caret { transform: rotate(90deg); }
+.comm-detail td { background: #f8fafc; padding: 0.875rem 1rem 1rem 2.6rem; border-bottom: 1px solid #f1f5f9; }
+.comm-detail:target td, .comm-row:target + .comm-detail td { background: #eff6ff; }
+.comm-table.view-history .comm-detail .col-s { display: block; }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
+.detail-title { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; margin-bottom: 0.35rem; }
+.links-line { color: #475569; }
+@media (max-width: 900px) { .detail-grid { grid-template-columns: 1fr; } }
+.ns-top-name { min-width: 0; }
+.lead-more { display: inline-block; margin-left: 0.35rem; font-size: 0.8125rem; color: #64748b; text-decoration: none; white-space: nowrap; }
+.lead-more:hover { color: #1d4ed8; text-decoration: underline; }
+.page-hero--communities { position: relative; }
+.hero-corner-link { position: absolute; top: 1.1rem; right: 1.5rem; margin-left: 0; font-size: 0.75rem; }
+/* How to read this: a legend folded away for the returning reader */
+.howto { font-size: 0.8125rem; color: #475569; margin-top: 0.5rem; }
+.howto > summary { cursor: pointer; list-style: none; color: #2563eb; display: inline-block; }
+.howto > summary::-webkit-details-marker { display: none; }
+.howto > summary::before { content: "▸ "; color: #94a3b8; }
+.howto[open] > summary::before { content: "▾ "; }
+.howto-list { list-style: none; margin: 0.5rem 0 0; padding: 0.6rem 0.9rem; display: grid; grid-template-columns: 1fr; gap: 0.35rem 1.5rem; background: #f8fafc; border-radius: 10px; }
+.howto-list li { display: flex; align-items: center; gap: 0.6rem; line-height: 1.4; }
+.howto-list svg { width: 40px; height: 18px; flex-shrink: 0; }
+@media (min-width: 900px) { .howto-list { grid-template-columns: 1fr 1fr; } }
+.ns-top .ns-share { flex-shrink: 0; white-space: nowrap; }
+/* Issue pills on the rows: the words and colours of the finding pills, tiny */
+.issue-pills { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; margin-left: 0.4rem; vertical-align: 2px; }
+.issue-pill { display: inline-block; font-size: 0.5625rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.05rem 0.35rem; border-radius: 4px; white-space: nowrap; cursor: help; }
+.issue-pill.issue-more { background: #f1f5f9; color: #64748b; }
+/* Quick filters above the table: one chip per issue kind present */
+.issue-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.75rem; }
+.filter-chip { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; padding: 0.2rem 0.65rem; border-radius: 999px; border: 1px solid #e2e8f0; background: white; color: #334155; cursor: pointer; }
+.filter-chip:hover { border-color: #94a3b8; color: #0f172a; }
+.filter-chip.is-active { background: #0f172a; border-color: #0f172a; color: white; }
+.filter-chip .n { font-family: var(--font-mono); font-size: 0.6875rem; color: #64748b; }
+.filter-chip.is-active .n { color: #cbd5e1; }
+.comm-table tr.out-of-filter { display: none; }
+.filter-empty { font-size: 0.8125rem; color: #64748b; padding: 0.75rem 0; }
+/* The shared kernel: apart from the ranking, in the dashed box the map draws it in */
+.kernel-block { border: 1.5px dashed #cbd5e1; background: #f8fafc; border-radius: 12px; margin: 0 0 1rem; }
+.kernel-block.out-of-view { display: none; }
+.kernel-row { display: flex; align-items: flex-start; gap: 1rem; padding: 0.875rem 1rem; cursor: pointer; border-radius: 12px; }
+.kernel-row:hover { background: #f1f5f9; }
+.kernel-row:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.kernel-row .row-caret { margin-top: 0.3rem; }
+.kernel-name { flex: 1 1 14rem; min-width: 0; }
+.kernel-facts { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; flex: 3 1 24rem; min-width: 0; font-size: 0.8125rem; color: #334155; align-items: baseline; }
+.kernel-facts .cell-sub { display: block; }
+.kernel-facts .fact { min-width: 0; }
+.kernel-facts .fact .cell-main { white-space: nowrap; }
+.kernel-hubs { font-family: var(--font-mono); font-size: 0.75rem; color: #334155; overflow-wrap: anywhere; }
+.kernel-block .comm-detail { display: block; padding: 0.875rem 1rem 1rem 2.6rem; border-top: 1px dashed #cbd5e1; }
+.kernel-block .comm-detail[hidden] { display: none; }
+.kernel-block .comm-detail:target, .kernel-row:target, .kernel-row.is-open { background: #eff6ff; }
+.kernel-row.is-open { border-radius: 12px 12px 0 0; }
+</style>
+<!-- Verdict -->
+<div class="page-hero page-hero--communities animate-fade-in-up mb-6">
+<a class="lead-more hero-corner-link" href="https://ast-metrics.dev/metrics/community-detection/" target="_blank" rel="noopener">How this is computed &rarr;</a>
+<div class="flex flex-wrap items-start justify-between gap-8">
+<div class="min-w-0 max-w-3xl">
+<h1 class="verdict-title">
+All the code moves as one piece.<br>
+<span class="verdict-muted">The 4 packages that depend on each other do so without a seam: no group of them stands apart from the rest.</span>
+</h1>
+</div>
+<div class="shrink-0">
+<div class="kpi-strip kpi-strip--divided">
+<div>
+<div class="kpi-value">1</div>
+<div class="kpi-label">community
+<span tabindex="0" data-tip="A community is a group of packages that depend on each other more than on the rest of the code, read from the dependencies alone, never from the folder names." class="text-slate-300">&#9432;</span>
+</div>
+</div>
+<div>
+<div class="kpi-value">100%</div>
+<div class="kpi-label">of dependencies stay<br>inside their community</div>
+</div>
+<div>
+<div class="kpi-value text-good">0%</div>
+<div class="kpi-label">cross from one<br>community to another
+<span tabindex="0" data-tip="The lower, the more independent the communities are from each other. Dependencies on the shared kernel are not counted here." class="text-slate-300">&#9432;</span>
+</div>
+</div>
+</div>
+<div class="share-bar" style="width: 100%" title="Inside communities / to the shared kernel / between communities">
+<span style="width: 100%; background: #22c55e"></span>
+<span style="width: 0%; background: #94a3b8"></span>
+<span style="width: 0%; background: #f59e0b"></span>
+</div>
+<div class="freeze">
+<details class="freeze-offer">
+<summary>Freeze these boundaries</summary>
+<div class="freeze-how">
+<p>Every dependency crossing from a community to another becomes a lint error; the ones already there are accepted once, and only a new crossing fails from then on.</p>
+<pre>requirements:&#10;&#160;&#160;rules:&#10;&#160;&#160;&#160;&#160;architecture:&#10;&#160;&#160;&#160;&#160;&#160;&#160;no_cross_community_dependencies: true</pre>
+<p>Then <code>ast-metrics baseline</code> to accept today's crossings: new crossings will then fail <code>ast-metrics lint</code>.</p>
+</div>
+</details>
+</div>
+</div>
+</div>
+</div>
+<!-- Map -->
+<div class="soft-card animate-fade-in-up mb-6">
+<div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+<div class="min-w-0 flex-1">
+<h2 class="card-title">The map</h2>
+<p class="card-sub">
+Arrows point to what a community depends on, thicker for more references.
+<span class="text-bad font-medium">A red dashed arrow is the one to cut to break a cycle.</span>
+</p>
+<details class="howto" data-howto>
+<summary>How to read this</summary>
+<ul class="howto-list">
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="3" width="14" height="12" rx="2" fill="none" stroke="#64748b"/><circle cx="8" cy="7" r="1.3" fill="#64748b"/><circle cx="14" cy="7" r="1.3" fill="#64748b"/><circle cx="11" cy="12" r="1.3" fill="#64748b"/><circle cx="30" cy="9" r="1.3" fill="#cbd5e1"/></svg><span>A box is a community: packages that depend on each other more than on the rest, read from the dependencies alone, never from the folder names</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M3 9h28" stroke="#94a3b8" stroke-width="1.5" fill="none"/><path d="M28 5l6 4-6 4z" fill="#94a3b8"/></svg><span>A depends on B</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M3 9h28" stroke="#94a3b8" stroke-width="4" fill="none"/><path d="M28 3l8 6-8 6z" fill="#94a3b8"/></svg><span>Thicker: more references</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="12" y="1" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><rect x="12" y="11" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><path d="M20 7v3" stroke="#94a3b8" stroke-width="1.5"/></svg><span>What nobody depends on sits at the top, what everything rests on at the bottom</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="1" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><rect x="4" y="11" width="16" height="6" rx="1.5" fill="white" stroke="#94a3b8"/><path d="M12 7v4" stroke="#94a3b8" stroke-width="1.5"/><path d="M24 15c12 0 12-11 3-11" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2" fill="none"/><path d="M31 1l-6 3 6 3z" fill="#ef4444"/></svg><span>Red dashed, climbing back up: it closes a cycle, and it is the lightest to cut</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="8" y="3" width="24" height="12" rx="2" fill="none" stroke="#64748b" stroke-dasharray="3 2"/></svg><span>Dashed grey box: the shared kernel, used by everyone, part of no community</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M3 4h34" stroke="#e2e8f0" stroke-width="1"/><rect x="13" y="8" width="14" height="8" rx="1.5" fill="white" stroke="#94a3b8"/></svg><span>Under a line: linked to no other community</span></li>
+</ul>
+</details>
+</div>
+<div class="map-controls shrink-0">
+</div>
+</div>
+<div id="focus-banner" class="insight mb-4" style="display:none">
+<span class="dot" style="background:#2563eb"></span>
+<div class="min-w-0 flex-1">
+<strong id="focus-title"></strong>, <span id="focus-detail"></span>
+</div>
+<button id="focus-clear" class="text-sm text-blue-700 hover:underline shrink-0">Show everything</button>
+</div>
+<div class="community-map-layout">
+<div class="overflow-x-auto min-w-0 flex-1" id="community-map-wrap">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 122" width="560" height="122" style="max-width:100%;height:auto" class="community-map" role="img" aria-label="Map of the communities and their dependencies" data-cuts="0" data-cut-refs="0" data-layers="1"><defs><marker id="cm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/></marker><marker id="cm-arrow-cycle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ef4444"/></marker></defs><g class="cm-edges"></g><line x1="40" y1="28.0" x2="520" y2="28.0" stroke="#e2e8f0" stroke-width="1"/><text x="40.0" y="42.0" font-size="11" fill="#64748b" font-family="var(--font-sans, system-ui, sans-serif)">Linked to no other community</text><g class="cm-boxes"><a href="#community-0" class="cm-box" data-id="0"><g><rect x="181.2" y="56.0" width="197.6" height="58.0" rx="12" fill="white" stroke="#e2e8f0" stroke-width="1.5"/><rect x="191.2" y="68.0" width="4" height="34.0" rx="2" fill="#2563eb"/><text x="203.2" y="81.0" font-size="13" font-weight="600" fill="#0f172a" font-family="var(--font-sans, system-ui, sans-serif)">build &amp; manage</text><text class="cm-meta" x="203.2" y="99.0" font-size="11" fill="#64748b" font-family="var(--font-sans, system-ui, sans-serif)">4 packages, 4 namespaces</text><rect class="cm-focus" x="203.2" y="105.0" width="0" height="4" rx="2" fill="#2563eb" data-full-width="163.6" style="display:none"/><title>build &amp; manage: 4 packages, 4 namespaces</title></g></a></g></svg>
+</div>
+<aside class="community-folders" id="community-folders" aria-label="Zoom on a folder">
+<div class="community-folders-head">
+<span class="section-title">Zoom on a folder</span>
+<span class="text-xs text-slate-500">Click a folder to redraw the map with its communities and the dependencies written there</span>
+</div>
+<div class="community-folders-tree" id="community-folders-tree"></div>
+</aside>
+</div>
+<div class="map-layer-bar" id="map-layer-bar" hidden>
+<span class="map-layer-label">Lay over the map</span>
+<div class="seg" role="tablist" aria-label="Layer laid over the map" id="map-layer">
+<button role="tab" class="seg-item seg-item--active" data-map-layer="" aria-selected="true">Nothing</button>
+</div>
+<div id="map-layer-legend" class="map-layer-legend" hidden></div>
+</div>
+<p id="map-caption" class="map-caption" aria-live="polite"></p>
+<script id="data-community-layers" type="application/json">[]</script>
+<div id="zoom-table" class="zoom-table" style="display:none"></div>
+<div class="start-strip" id="actions-card">
+<div class="start-kicker">Where to start</div>
+<p class="start-empty">Nothing urgent: the communities are separated cleanly.</p>
+</div>
+<script id="data-community-files" type="application/json">{"dirs":[],"f":[],"c":{},"n":{},"x":{},"m":{},"b":[],"s":"","u":"class","d":{}}</script>
+</div>
+<!-- Reading the communities: what stands out, the table, the history -->
+<div class="soft-card animate-fade-in-up mb-6" id="reading-card">
+<div class="seg seg--tabs mb-4" role="tablist" aria-label="Reading the communities">
+<button type="button" role="tab" class="seg-item seg-item--active" data-panel="findings" aria-selected="true" aria-controls="panel-findings">What stands out<span class="tab-count">0</span></button>
+<button type="button" role="tab" class="seg-item" data-panel="communities" aria-selected="false" aria-controls="panel-communities">Communities<span class="tab-count">1</span></button>
+</div>
+<details class="howto mb-4" data-howto>
+<summary>How to read this</summary>
+<ul class="howto-list">
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M4 5h32M4 9h22M4 13h28" stroke="#94a3b8" stroke-width="1.5"/></svg><span>A finding is one thing the analysis noticed, most important first</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="4" y="3" width="32" height="12" rx="3" fill="#fef2f2"/><text x="20" y="12" text-anchor="middle" font-size="7" font-weight="600" fill="#b91c1c" letter-spacing="0.5">CYCLE</text></svg><span>The pill says which kind</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="6" y="4" width="28" height="10" rx="2" fill="#fff7ed"/><text x="20" y="11.5" text-anchor="middle" font-size="6.5" font-weight="600" fill="#c2410c" letter-spacing="0.5">ENTRY</text></svg><span>A class the rest of the code reaches: the de facto API of its community</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><text x="20" y="11" text-anchor="middle" font-size="9" font-family="monospace" fill="#334155">Name</text><path d="M7 14.5h26" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="1.5 2"/></svg><span>Dotted name: a mobile member, it moves to another community when the detection is tuned differently</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><rect x="3" y="4" width="14" height="10" rx="2" fill="white" stroke="#94a3b8"/><rect x="23" y="4" width="14" height="10" rx="2" fill="white" stroke="#94a3b8"/><circle cx="20" cy="9" r="3" fill="#0f766e"/></svg><span>Changes together: two communities touched by the same commits, history disagrees with the boundary</span></li>
+<li><svg viewBox="0 0 40 18" aria-hidden="true"><path d="M4 14L12 8l7 3 8-6 5 4" stroke="#94a3b8" stroke-width="1.5" fill="none"/><circle cx="12" cy="8" r="1.8" fill="#64748b"/><circle cx="19" cy="11" r="1.8" fill="#64748b"/><circle cx="27" cy="5" r="1.8" fill="#64748b"/><circle cx="32" cy="9" r="1.8" fill="#64748b"/></svg><span>Confidence and mobile members come from running the detection at four other resolutions</span></li>
+</ul>
+</details>
+<div class="reading-panel" id="panel-findings" role="tabpanel">
+<p class="card-sub">Cycles first, then the shared kernel, then where the folders and the dependencies disagree.</p>
+<div class="insight insight--good mt-3"><span class="dot sev-good"></span><div>Nothing stands out: the communities are independent from each other and each stays inside its namespace.</div></div>
+</div>
+<div class="reading-panel" id="panel-communities" role="tabpanel" hidden>
+<p class="card-sub" id="table-sub-structure">
+Largest first. Open a row for its members, its namespaces and its links.
+</p>
+<p class="text-sm text-slate-500" id="table-zoomed-note" hidden>The folder zoomed on is drawn on its own under the map, with the communities its code forms by itself. <button type="button" class="text-blue-700 hover:underline" data-clear-zoom>Show everything</button></p>
+<div id="communities-table-card">
+<div class="overflow-x-auto">
+<table class="comm-table view-structure">
+<thead>
+<tr>
+<th style="width: 30%">Community</th>
+<th class="col-s" style="width: 7%">Size</th>
+<th class="col-s" style="width: 24%">Filed under</th>
+<th class="col-s" style="width: 17%">Boundary <span tabindex="0" data-tip="How many members the rest of the code reaches. A community entered through a few members has a boundary; one reached from everywhere is a bag of packages. Under it, whether the members stay put when the detection is tuned differently." class="text-slate-300 font-normal">&#9432;</span></th>
+<th class="col-s" style="width: 22%">Links <span tabindex="0" data-tip="How many communities this one depends on, and how many depend on it, the shared kernel included. Open the row to see which." class="text-slate-300 font-normal">&#9432;</span></th>
+</tr>
+</thead>
+<tbody>
+<tr id="community-0" class="comm-row" data-id="0" data-issues="" tabindex="0" aria-expanded="false" aria-controls="community-0-detail">
+<td>
+<div class="flex items-start gap-2">
+<span class="row-caret" aria-hidden="true">▸</span>
+<span class="comm-swatch" style="background: #2563eb"></span>
+<div class="min-w-0">
+<div class="comm-name">build &amp; manage</div>
+<div class="comm-hint" title="The packages carrying the most dependencies inside the community">build, manage, build-docs</div>
+</div>
+</div>
+</td>
+<td class="col-s font-mono text-slate-700 whitespace-nowrap">4</td>
+<td class="col-s">
+<div class="ns-top">
+<span class="ns-top-name" title="build">build</span>
+<span class="ns-share">25%</span>
+</div>
+<div class="ns-meter" title="build 25%, build-docs 25%, docopt 25%, manage 25%">
+<span style="width: 25%; background: #2563eb; opacity: 1"></span><span style="width: 25%; background: #2563eb; opacity: 0.55"></span><span style="width: 25%; background: #2563eb; opacity: 0.4"></span><span style="width: 25%; background: #2563eb; opacity: 0.28"></span>
+</div>
+<div class="cell-note">and 3 other namespaces</div>
+</td>
+<td class="col-s">
+<div class="cell-main text-slate-400">no entry</div>
+<div class="cell-sub">nothing reaches in</div>
+<div class="cell-note" tabindex="0" data-tip="Its members stay together when the detection is tuned differently: the boundary is not an accident of the settings">settled</div>
+</td>
+<td class="col-s">
+<div class="cell-sub links-line">
+<span class="text-slate-400">linked to nothing</span>
+</div>
+</td>
+</tr>
+<tr id="community-0-detail" class="comm-detail" data-for="0" hidden>
+<td colspan="10">
+<div class="detail-grid">
+<div>
+<div class="detail-title">Filed under</div>
+<div class="ns-meter" style="margin-top: 0.15rem">
+<span style="width: 25%; background: #2563eb; opacity: 1"></span><span style="width: 25%; background: #2563eb; opacity: 0.55"></span><span style="width: 25%; background: #2563eb; opacity: 0.4"></span><span style="width: 25%; background: #2563eb; opacity: 0.28"></span>
+</div>
+<div>
+<span class="ns-chip" title="build">build <span class="ns-share">25%</span></span><span class="ns-chip" title="build-docs">build-docs <span class="ns-share">25%</span></span><span class="ns-chip" title="docopt">docopt <span class="ns-share">25%</span></span><span class="ns-chip" title="manage">manage <span class="ns-share">25%</span></span>
+</div>
+</div>
+<div class="link-list">
+<div class="detail-title">Depends on</div>
+<span class="text-slate-400">nothing</span>
+</div>
+<div class="link-list">
+<div class="detail-title">Used by</div>
+<span class="text-slate-400">nobody</span>
+</div>
+</div>
+<div class="comm-hint mt-3">Relies on <span class="ident">subprocess</span>, <span class="ident">sys</span>, <span class="ident">errno</span>, <span class="ident">os</span>, <span class="ident">re</span></div>
+<details class="members mt-2">
+<summary>4 members</summary>
+<ul data-lazy-members="0"><li>build</li><li>build-docs</li><li>docopt</li><li>manage</li>
+</ul>
+</details>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="filter-empty" id="filter-empty" hidden>No community carries this issue in the folder zoomed on.</p>
+<p class="text-xs text-slate-500 mt-4">
+3 packagees
+stand apart from these communities: they neither use nor are used by another part of the project, or barely so.
+</p>
+</div>
+</div>
+</div>
+<script>
+(function () {
+// ---- How to read this: open on the first visit, folded from then on -----
+(function () {
+var howtos = document.querySelectorAll('details[data-howto]');
+var seen = true;
+try {
+seen = !!localStorage.getItem('am-communities-howto');
+if (!seen) localStorage.setItem('am-communities-howto', '1');
+} catch (e) { seen = true; }
+if (!seen) howtos.forEach(function (d) { d.open = true; });
+})();
+// ---- The map: hovering a community lights up its dependencies -------
+var wrap = document.getElementById('community-map-wrap');
+if (!wrap) return;
+var svg = wrap.querySelector('svg');
+if (!svg) return;
+var originalSVG = svg;
+var edges = [], boxes = [];
+var mapMode = 'all';
+var caption = document.getElementById('map-caption');
+// the zoomed-out map, drawn by the report when there is one
+var blocksSource = document.getElementById('community-blocks-src');
+var blocksSVG = blocksSource ? blocksSource.querySelector('svg') : null;
+var levelControl = document.getElementById('map-level');
+var communitiesCount = 1;
+var blocksCount = 0;
+// the blocks holding several communities; the others stand apart on the map
+var groupedBlocks = 0;
+var mapLevel = 'communities';
+function wire(target) {
+svg = target;
+edges = Array.prototype.slice.call(svg.querySelectorAll('.cm-edge'));
+boxes = Array.prototype.slice.call(svg.querySelectorAll('.cm-box'));
+applyMode();
+applyLayer();
+boxes.forEach(function (b) {
+b.addEventListener('mouseenter', function () { focus(b.getAttribute('data-id')); });
+b.addEventListener('mouseleave', blur);
+b.addEventListener('focus', function () { focus(b.getAttribute('data-id')); });
+b.addEventListener('blur', blur);
+// a block opens the map of the communities on its members
+if (b.classList.contains('cm-block')) {
+var open = function () {
+var ids = (b.getAttribute('data-communities') || '').split(' ').filter(Boolean);
+setLevel('communities');
+if (ids.length) focus(ids);
+};
+b.addEventListener('click', open);
+b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+}
+});
+}
+// ---- Layers: a measure of the history laid over the communities ------
+// The report computes the tint of every community; the page only swaps
+// the fill of the boxes, on whichever map is drawn.
+var mapLayers = JSON.parse(document.getElementById('data-community-layers').textContent || '[]');
+var mapLayer = '';
+var layerControl = document.getElementById('map-layer');
+var layerBar = document.getElementById('map-layer-bar');
+var layerLegend = document.getElementById('map-layer-legend');
+function applyLayer() {
+var layer = null;
+var local = svg.hasAttribute('data-local-ids');
+if (!local) mapLayers.forEach(function (l) { if (l.key === mapLayer) layer = l; });
+boxes.forEach(function (b) {
+var card = b.querySelector('rect');
+if (!card) return;
+if (!card.hasAttribute('data-fill')) card.setAttribute('data-fill', card.getAttribute('fill'));
+var id = b.getAttribute('data-id');
+var tint = layer && layer.tints[id];
+card.setAttribute('fill', tint || card.getAttribute('data-fill'));
+var title = b.querySelector('title.cm-layer-title');
+if (!layer || !layer.texts[id]) { if (title) title.remove(); return; }
+if (!title) {
+title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+title.setAttribute('class', 'cm-layer-title');
+(b.querySelector('g') || b).insertBefore(title, (b.querySelector('g') || b).firstChild);
+}
+title.textContent = layer.label + ': ' + layer.texts[id];
+});
+if (!layerLegend) return;
+layerLegend.hidden = !layer && !(local && mapLayer);
+layerLegend.innerHTML = '';
+if (local && mapLayer) {
+layerLegend.textContent = 'This folder is drawn with the communities its code forms on its own: the layers read the communities of the whole project, and are not laid over it.';
+return;
+}
+if (!layer) return;
+layer.legend.forEach(function (item) {
+var span = document.createElement('span');
+var swatch = document.createElement('span');
+swatch.className = 'swatch';
+swatch.style.background = item.tint;
+span.appendChild(swatch);
+span.appendChild(document.createTextNode(item.label));
+layerLegend.appendChild(span);
+});
+var note = document.createElement('span');
+note.className = 'note';
+note.textContent = layer.note;
+layerLegend.appendChild(note);
+}
+if (layerControl && mapLayers.length) {
+mapLayers.forEach(function (l) {
+var button = document.createElement('button');
+button.setAttribute('role', 'tab');
+button.className = 'seg-item';
+button.setAttribute('data-map-layer', l.key);
+button.setAttribute('aria-selected', 'false');
+button.textContent = l.label;
+layerControl.appendChild(button);
+});
+layerBar.hidden = false;
+layerControl.querySelectorAll('[data-map-layer]').forEach(function (button) {
+button.addEventListener('click', function () {
+mapLayer = button.getAttribute('data-map-layer');
+applyLayer();
+layerControl.querySelectorAll('[data-map-layer]').forEach(function (other) {
+var active = other === button;
+other.classList.toggle('seg-item--active', active);
+other.setAttribute('aria-selected', active ? 'true' : 'false');
+});
+});
+});
+}
+function focus(id) {
+var ids = Array.isArray(id) ? id : [id];
+svg.classList.add('is-focused');
+var lit = {};
+ids.forEach(function (i) { lit[i] = true; });
+edges.forEach(function (e) {
+var on = ids.indexOf(e.getAttribute('data-from')) >= 0 || ids.indexOf(e.getAttribute('data-to')) >= 0;
+e.classList.toggle('is-lit', on);
+if (on) { lit[e.getAttribute('data-from')] = true; lit[e.getAttribute('data-to')] = true; }
+});
+boxes.forEach(function (b) { b.classList.toggle('is-lit', !!lit[b.getAttribute('data-id')]); });
+}
+function blur() {
+svg.classList.remove('is-focused');
+edges.forEach(function (e) { e.classList.remove('is-lit'); });
+boxes.forEach(function (b) { b.classList.remove('is-lit'); });
+}
+wire(originalSVG);
+document.querySelectorAll('.action-row[data-communities]').forEach(function (row) {
+var ids = row.getAttribute('data-communities').split(' ').filter(Boolean);
+if (!ids.length) return;
+row.addEventListener('mouseenter', function () { focus(ids); });
+row.addEventListener('mouseleave', blur);
+});
+// The switch between every arrow, the ones closing a cycle, and the map
+// once they are cut. The drawing carries what the last view says: how
+// many dependencies to cut, and how many layers are left without them.
+function applyMode() {
+svg.classList.toggle('cuts-only', mapMode === 'cuts');
+svg.classList.toggle('after-cuts', mapMode === 'after');
+if (!caption) return;
+var cuts = parseInt(svg.getAttribute('data-cuts') || '0', 10);
+var refs = parseInt(svg.getAttribute('data-cut-refs') || '0', 10);
+var layers = parseInt(svg.getAttribute('data-layers') || '0', 10);
+var zoomedOut = svg === blocksSVG;
+var what = zoomedOut ? 'blocks' : 'communities';
+var text = [];
+if (zoomedOut) {
+var apart = blocksCount - groupedBlocks;
+text.push('Zoomed out: the ' + communitiesCount + ' communities form ' + groupedBlocks + ' block' + (groupedBlocks === 1 ? '' : 's') + ' at a coarser grain' +
+(apart > 0 ? ', ' + apart + ' stand' + (apart === 1 ? 's' : '') + ' apart' : '') + '. Same code, same dependencies, bigger boxes.');
+}
+if (mapMode === 'after' && cuts > 0) {
+text.push(cuts + ' dependenc' + (cuts === 1 ? 'y' : 'ies') + (refs > cuts ? ' (' + refs + ' references)' : '') +
+' away from a clean layering' + (zoomedOut ? ' of the blocks' : '') + ': no cycle left, ' + layers + ' layer' + (layers === 1 ? '' : 's') + '.');
+} else if (mapMode === 'after') {
+text.push('Nothing to cut here: no cycle between these ' + what + '.');
+}
+caption.textContent = text.join(' ');
+caption.classList.toggle('map-caption--muted', zoomedOut && mapMode !== 'after');
+caption.classList.toggle('is-shown', text.length > 0);
+}
+// ---- Zooming out: the blocks the communities form ---------------------
+// The report draws a second map, the communities grouped one grain
+// coarser; the page only swaps the drawings. Nothing else on the page
+// reads the blocks: the numbers, the findings and the table stay.
+function setLevel(level) {
+if (!blocksSVG) return;
+mapLevel = level;
+wrap.innerHTML = '';
+wrap.appendChild(level === 'blocks' ? blocksSVG : originalSVG);
+wire(level === 'blocks' ? blocksSVG : originalSVG);
+document.querySelectorAll('[data-map-level]').forEach(function (b) {
+var active = b.getAttribute('data-map-level') === level;
+b.classList.toggle('seg-item--active', active);
+b.setAttribute('aria-selected', active ? 'true' : 'false');
+});
+}
+function showLevelControl(shown) {
+if (levelControl) levelControl.hidden = !shown;
+}
+document.querySelectorAll('[data-map-level]').forEach(function (button) {
+button.addEventListener('click', function () { setLevel(button.getAttribute('data-map-level')); });
+});
+document.querySelectorAll('[data-map-mode]').forEach(function (button) {
+button.addEventListener('click', function () {
+mapMode = button.getAttribute('data-map-mode');
+applyMode();
+document.querySelectorAll('[data-map-mode]').forEach(function (other) {
+var active = other === button;
+other.classList.toggle('seg-item--active', active);
+other.setAttribute('aria-selected', active ? 'true' : 'false');
+});
+});
+});
+// The three readings of the last card: what stands out, the table of
+// the communities as the dependencies see them, the same table as the
+// commits see it. One tab shows one panel; the two table tabs share
+// the panel and switch its columns.
+var table = document.querySelector('.comm-table');
+var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-panel]'));
+var currentTab = 'findings';
+function showTab(name) {
+if (!tabs.some(function (t) { return t.getAttribute('data-panel') === name; })) return;
+currentTab = name;
+var findings = document.getElementById('panel-findings'), comm = document.getElementById('panel-communities');
+if (findings) findings.hidden = name !== 'findings';
+if (comm) comm.hidden = name === 'findings';
+if (table) {
+table.classList.toggle('view-structure', name !== 'history');
+table.classList.toggle('view-history', name === 'history');
+}
+var subS = document.getElementById('table-sub-structure'), subH = document.getElementById('table-sub-history');
+if (subS) subS.hidden = name === 'history';
+if (subH) subH.hidden = name !== 'history';
+// the shared kernel has no history of its own: it changes with everyone
+var kernel = document.getElementById('kernel-block');
+if (kernel) kernel.classList.toggle('out-of-view', name === 'history');
+tabs.forEach(function (t) {
+var active = t.getAttribute('data-panel') === name;
+t.classList.toggle('seg-item--active', active);
+t.setAttribute('aria-selected', active ? 'true' : 'false');
+});
+}
+tabs.forEach(function (t) { t.addEventListener('click', function () { showTab(t.getAttribute('data-panel')); }); });
+var moreRows = document.getElementById('rows-more');
+if (moreRows) {
+moreRows.addEventListener('click', function () {
+document.querySelectorAll('.comm-table tr.row-more').forEach(function (r) { if (r.classList.contains('comm-row')) r.hidden = false; r.classList.remove('row-more'); });
+moreRows.remove();
+});
+}
+// ---- Quick filters: only the communities carrying one issue -----------
+// Each row says which issues it carries (data-issues); a chip keeps the
+// rows carrying its kind and hides the others with a class of their own,
+// so that the zoom on a folder, which hides rows with another class,
+// combines with it instead of undoing it.
+var chips = Array.prototype.slice.call(document.querySelectorAll('#issue-filters .filter-chip'));
+var activeFilter = '';
+function applyFilter() {
+var shown = 0, total = 0;
+document.querySelectorAll('.comm-table tr.comm-row').forEach(function (row) {
+var kinds = (row.getAttribute('data-issues') || '').split(' ').filter(Boolean);
+var out = activeFilter !== '' && kinds.indexOf(activeFilter) < 0;
+row.classList.toggle('out-of-filter', out);
+var panel = row.nextElementSibling;
+if (panel && panel.classList.contains('comm-detail')) panel.classList.toggle('out-of-filter', out);
+if (!out) { total++; if (!row.classList.contains('out-of-focus')) shown++; }
+});
+var empty = document.getElementById('filter-empty');
+if (empty) empty.hidden = !(activeFilter !== '' && total > 0 && shown === 0);
+chips.forEach(function (c) {
+var active = c.getAttribute('data-filter') === activeFilter;
+c.classList.toggle('is-active', active);
+c.setAttribute('aria-pressed', active ? 'true' : 'false');
+});
+}
+function setFilter(kind) {
+if (kind && !chips.some(function (c) { return c.getAttribute('data-filter') === kind; })) kind = '';
+activeFilter = kind || '';
+applyFilter();
+}
+chips.forEach(function (c) { c.addEventListener('click', function () { setFilter(c.getAttribute('data-filter')); }); });
+// a link carrying data-filter (the "and N more" of the verdict, a
+// finding) opens the table on that filter
+document.addEventListener('click', function (e) {
+var a = e.target.closest('a[data-filter]');
+if (!a) return;
+e.preventDefault();
+showTab('communities');
+setFilter(a.getAttribute('data-filter'));
+var card = document.getElementById('communities-table-card');
+if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+// ---- The detail panel of a row -----------------------------------------
+// Each community row hides a second row holding its namespaces, its
+// links and its members. Clicking the row, a box of the map or a link
+// to the community opens it.
+function panelOf(id) { return document.getElementById('community-' + id + '-detail'); }
+function setOpen(id, open) {
+var row = document.getElementById('community-' + id), panel = panelOf(id);
+if (!row || !panel) return;
+if (open && row.classList.contains('row-more')) {
+var more = document.getElementById('rows-more');
+if (more) more.click();
+}
+panel.hidden = !open;
+row.classList.toggle('is-open', open);
+row.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function openCommunity(id, scroll) {
+var row = document.getElementById('community-' + id);
+// the kernel block leaves the History view; a hidden row is of no use
+if (currentTab === 'findings' || (row && row.classList.contains('kernel-row') && currentTab === 'history')) showTab('communities');
+if (row && row.classList.contains('out-of-filter')) setFilter('');
+setOpen(id, true);
+if (row && scroll) row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.querySelectorAll('.comm-row').forEach(function (row) {
+row.addEventListener('click', function (e) {
+if (e.target.closest('a, summary, button, [data-tip]')) return;
+setOpen(row.getAttribute('data-id'), row.getAttribute('aria-expanded') !== 'true');
+});
+row.addEventListener('keydown', function (e) {
+if (e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return;
+e.preventDefault();
+setOpen(row.getAttribute('data-id'), row.getAttribute('aria-expanded') !== 'true');
+});
+});
+// a link to a community, from the map, a panel or the address, opens its panel
+function openFromHash() {
+var m = /^#community-([^-]+)$/.exec(location.hash);
+if (m) openCommunity(m[1], false);
+else if (/^#finding-/.test(location.hash)) showTab('findings');
+}
+window.addEventListener('hashchange', openFromHash);
+openFromHash();
+document.addEventListener('click', function (e) {
+var a = e.target.closest('a[href^="#community-"]');
+if (!a) return;
+var id = a.getAttribute('href').slice('#community-'.length);
+// the map is redrawn on zoom: its boxes are wired here, not one by one
+if (a.classList.contains('cm-box') && !document.getElementById('community-' + id)) return;
+openCommunity(id, false);
+var member = a.getAttribute('data-member');
+if (member) markMember(id, member);
+});
+// "Show on the map" and the cycle box light the whole cycle on the map.
+document.querySelectorAll('[data-focus]').forEach(function (a) {
+var ids = a.getAttribute('data-focus').split(' ');
+a.addEventListener('click', function (e) {
+e.preventDefault();
+focus(ids);
+var map = document.getElementById('community-map-wrap') || svg;
+if (map && map.scrollIntoView) map.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+});
+document.querySelectorAll('.cycle-box[data-communities]').forEach(function (box) {
+var ids = box.getAttribute('data-communities').split(' ');
+box.addEventListener('mouseenter', function () { focus(ids); });
+box.addEventListener('mouseleave', blur);
+});
+// The names quoted by the verdict light their community on the map.
+document.querySelectorAll('.verdict-link[data-communities]').forEach(function (a) {
+var ids = a.getAttribute('data-communities').split(' ');
+a.addEventListener('mouseenter', function () { focus(ids); });
+a.addEventListener('mouseleave', blur);
+});
+// A class quoted by the verdict is shown among the members of its row.
+function markMember(id, label) {
+var panel = document.getElementById('community-' + id + '-detail');
+if (!panel) return;
+var det = panel.querySelector('details.members');
+var ul = panel.querySelector('ul[data-lazy-members]');
+if (!det || !ul) return;
+function mark() {
+Array.prototype.forEach.call(ul.querySelectorAll('li'), function (li) {
+var text = (li.firstChild && li.firstChild.nodeType === 3 ? li.firstChild.textContent : li.textContent).replace(/ ×\d+$/, '').trim();
+var hit = text === label;
+li.classList.toggle('is-hit', hit);
+if (hit) li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+}
+// the members are filled on the toggle event, which fires after open is set
+if (!det.open) { det.addEventListener('toggle', function () { setTimeout(mark, 0); }, { once: true }); det.open = true; }
+else mark();
+}
+document.addEventListener('click', function (e) {
+if (e.target.closest('a[href^="#finding-"]')) showTab('findings');
+});
+// ---- Zoom on a folder --------------------------------------------------
+// The tree on the right is built from the files behind the communities.
+// Choosing a folder redraws the map with the communities present in it,
+// sized by what they hold there, linked by the references written there,
+// and narrows the table down to them.
+var dataNode = document.getElementById('data-community-files');
+var tree = document.getElementById('community-folders-tree');
+var pane = document.getElementById('community-folders');
+if (!dataNode || !tree) return;
+var data;
+try { data = JSON.parse(dataNode.textContent); } catch (e) { return; }
+if (!data.f || !data.f.length) { if (pane) pane.style.display = 'none'; return; }
+// paths are stored as [directory index, file name] to keep the page light
+if (data.dirs) {
+data.f = data.f.map(function (entry) { return typeof entry === 'string' ? entry : (data.dirs[entry[0]] ? data.dirs[entry[0]] + '/' : '') + entry[1]; });
+}
+// folder -> {count, per{communityId: n}}; a class counts for every folder above it
+var folders = {};
+var totalPerCommunity = {};
+Object.keys(data.c).forEach(function (id) {
+totalPerCommunity[id] = data.c[id].length;
+data.c[id].forEach(function (fi) {
+var parts = data.f[fi].split('/');
+parts.pop();
+var path = '';
+for (var i = 0; i < parts.length; i++) {
+path = path ? path + '/' + parts[i] : parts[i];
+var node = folders[path] || (folders[path] = { path: path, name: parts[i], depth: i, count: 0, per: {} });
+node.count++;
+node.per[id] = (node.per[id] || 0) + 1;
+}
+});
+});
+var all = Object.keys(folders).sort();
+if (!all.length) { if (pane) pane.style.display = 'none'; return; }
+var children = {};
+all.forEach(function (p) {
+var parent = p.lastIndexOf('/') >= 0 ? p.slice(0, p.lastIndexOf('/')) : '';
+(children[parent] = children[parent] || []).push(p);
+});
+// folders start folded; only a lone folder at the top (src/, lib/...)
+// opens, and the chain below it as long as it has a single child
+var expanded = {};
+var lone = '';
+while ((children[lone] || []).length === 1) { lone = children[lone][0]; expanded[lone] = true; }
+var activePath = '';
+var backSet = {};
+(data.b || []).forEach(function (k) { backSet[k] = true; });
+var inFolder = function (path, fileIndex) {
+var f = data.f[fileIndex];
+return f.indexOf(path + '/') === 0;
+};
+function render() {
+tree.innerHTML = '';
+function walk(parent) {
+(children[parent] || []).forEach(function (p) {
+var n = folders[p];
+var kids = children[p] || [];
+var row = document.createElement('button');
+row.type = 'button';
+row.className = 'folder-row' + (p === activePath ? ' is-active' : '');
+row.style.paddingLeft = (0.5 + n.depth * 0.8) + 'rem';
+row.title = p;
+row.innerHTML = '<span class="caret">' + (kids.length ? (expanded[p] ? '▾' : '▸') : '·') + '</span>' +
+'<span class="fname"></span><span class="fcount"></span>';
+row.querySelector('.fname').textContent = n.name;
+row.querySelector('.fcount').textContent = n.count;
+row.addEventListener('click', function (e) {
+if (kids.length && (e.offsetX < 22 || p === activePath)) { expanded[p] = !expanded[p]; }
+if (p !== activePath) { expanded[p] = true; setZoom(p); } else if (!kids.length) { clearZoom(); }
+render();
+});
+tree.appendChild(row);
+if (expanded[p]) walk(p);
+});
+}
+walk('');
+}
+// ---- Drawing the map of a folder --------------------------------------
+var NS = 'http://www.w3.org/2000/svg';
+function el(name, attrs, text) {
+var node = document.createElementNS(NS, name);
+Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+if (text !== undefined) node.textContent = text;
+return node;
+}
+function fitLabel(label, maxChars) {
+if (maxChars < 8) maxChars = 8;
+if (label.length <= maxChars) return label;
+var keep = maxChars - 1, head = Math.floor(keep * 2 / 3), tail = keep - head;
+return label.slice(0, head) + '…' + label.slice(label.length - tail);
+}
+function idOrder(x, y) { return (x.length - y.length) || (x < y ? -1 : x > y ? 1 : 0); }
+var palette = ['#2563eb', '#7c3aed', '#0891b2', '#059669', '#d97706', '#db2777', '#4f46e5', '#0d9488', '#ca8a04', '#9333ea', '#0284c7', '#65a30d'];
+var unitWord = data.u === 'package' ? 'packages' : 'classes';
+// The folder analysed on its own, when the report carries it: the
+// communities its code forms by itself, as analysing the folder alone
+// would find them.
+function localSpec(path) {
+var local = data.d && data.d[path];
+if (!local) return null;
+var boxes = [], members = [], kernel = null, index = 0;
+local.c.forEach(function (c) {
+var name = c[0], size = c[1], shared = c[2], hint = c[3];
+// file indices come as sorted deltas
+var files = [], acc = 0;
+c[4].forEach(function (d) { acc += d; files.push(acc); });
+if (shared) {
+kernel = { name: name, size: size, hint: hint, files: files };
+return;
+}
+var id = String(index++);
+boxes.push({ id: id, label: name, sub: size + ' ' + unitWord + (hint ? ', ' + hint : ''), color: palette[boxes.length % palette.length], size: size, hint: hint, files: files });
+});
+var edges = local.e.map(function (e) { return { from: String(e[0]), to: String(e[1]), weight: e[2], back: !!e[3] }; });
+return {
+local: true,
+boxes: boxes, edges: edges, kernel: kernel, verdict: local.v, unitCount: local.u,
+kernelNote: kernel ? kernel.size + ' ' + unitWord + ' of this folder form its own shared kernel: ' + (kernel.hint || '') : '',
+caption: 'Linked to no other community of the folder'
+};
+}
+// The folder seen through the communities of the whole project: what
+// stands here of each of them, and the references written here.
+function globalSpec(path) {
+var n = folders[path];
+var ids = Object.keys(n.per).filter(function (id) { return id !== data.s; }).sort(idOrder);
+var kernelHere = data.s ? (n.per[data.s] || 0) : 0;
+var present = {};
+ids.forEach(function (id) { present[id] = true; });
+// too small a folder to be analysed on its own: its classes are shown
+// in the communities of the whole project they belong to, without the
+// arrows, which the page does not carry at that level of detail
+var edges = [];
+var boxes = ids.map(function (id) {
+var meta = data.n[id] || [id, 0, '#64748b'];
+return { id: id, label: meta[0], sub: n.per[id] + ' of ' + (totalPerCommunity[id] || meta[1]) + ' ' + unitWord + ' here', color: meta[2] };
+});
+return {
+boxes: boxes, edges: edges, kernel: null, unitCount: n.count,
+kernelNote: kernelHere > 0 ? kernelHere + ' of the ' + (totalPerCommunity[data.s] || 0) + ' ' + unitWord + ' of the shared kernel come from this folder.' : '',
+caption: 'The communities of the project this folder\'s ' + unitWord + ' belong to'
+};
+}
+function drawGraph(spec) {
+var edgeList = spec.edges;
+var maxWeight = 1;
+edgeList.forEach(function (e) { if (e.weight > maxWeight) maxWeight = e.weight; });
+var boxByID = {};
+var boxList = spec.boxes.map(function (src) {
+var width = Math.min(Math.max(Math.max(src.label.length * 7.6 + 44, src.sub.length * 6.4 + 44), 128), 380);
+var b = { id: src.id, label: src.label, sub: src.sub, color: src.color, w: width, h: 58, layer: 0, order: 0, x: 0, y: 0, neighbours: [] };
+boxByID[src.id] = b;
+return b;
+});
+var kernelHere = spec.kernelNote ? 1 : 0;
+edgeList.forEach(function (e) {
+boxByID[e.from].neighbours.push(boxByID[e.to]);
+boxByID[e.to].neighbours.push(boxByID[e.from]);
+});
+// layers: longest path from the sources, back edges set aside
+var out = {}, indeg = {};
+boxList.forEach(function (b) { out[b.id] = {}; indeg[b.id] = 0; });
+edgeList.forEach(function (e) {
+if (e.back || out[e.from][e.to]) return;
+out[e.from][e.to] = true;
+indeg[e.to]++;
+});
+var layerOf = {}, queue = [];
+boxList.forEach(function (b) { if (indeg[b.id] === 0) { queue.push(b.id); layerOf[b.id] = 0; } });
+while (queue.length) {
+var cur = queue.shift();
+Object.keys(out[cur]).sort(idOrder).forEach(function (m) {
+layerOf[m] = Math.max(layerOf[m] || 0, layerOf[cur] + 1);
+indeg[m]--;
+if (indeg[m] === 0) queue.push(m);
+});
+}
+var layerCount = 0;
+boxList.forEach(function (b) { b.layer = layerOf[b.id] || 0; layerCount = Math.max(layerCount, b.layer + 1); });
+var layers = [];
+for (var li = 0; li < layerCount; li++) layers.push([]);
+var standalone = [];
+boxList.forEach(function (b) { if (b.neighbours.length) layers[b.layer].push(b); else standalone.push(b); });
+layers.forEach(function (layer) { layer.forEach(function (b, i) { b.order = i; }); });
+function sortLayer(layer) {
+layer.sort(function (x, y) { return (x.order - y.order) || idOrder(x.id, y.id); });
+layer.forEach(function (b, i) { b.order = i; });
+}
+for (var sweep = 0; sweep < 4; sweep++) {
+layers.forEach(function (layer) {
+layer.forEach(function (b) {
+var sum = 0, cnt = 0;
+b.neighbours.forEach(function (o) { if (o.layer !== b.layer && o.neighbours.length) { sum += o.order; cnt++; } });
+if (cnt) b.order = sum / cnt;
+});
+sortLayer(layer);
+});
+}
+// rows and positions
+var maxRowWidth = 1080, gapX = 22, gapY = 84, rowGap = 26, paddingX = 40, paddingTop = 24, boxHeight = 58;
+function wrapRows(list) {
+var rows = [], cur = { boxes: [], width: 0 };
+list.forEach(function (b) {
+var extra = b.w + (cur.boxes.length ? gapX : 0);
+if (cur.boxes.length && cur.width + extra > maxRowWidth) { rows.push(cur); cur = { boxes: [], width: 0 }; extra = b.w; }
+cur.boxes.push(b);
+cur.width += extra;
+});
+if (cur.boxes.length) rows.push(cur);
+return rows;
+}
+var rowsOfLayer = layers.map(wrapRows);
+var standaloneRows = wrapRows(standalone);
+var widest = 0;
+rowsOfLayer.concat([standaloneRows]).forEach(function (rows) { rows.forEach(function (r) { widest = Math.max(widest, r.width); }); });
+var width = Math.max(widest, 480) + 2 * paddingX;
+var y = paddingTop;
+function place(rows) {
+rows.forEach(function (r, ri) {
+var x = paddingX + (width - 2 * paddingX - r.width) / 2;
+r.boxes.forEach(function (b) { b.x = x; b.y = y + ri * (boxHeight + rowGap); x += b.w + gapX; });
+});
+if (rows.length) y += rows.length * boxHeight + (rows.length - 1) * rowGap + gapY;
+}
+rowsOfLayer.forEach(place);
+if (y > paddingTop) y = y - gapY + 40;
+var captionY = 0;
+if (standalone.length) { captionY = y + 14; y = captionY + 18; place(standaloneRows); y = y - gapY + 8; }
+var noteY = 0;
+if (kernelHere > 0) { noteY = y + 8; y = noteY + 24; }
+var height = y;
+// the drawing
+var cutCount = 0, cutRefs = 0;
+edgeList.forEach(function (e) { if (e.back) { cutCount++; cutRefs += e.weight; } });
+var root = el('svg', { viewBox: '0 0 ' + Math.round(width) + ' ' + Math.round(height), width: Math.round(width), height: Math.round(height), style: 'max-width:100%;height:auto', 'class': 'community-map', role: 'img',
+'data-cuts': cutCount, 'data-cut-refs': cutRefs, 'data-layers': layerCount });
+var defs = el('defs');
+['cm-arrow:#94a3b8', 'cm-arrow-cycle:#ef4444'].forEach(function (spec) {
+var parts = spec.split(':');
+var m = el('marker', { id: parts[0], viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+m.appendChild(el('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: parts[1] }));
+defs.appendChild(m);
+});
+root.appendChild(defs);
+var gEdges = el('g', { 'class': 'cm-edges' });
+edgeList.forEach(function (e) {
+var a = boxByID[e.from], b = boxByID[e.to];
+var x1 = a.x + a.w / 2, x2 = b.x + b.w / 2, y1, y2, d;
+var lift = 28 + Math.abs(x2 - x1) / 12;
+if (b.layer > a.layer) {
+y1 = a.y + a.h; y2 = b.y; var my = (y1 + y2) / 2;
+d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + my + ', ' + x2 + ' ' + my + ', ' + x2 + ' ' + y2;
+} else if (b.layer < a.layer) {
+y1 = a.y; y2 = b.y + b.h; var my2 = (y1 + y2) / 2;
+d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + my2 + ', ' + x2 + ' ' + my2 + ', ' + x2 + ' ' + y2;
+} else if (x2 >= x1) {
+y1 = a.y; y2 = b.y;
+d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + (y1 - lift) + ', ' + x2 + ' ' + (y2 - lift) + ', ' + x2 + ' ' + y2;
+} else {
+y1 = a.y + a.h; y2 = b.y + b.h;
+d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + (y1 + lift) + ', ' + x2 + ' ' + (y2 + lift) + ', ' + x2 + ' ' + y2;
+}
+var attrs = { 'class': 'cm-edge' + (e.back ? ' cm-edge--cycle' : ''), 'data-from': e.from, 'data-to': e.to, d: d, fill: 'none',
+stroke: e.back ? '#ef4444' : '#94a3b8', 'stroke-width': (1 + 3 * Math.log1p(e.weight) / Math.log1p(maxWeight)).toFixed(1),
+'stroke-opacity': 0.75, 'marker-end': 'url(#' + (e.back ? 'cm-arrow-cycle' : 'cm-arrow') + ')' };
+if (e.back) attrs['stroke-dasharray'] = '6 4';
+var p = el('path', attrs);
+p.appendChild(el('title', {}, a.label + ' → ' + b.label + ': ' + e.weight + ' reference' + (e.weight === 1 ? '' : 's') + ' in this folder' + (e.back ? ' (closes a cycle)' : '')));
+gEdges.appendChild(p);
+});
+root.appendChild(gEdges);
+if (standalone.length) {
+root.appendChild(el('line', { x1: paddingX, y1: captionY - 10, x2: width - paddingX, y2: captionY - 10, stroke: '#e2e8f0', 'stroke-width': 1 }));
+root.appendChild(el('text', { x: paddingX, y: captionY + 4, 'font-size': 11, fill: '#64748b', 'font-family': 'var(--font-sans, system-ui, sans-serif)' }, spec.caption));
+}
+var gBoxes = el('g', { 'class': 'cm-boxes' });
+boxList.forEach(function (b) {
+var a = el('a', { href: '#community-' + b.id, 'class': 'cm-box', 'data-id': b.id });
+var g = el('g');
+g.appendChild(el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 12, fill: 'white', stroke: '#e2e8f0', 'stroke-width': 1.5 }));
+g.appendChild(el('rect', { x: b.x + 10, y: b.y + 12, width: 4, height: b.h - 24, rx: 2, fill: b.color }));
+g.appendChild(el('text', { x: b.x + 22, y: b.y + 25, 'font-size': 13, 'font-weight': 600, fill: '#0f172a', 'font-family': 'var(--font-sans, system-ui, sans-serif)' }, fitLabel(b.label, Math.floor((b.w - 40) / 7.6))));
+g.appendChild(el('text', { 'class': 'cm-meta', x: b.x + 22, y: b.y + 43, 'font-size': 11, fill: '#64748b', 'font-family': 'var(--font-sans, system-ui, sans-serif)' }, b.sub));
+g.appendChild(el('title', {}, b.label + ': ' + b.sub));
+a.appendChild(g);
+gBoxes.appendChild(a);
+});
+root.appendChild(gBoxes);
+if (kernelHere > 0) {
+root.appendChild(el('text', { x: paddingX, y: noteY + 12, 'font-size': 11, fill: '#64748b', 'font-family': 'var(--font-sans, system-ui, sans-serif)' }, spec.kernelNote));
+}
+return { svg: root, communities: boxList.length, edges: edgeList.length };
+}
+// ---- Zoom state ---------------------------------------------------------
+var banner = document.getElementById('focus-banner');
+var rows = Array.prototype.slice.call(document.querySelectorAll('.comm-table tbody tr.comm-row'));
+// The members of a community are written on demand, from the files
+// behind it: a page listing every class of every community up front
+// would weigh more than the analysis it presents.
+// Each member is named after its file; the ones the rest of the code
+// reaches are tagged as entries, the ones another resolution moves
+// elsewhere are dotted.
+function memberNames(fileIndices, exposed, border) {
+var counts = {}, isEntry = {}, isBorder = {};
+var exposedSet = {}, borderSet = {};
+(exposed || []).forEach(function (fi) { exposedSet[fi] = true; });
+(border || []).forEach(function (fi) { borderSet[fi] = true; });
+fileIndices.forEach(function (fi) {
+var f = data.f[fi];
+var name = f.slice(f.lastIndexOf('/') + 1).replace(/\.[a-z0-9]+$/i, '');
+counts[name] = (counts[name] || 0) + 1;
+if (exposedSet[fi]) isEntry[name] = true;
+if (borderSet[fi]) isBorder[name] = true;
+});
+return Object.keys(counts).sort().map(function (name) {
+return { label: counts[name] > 1 ? name + ' ×' + counts[name] : name, entry: !!isEntry[name], border: !!isBorder[name] };
+});
+}
+document.querySelectorAll('ul[data-lazy-members]').forEach(function (ul) {
+var det = ul.closest('details');
+if (!det) return;
+det.addEventListener('toggle', function () {
+if (!det.open || ul.children.length) return;
+var id = ul.getAttribute('data-lazy-members');
+var files = data.c[id];
+if (!files) return;
+var exposed = (data.x || {})[id], border = (data.m || {})[id];
+var shared = id === data.s;
+var members = memberNames(files, shared ? [] : exposed, border);
+var entries = 0, borders = 0;
+members.forEach(function (m) {
+var li = document.createElement('li');
+li.textContent = m.label;
+if (m.border) { li.className = 'is-border'; li.title = 'Mobile member: it moves to another community when the detection is tuned differently'; borders++; }
+if (m.entry) {
+var tag = document.createElement('span');
+tag.className = 'entry-tag';
+tag.title = 'Entry: reached from outside the community, the de facto API';
+tag.textContent = 'entry';
+li.appendChild(tag);
+entries++;
+}
+ul.appendChild(li);
+});
+if (entries || borders) {
+var legend = document.createElement('li');
+legend.className = 'legend';
+legend.textContent = (entries ? 'entry: reached from outside the community' : '') + (entries && borders ? '; ' : '') + (borders ? 'dotted: moves at another resolution' : '');
+ul.appendChild(legend);
+}
+});
+});
+var zoomTable = document.getElementById('zoom-table');
+var globalTable = document.getElementById('communities-table-card');
+var zoomedNote = document.getElementById('table-zoomed-note');
+var kernelBlock = document.getElementById('kernel-block');
+function showGlobalTable(shown) {
+if (globalTable) globalTable.style.display = shown ? '' : 'none';
+if (kernelBlock) kernelBlock.style.display = shown ? '' : 'none';
+if (zoomedNote) zoomedNote.hidden = shown;
+}
+function renderLocalTable(spec) {
+if (!zoomTable) return;
+zoomTable.innerHTML = '';
+var list = spec.boxes.slice();
+if (spec.kernel) list.push({ label: 'Shared kernel of the folder (' + spec.kernel.name + ')', sub: spec.kernel.size + ' ' + unitWord + (spec.kernel.hint ? ', ' + spec.kernel.hint : ''), color: '#475569', files: spec.kernel.files });
+list.forEach(function (b) {
+var row = document.createElement('div');
+row.className = 'zoom-row';
+var swatch = document.createElement('span');
+swatch.className = 'comm-swatch';
+swatch.style.background = b.color;
+var body = document.createElement('div');
+body.className = 'min-w-0';
+var name = document.createElement('div');
+name.className = 'comm-name';
+name.textContent = b.label;
+var sub = document.createElement('div');
+sub.className = 'comm-hint';
+sub.textContent = b.sub;
+body.appendChild(name);
+body.appendChild(sub);
+if (b.files && b.files.length) {
+var det = document.createElement('details');
+det.className = 'members mt-1';
+var sum = document.createElement('summary');
+sum.textContent = b.files.length + ' member' + (b.files.length === 1 ? '' : 's');
+det.appendChild(sum);
+var ul = document.createElement('ul');
+b.files.slice().sort().forEach(function (fi) {
+var li = document.createElement('li');
+var f = data.f[fi];
+li.textContent = f.slice(f.lastIndexOf('/') + 1).replace(/\.[a-z]+$/i, '');
+li.title = f;
+ul.appendChild(li);
+});
+det.appendChild(ul);
+body.appendChild(det);
+}
+row.appendChild(swatch);
+row.appendChild(body);
+zoomTable.appendChild(row);
+});
+zoomTable.style.display = '';
+}
+function setZoom(path) {
+activePath = path;
+var n = folders[path];
+var spec = localSpec(path) || globalSpec(path);
+var drawn = drawGraph(spec);
+// the zoom on a folder is drawn at the grain of the communities
+if (mapLevel !== 'communities') setLevel('communities');
+showLevelControl(false);
+// the communities of a folder analysed on its own are not the
+// project's: no layer of the project applies to them
+if (spec.local) drawn.svg.setAttribute('data-local-ids', '');
+wrap.innerHTML = '';
+wrap.appendChild(drawn.svg);
+wire(drawn.svg);
+if (data.d && data.d[path]) {
+renderLocalTable(spec);
+showGlobalTable(false);
+} else {
+if (zoomTable) zoomTable.style.display = 'none';
+showGlobalTable(true);
+}
+rows.forEach(function (row) {
+var id = row.id.replace('community-', '');
+var here = n.per[id] || 0;
+row.classList.toggle('out-of-focus', here === 0);
+var panel = row.nextElementSibling;
+if (panel && panel.classList.contains('comm-detail')) panel.classList.toggle('out-of-focus', here === 0);
+var name = row.querySelector('.comm-name');
+if (name) {
+var chip = name.querySelector('.focus-chip');
+if (!chip) { chip = document.createElement('span'); chip.className = 'focus-chip'; name.appendChild(chip); }
+chip.textContent = here + ' of ' + (totalPerCommunity[id] || 0) + ' here';
+chip.style.display = here > 0 ? '' : 'none';
+}
+});
+applyFilter();
+if (history.replaceState) { history.replaceState(null, '', '#folder=' + encodeURIComponent(path)); }
+document.getElementById('focus-title').textContent = path;
+var detail;
+if (spec.verdict) {
+detail = 'analysed on its own: ' + spec.verdict.charAt(0).toLowerCase() + spec.verdict.slice(1) +
+(spec.edges.length ? ' ' + spec.edges.length + ' dependenc' + (spec.edges.length === 1 ? 'y' : 'ies') + ' between them.' : '');
+} else {
+detail = 'too small to be analysed on its own: its ' + n.count + ' ' + unitWord + ' belong to ' + drawn.communities + ' communit' + (drawn.communities === 1 ? 'y' : 'ies') + ' of the project.';
+}
+document.getElementById('focus-detail').textContent = detail;
+banner.style.display = '';
+}
+function clearZoom() {
+activePath = '';
+wrap.innerHTML = '';
+wrap.appendChild(originalSVG);
+wire(originalSVG);
+showLevelControl(true);
+if (zoomTable) zoomTable.style.display = 'none';
+showGlobalTable(true);
+rows.forEach(function (row) {
+row.classList.remove('out-of-focus');
+var panel = row.nextElementSibling;
+if (panel && panel.classList.contains('comm-detail')) panel.classList.remove('out-of-focus');
+var chip = row.querySelector('.focus-chip');
+if (chip) chip.style.display = 'none';
+});
+applyFilter();
+banner.style.display = 'none';
+if (history.replaceState) { history.replaceState(null, '', location.pathname + location.search); }
+render();
+}
+document.getElementById('focus-clear').addEventListener('click', clearZoom);
+document.querySelectorAll('[data-clear-zoom]').forEach(function (b) { b.addEventListener('click', clearZoom); });
+render();
+// a folder named in the address (#folder=app/Billing) is zoomed on load,
+// so that a zoom can be shared as a link
+if (location.hash.indexOf('#folder=') === 0) {
+var wanted = decodeURIComponent(location.hash.slice(8));
+if (folders[wanted]) {
+var up = wanted;
+while (up) { expanded[up] = true; up = up.lastIndexOf('/') >= 0 ? up.slice(0, up.lastIndexOf('/')) : ''; }
+setZoom(wanted);
+render();
+}
+}
+})();
+</script>
+</div>
+</main>
+<!-- File explorer sidebar: a real nested tree, flattened into one list so Alpine
+can render any depth with a single loop. -->
+<div x-data="fileSidebar()" x-cloak
+@keydown.window="if ((e=$event).ctrlKey && e.key==='b') { e.preventDefault(); toggle(); }">
+<!-- Mobile backdrop -->
+<div x-show="open" x-transition:enter="transition-opacity ease-out duration-300"
+x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+x-transition:leave="transition-opacity ease-in duration-200"
+x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+@click="toggle()" class="fixed inset-0 bg-black/30 z-40 lg:hidden"></div>
+<!-- Sidebar panel -->
+<div :class="open ? 'translate-x-0' : 'translate-x-full'" class="file-sidebar" id="file-sidebar-panel">
+<!-- Header -->
+<div class="flex items-center justify-between px-5 pt-5 pb-3">
+<h2 class="card-title text-base">Files</h2>
+<button @click="toggle()" aria-label="Close the file explorer"
+class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-600 transition-colors">
+<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+</svg>
+</button>
+</div>
+<!-- Search -->
+<div class="px-5 pb-3">
+<div class="relative">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2">
+<path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+</svg>
+<input type="search" x-model.debounce.200ms="query" aria-label="Search a file"
+placeholder="Search a file"
+class="w-full bg-slate-50 border border-slate-200 rounded-full pl-10 pr-3 py-2 text-sm
+placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500
+focus:border-transparent focus:bg-white transition-colors">
+</div>
+</div>
+<!-- Scope: everything, or only files carrying a risk -->
+<div class="px-5 pb-3">
+<div class="seg w-full" role="tablist" aria-label="Filter files">
+<button role="tab" class="seg-item flex-1 text-center" :class="onlyAtRisk ? '' : 'seg-item--active'"
+:aria-selected="onlyAtRisk ? 'false' : 'true'" @click="onlyAtRisk = false">All</button>
+<button role="tab" class="seg-item flex-1 text-center" :class="onlyAtRisk ? 'seg-item--active' : ''"
+:aria-selected="onlyAtRisk ? 'true' : 'false'" @click="onlyAtRisk = true">
+At risk <span class="text-slate-600 font-normal" x-text="atRiskCount"></span>
+</button>
+</div>
+</div>
+<!-- Tree -->
+<div class="overflow-y-auto flex-1 px-3 pb-4">
+<template x-for="n in visibleNodes" :key="n.id">
+<div>
+<!-- Folder -->
+<button x-show="n.type === 'dir'" @click="toggleDir(n)"
+:style="`padding-left: ${0.5 + n.depth * 0.75}rem`"
+:aria-expanded="n.expanded ? 'true' : 'false'"
+class="w-full flex items-center gap-1.5 pr-2 py-1.5 rounded-lg text-left
+text-slate-500 hover:bg-slate-50 transition-colors group">
+<svg :class="n.expanded ? 'rotate-90' : ''"
+class="w-3 h-3 shrink-0 text-slate-300 group-hover:text-slate-500 transition-transform"
+xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+<span class="dot shrink-0" :class="n.sev"></span>
+<span class="font-mono text-xs truncate" x-text="n.name" :title="n.path"></span>
+</button>
+<!-- File -->
+<button x-show="n.type === 'file'" @click="selectFile(n.file)"
+:data-sb-path="n.path"
+:style="`padding-left: ${1.5 + n.depth * 0.75}rem`"
+:aria-current="n.file && selectedPath === n.file.path ? 'true' : 'false'"
+class="w-full flex items-center gap-1.5 pr-3 py-1.5 rounded-full text-left transition-colors"
+:class="n.file && selectedPath === n.file.path
+? 'bg-slate-900 text-white'
+: 'text-slate-600 hover:bg-slate-50'">
+<span class="dot shrink-0" :class="n.sev"></span>
+<span class="font-mono text-xs truncate" x-text="n.name" :title="n.path"></span>
+<span x-show="n.file && n.file.isTest"
+class="shrink-0 px-1 py-px rounded text-[10px] font-medium leading-tight"
+:class="n.file && selectedPath === n.file.path ? 'bg-white/20 text-white' : 'bg-violet-50 text-violet-600'">test</span>
+</button>
+</div>
+</template>
+<p x-show="!visibleNodes.length" class="text-xs text-slate-500 text-center py-8">
+<span x-show="query">No file matches <span class="font-medium" x-text="query"></span>.</span>
+<span x-show="!query && onlyAtRisk">No file carries a risk.</span>
+</p>
+</div>
+<!-- Legend -->
+<div class="px-5 py-3 border-t border-slate-100 flex items-center gap-4 text-[11px] text-slate-500">
+<span class="flex items-center gap-1.5"><span class="dot sev-good"></span> clean</span>
+<span class="flex items-center gap-1.5"><span class="dot sev-warn"></span> some risks</span>
+<span class="flex items-center gap-1.5"><span class="dot sev-bad"></span> many risks</span>
+</div>
+</div>
+<!-- FAB toggle -->
+<button x-show="!open" x-transition @click="toggle()"
+class="fixed bottom-6 right-6 z-50 w-12 h-12 bg-slate-800 hover:bg-slate-900 text-white rounded-full shadow-lg flex items-center justify-center transition-colors"
+title="Browse files (Ctrl+B)"
+aria-label="Browse files">
+<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+</svg>
+</button>
+</div>
+<script>
+function fileSidebar() {
+const isDesktop = window.innerWidth >= 1024;
+const stored = localStorage.getItem('ast-sidebar-open');
+const isExplorerPage = false;
+// The tree is the explorer's main navigation, so it is always open there.
+// Everywhere else it is a side tool: closed until asked for (FAB or Ctrl+B).
+const initialOpen = isExplorerPage ? true : (stored !== null ? stored === 'true' : false);
+return {
+open: initialOpen,
+query: '',
+onlyAtRisk: false,
+files: [],
+risksByPath: {},
+nodes: [],
+collapsed: {},
+selectedPath: '',
+isExplorerPage: isExplorerPage,
+init() {
+const d = window.__AST_DATA__ || {};
+this.files = d.files || [];
+this.risksByPath = d.risks || {};
+this.buildTree();
+if (this.open && isDesktop) this.pushMain(true);
+if (this.isExplorerPage) {
+window.addEventListener('explorer-file-selected', (e) => {
+if (e.detail && e.detail.path) {
+this.selectedPath = e.detail.path;
+this.revealPath(e.detail.path);
+}
+});
+// The explorer may have selected a deep-linked file before this
+// component was listening, so resolve ?file= here as well.
+this.selectFromQuery();
+}
+},
+toggle() {
+this.open = !this.open;
+localStorage.setItem('ast-sidebar-open', this.open);
+if (window.innerWidth >= 1024) this.pushMain(this.open);
+document.body.style.overflow = (this.open && window.innerWidth < 1024) ? 'hidden' : '';
+},
+pushMain(push) {
+const main = document.querySelector('main.col-span-full, main.col-span-6');
+if (main) {
+main.style.transition = 'margin-right 0.3s ease';
+main.style.marginRight = push ? '320px' : '0';
+}
+},
+// Resolve ?file=<hash|shortPath|path> the same way the explorer does
+selectFromQuery() {
+let param = null;
+try { param = new URLSearchParams(window.location.search).get('file'); } catch (e) { return; }
+if (!param) return;
+const f = this.files.find(x => (x.pathHash || '') === param)
+|| this.files.find(x => (x.shortPath || '') === param)
+|| this.files.find(x => (x.path || '') === param);
+if (!f) return;
+this.selectedPath = f.path;
+this.revealPath(f.path);
+},
+// Risks are keyed by path hash, like everywhere else in the report data
+risksFor(f) { return this.risksByPath[f.pathHash] || []; },
+severityOf(count) {
+if (count >= 3) return 'sev-bad';
+if (count >= 1) return 'sev-warn';
+return 'sev-good';
+},
+get atRiskCount() {
+return this.files.filter(f => this.risksFor(f).length > 0).length;
+},
+// Build a nested tree, then flatten it into an ordered list of nodes that
+// carry their own depth. One Alpine loop can then render any depth.
+buildTree() {
+const root = { children: new Map(), files: [] };
+for (const f of this.files) {
+const parts = (f.shortPath || f.path || '').split('/').filter(Boolean);
+const fileName = parts.pop();
+let node = root;
+for (const part of parts) {
+if (!node.children.has(part)) node.children.set(part, { children: new Map(), files: [] });
+node = node.children.get(part);
+}
+node.files.push({ name: fileName, file: f });
+}
+const out = [];
+let seq = 0;
+const walk = (node, depth, prefix) => {
+for (const [name, child] of [...node.children.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+const path = prefix ? prefix + '/' + name : name;
+// A folder inherits the worst severity of what it contains
+const worst = this.worstSeverityIn(child);
+out.push({ id: 'd' + (seq++), type: 'dir', name, path, depth, sev: worst });
+walk(child, depth + 1, path);
+}
+for (const entry of node.files.sort((a, b) => a.name.localeCompare(b.name))) {
+const count = this.risksFor(entry.file).length;
+out.push({
+id: 'f' + (seq++), type: 'file', name: entry.name,
+path: entry.file.shortPath || entry.file.path,
+depth, file: entry.file, sev: this.severityOf(count),
+});
+}
+};
+walk(root, 0, '');
+this.nodes = out;
+// A large tree opens on its first level only: thirteen thousand
+// files unfolded are a hundred and fifty thousand elements, and
+// seconds before any page of the report shows.
+if (out.length > 1500) {
+const folded = {};
+for (const n of out) if (n.type === 'dir' && n.depth >= 1) folded[n.path] = true;
+this.collapsed = folded;
+}
+},
+worstSeverityIn(node) {
+let max = 0;
+const visit = (n) => {
+for (const entry of n.files) max = Math.max(max, this.risksFor(entry.file).length);
+for (const child of n.children.values()) visit(child);
+};
+visit(node);
+return this.severityOf(max);
+},
+// Visibility is derived: a node shows when no ancestor is collapsed. A
+// search or the "at risk" filter hides non-matching files and any folder
+// left empty by the filter.
+get visibleNodes() {
+// Closed, the panel holds nothing: it is on every page.
+if (!this.open) return [];
+const q = this.query.trim().toLowerCase();
+const keep = new Set();
+if (q || this.onlyAtRisk) {
+for (const n of this.nodes) {
+if (n.type !== 'file') continue;
+if (q && !(n.path || '').toLowerCase().includes(q)) continue;
+if (this.onlyAtRisk && this.risksFor(n.file).length === 0) continue;
+keep.add(n.path);
+const parts = (n.path || '').split('/');
+for (let i = 1; i < parts.length; i++) keep.add(parts.slice(0, i).join('/'));
+}
+}
+const out = [];
+for (const n of this.nodes) {
+if ((q || this.onlyAtRisk) && !keep.has(n.path)) continue;
+// While filtering, everything matching stays expanded
+const collapsedAncestor = (q || this.onlyAtRisk) ? false : this.hasCollapsedAncestor(n.path);
+if (collapsedAncestor) continue;
+out.push(n.type === 'dir'
+? { ...n, expanded: (q || this.onlyAtRisk) ? true : !this.collapsed[n.path] }
+: n);
+}
+return out;
+},
+hasCollapsedAncestor(path) {
+const parts = (path || '').split('/');
+for (let i = 1; i < parts.length; i++) {
+if (this.collapsed[parts.slice(0, i).join('/')]) return true;
+}
+return false;
+},
+toggleDir(n) {
+this.collapsed = { ...this.collapsed, [n.path]: !this.collapsed[n.path] };
+},
+// Make sure a deep-linked file is neither hidden inside a collapsed
+// folder nor off-screen in a long tree
+revealPath(fullPath) {
+const f = this.files.find(x => x.path === fullPath);
+const rel = (f && (f.shortPath || f.path)) || fullPath;
+const parts = rel.split('/');
+const next = { ...this.collapsed };
+for (let i = 1; i < parts.length; i++) delete next[parts.slice(0, i).join('/')];
+this.collapsed = next;
+this.$nextTick(() => {
+const el = document.querySelector(`[data-sb-path="${CSS.escape(rel)}"]`);
+if (el) el.scrollIntoView({ block: 'center' });
+});
+},
+selectFile(f) {
+this.selectedPath = f.path;
+if (this.isExplorerPage) {
+this.$dispatch('sidebar-select-file', { path: f.path, pathHash: f.pathHash || f.shortPath || f.path });
+} else {
+window.location.href = 'explorer_Python.html?file=' + encodeURIComponent(f.pathHash || f.shortPath || f.path);
+}
+},
+};
+}
+</script>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js-legacy@7.3.3/dist/pixi-legacy.min.js" defer></script>
+<!-- Generic table sorting: makes every <table class="sortable"> header clickable. No dependency. -->
+<script type="text/javascript">
+(function () {
+'use strict';
+// Number at the beginning of a cell: "12", "-3.5", "1 234", "1.2 K", "45%"
+var LEADING_NUMBER = /^([+-]?\d[\d\s,.]*)\s*([kmgt])?\s*%?/i;
+var SCALES = { k: 1e3, m: 1e6, g: 1e9, t: 1e12 };
+var EMPTY_VALUES = ['', '-', '--', 'n/a', 'na'];
+function cellText(row, index) {
+var cell = row.cells[index];
+if (!cell) {
+return '';
+}
+// Non breaking spaces are common in formatted numbers
+return (cell.textContent || '').replace(/ /g, ' ').trim();
+}
+// Returns a number, or null when the cell holds no numeric value.
+function parseNumber(text) {
+if (EMPTY_VALUES.indexOf(text.toLowerCase()) !== -1) {
+return null;
+}
+var match = text.match(LEADING_NUMBER);
+if (!match) {
+return null;
+}
+var digits = match[1].replace(/\s/g, '');
+if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits)) {
+digits = digits.replace(/,/g, ''); // "1,234" : thousand separator
+} else {
+digits = digits.replace(',', '.'); // "1,2" : decimal comma
+}
+var value = parseFloat(digits);
+if (isNaN(value)) {
+return null;
+}
+return value * (SCALES[(match[2] || '').toLowerCase()] || 1);
+}
+// Rows spanning several columns (empty states, notices) are never sorted.
+function isSortableRow(row) {
+for (var i = 0; i < row.cells.length; i++) {
+if (row.cells[i].colSpan > 1) {
+return false;
+}
+}
+return true;
+}
+function sortableRows(table) {
+var body = table.tBodies[0];
+if (!body) {
+return [];
+}
+// body.rows only contains real <tr>, so Alpine <template> blocks are ignored
+return Array.prototype.filter.call(body.rows, isSortableRow);
+}
+// Headers of the last row of the <thead>.
+function headerCells(table) {
+var head = table.tHead;
+if (!head || !head.rows.length) {
+return [];
+}
+var row = head.rows[head.rows.length - 1];
+return Array.prototype.filter.call(row.cells, function (cell) {
+return cell.tagName === 'TH';
+});
+}
+// Auto detection: numeric when most of the filled cells parse as numbers.
+function isNumericColumn(rows, index) {
+var numeric = 0;
+var filled = 0;
+for (var i = 0; i < rows.length; i++) {
+var text = cellText(rows[i], index);
+if (!text) {
+continue;
+}
+filled++;
+if (parseNumber(text) !== null) {
+numeric++;
+}
+}
+return filled > 0 && (numeric / filled) >= 0.6;
+}
+function reorder(table, state) {
+var body = table.tBodies[0];
+if (!body) {
+return;
+}
+var factor = state.direction === 'descending' ? -1 : 1;
+var allRows = Array.prototype.slice.call(body.rows);
+var items = allRows.filter(isSortableRow).map(function (row, position) {
+var text = cellText(row, state.index);
+return {
+row: row,
+position: position,
+text: text,
+value: state.numeric ? parseNumber(text) : null
+};
+});
+items.sort(function (a, b) {
+if (state.numeric) {
+// Cells without value always land at the bottom
+if (a.value === null || b.value === null) {
+if (a.value === b.value) {
+return a.position - b.position;
+}
+return a.value === null ? 1 : -1;
+}
+if (a.value !== b.value) {
+return (a.value - b.value) * factor;
+}
+} else {
+if (!a.text || !b.text) {
+if (a.text === b.text) {
+return a.position - b.position;
+}
+return a.text ? -1 : 1;
+}
+var comparison = a.text.localeCompare(b.text, undefined, { numeric: true, sensitivity: 'base' });
+if (comparison !== 0) {
+return comparison * factor;
+}
+}
+return a.position - b.position; // stable for ties
+});
+// Re-inject the sorted rows, keeping the non sortable rows at their own index
+var fragment = document.createDocumentFragment();
+var cursor = 0;
+allRows.forEach(function (row) {
+fragment.appendChild(isSortableRow(row) ? items[cursor++].row : row);
+});
+body.appendChild(fragment);
+}
+// Applies the sort without letting our own DOM moves wake up the observer.
+function applySort(table, state) {
+var observer = table.astSortObserver;
+if (observer) {
+observer.disconnect();
+}
+reorder(table, state);
+if (observer) {
+observer.observe(table.tBodies[0], { childList: true, subtree: true, characterData: true });
+}
+}
+// Some tables are rendered client side (Alpine x-for in linters.html): rows appear or are
+// rewritten after a filter change, which would silently reset the order. We watch the tbody
+// and replay the current sort. Alpine keeps its own references to the rows, so moving them
+// around does not break its bookkeeping: it may reorder them on the next update, and we
+// simply sort again.
+function watchRerenders(table) {
+var body = table.tBodies[0];
+if (!body || typeof MutationObserver === 'undefined') {
+return;
+}
+var scheduled = false;
+var observer = new MutationObserver(function () {
+if (scheduled || !table.astSortState) {
+return;
+}
+scheduled = true;
+// setTimeout, not requestAnimationFrame: also runs in a hidden tab,
+// and after the current batch of framework updates
+window.setTimeout(function () {
+scheduled = false;
+if (table.astSortState) {
+applySort(table, table.astSortState);
+}
+}, 0);
+});
+table.astSortObserver = observer;
+observer.observe(body, { childList: true, subtree: true, characterData: true });
+}
+function setupTable(table) {
+var headers = headerCells(table);
+if (!headers.length || !table.tBodies[0]) {
+return;
+}
+watchRerenders(table);
+headers.forEach(function (header, index) {
+if (!(header.textContent || '').trim()) {
+return; // decorative column (icon only): nothing to sort on
+}
+header.classList.add('sort-header');
+header.setAttribute('aria-sort', 'none');
+// The existing content is moved into a button: native click, Enter and Space support,
+// while the <th> keeps its columnheader role and its aria-sort attribute.
+var button = document.createElement('button');
+button.type = 'button';
+button.className = 'sort-btn';
+button.setAttribute('tabindex', '0');
+while (header.firstChild) {
+button.appendChild(header.firstChild);
+}
+var arrow = document.createElement('span');
+arrow.className = 'sort-arrow';
+arrow.setAttribute('aria-hidden', 'true');
+button.appendChild(arrow);
+header.appendChild(button);
+button.addEventListener('click', function () {
+var previous = table.astSortState;
+var ascending = !(previous && previous.index === index && previous.direction === 'ascending');
+var method = header.getAttribute('data-sort-method');
+var numeric = method === 'number';
+if (!numeric && method !== 'text') {
+numeric = isNumericColumn(sortableRows(table), index);
+}
+headers.forEach(function (other) {
+if (other.hasAttribute('aria-sort')) {
+other.setAttribute('aria-sort', 'none');
+}
+});
+var direction = ascending ? 'ascending' : 'descending';
+header.setAttribute('aria-sort', direction);
+table.astSortState = { index: index, direction: direction, numeric: numeric };
+applySort(table, table.astSortState);
+});
+});
+}
+document.addEventListener('DOMContentLoaded', function () {
+Array.prototype.forEach.call(document.querySelectorAll('table.sortable'), setupTable);
+});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6897 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<title>Composer 2.7.0 · Architecture Classification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+rel="stylesheet">
+<style>
+:root {
+--font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+--font-mono: 'JetBrains Mono', monospace;
+}
+/* Quiet text is slate 500 (#64748b) on the white cards and on the
+slate 50 page wash, and slate 600 (#475569) on tinted pills and
+segmented tracks. Those are the lightest greys that still clear
+the 4.5:1 contrast ratio the report is asserted against. */
+body {
+font-family: var(--font-sans);
+background-color: #f8fafc;
+/* Slate 50 */
+color: #0f172a;
+/* Slate 900 */
+}
+.font-mono {
+font-family: var(--font-mono);
+}
+/* Page canvas: a very light wash so white cards still read as raised */
+.report-canvas {
+background:
+radial-gradient(1200px 500px at 12% -8%, #eef4ff 0%, rgba(238, 244, 255, 0) 60%),
+radial-gradient(900px 420px at 92% 4%, #f4f1ff 0%, rgba(244, 241, 255, 0) 55%),
+#f6f8fb;
+min-height: 100vh;
+}
+.card-graph {
+height: 135px;
+}
+/* Sortable tables. Only the headers enhanced by the sorting script
+(see the end of the body) become interactive. */
+.sortable th {
+cursor: default;
+}
+.sortable th.sort-header {
+cursor: pointer;
+}
+.sortable th .sort-btn {
+display: inline-flex;
+align-items: center;
+gap: 0.25rem;
+font: inherit;
+color: inherit;
+letter-spacing: inherit;
+text-transform: inherit;
+text-align: inherit;
+background: none;
+border: 0;
+padding: 0;
+cursor: pointer;
+}
+.sortable th .sort-btn:focus-visible {
+outline: 2px solid #93c5fd;
+/* Blue 300 */
+outline-offset: 2px;
+border-radius: 2px;
+}
+/* Direction indicator: idle (both ways), then ascending / descending */
+.sortable th .sort-arrow::after {
+content: '\2195';
+font-size: 0.85em;
+line-height: 1;
+opacity: 0.3;
+}
+.sortable th[aria-sort="ascending"] .sort-arrow::after {
+content: '\2191';
+opacity: 0.8;
+}
+.sortable th[aria-sort="descending"] .sort-arrow::after {
+content: '\2193';
+opacity: 0.8;
+}
+.progress {
+height: 10px;
+background-color: #e4e4e4;
+border-radius: 20px;
+overflow: hidden;
+}
+[x-cloak] {
+display: none !important;
+}
+/* Animations */
+@keyframes fadeInUp {
+from {
+opacity: 0;
+transform: translateY(10px);
+}
+to {
+opacity: 1;
+transform: translateY(0);
+}
+}
+.animate-fade-in-up {
+animation: fadeInUp 0.5s ease-out forwards;
+}
+.stagger-1 {
+animation-delay: 0.1s;
+}
+.stagger-2 {
+animation-delay: 0.2s;
+}
+.stagger-3 {
+animation-delay: 0.3s;
+}
+.stagger-4 {
+animation-delay: 0.4s;
+}
+.stagger-5 {
+animation-delay: 0.5s;
+}
+/* Clean Google Labs style tooltip */
+.graph-tooltip {
+position: fixed;
+pointer-events: none;
+z-index: 50;
+background: rgba(255, 255, 255, 0.95);
+backdrop-filter: blur(4px);
+color: #1e293b;
+font-size: 12px;
+line-height: 1.5;
+padding: 8px 12px;
+border-radius: 8px;
+box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+border: 1px solid #e2e8f0;
+transform: translate(-50%, calc(-100% - 12px));
+opacity: 0;
+transition: opacity 150ms ease, transform 150ms ease;
+white-space: normal;
+max-width: 280px;
+}
+.graph-tooltip.visible {
+opacity: 1;
+transform: translate(-50%, calc(-100% - 8px));
+}
+/* Navigation sidebar - hidden on mobile, overlay when toggled */
+@media (max-width: 1023px) {
+.nav-sidebar {
+position: fixed;
+left: 0;
+top: 0;
+z-index: 40;
+width: 260px;
+transform: translateX(-100%);
+transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+box-shadow: none;
+}
+.nav-sidebar.nav-open {
+display: flex;
+transform: translateX(0);
+box-shadow: 4px 0 12px rgba(0,0,0,0.1);
+}
+}
+/* File explorer sidebar */
+.file-sidebar {
+position: fixed;
+right: 0;
+top: 0;
+height: 100vh;
+z-index: 40;
+background: white;
+border-left: 1px solid #e2e8f0;
+transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+transform: translateX(100%);
+display: flex;
+flex-direction: column;
+}
+.file-sidebar.translate-x-0 { transform: translateX(0); }
+.file-sidebar.translate-x-full { transform: translateX(100%); }
+@media (min-width: 1024px) { .file-sidebar { width: 320px; } }
+@media (max-width: 1023px) { .file-sidebar { width: 85vw; max-width: 360px; } }
+/* ------------------------------------------------------------------
+Shared report components.
+Every page is built from the same few pieces, in this order:
+1. .page-hero      the verdict: what this page found, in words
+2. .kpi-strip      the two to four numbers that back the verdict
+3. .soft-card      one card per idea, with .card-title/.card-sub
+4. .stat-tile      a single metric, with its meter and its target
+5. .insight        a one-sentence diagnosis, colored by severity
+Severity is always expressed with the same three words in class
+names and data attributes: good, warn, bad.
+------------------------------------------------------------------ */
+/* 1. Page hero: verdict sentence + supporting numbers */
+.page-hero {
+background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 45%, #ecfdf5 100%);
+border: 1px solid #e2e8f0;
+border-radius: 24px;
+padding: 2rem;
+}
+@media (min-width: 768px) {
+.page-hero { padding: 2.5rem; }
+}
+.page-kicker {
+font-size: 11px;
+font-weight: 600;
+letter-spacing: 0.14em;
+text-transform: uppercase;
+color: #64748b;
+}
+.verdict-title {
+font-size: 1.875rem;
+line-height: 1.15;
+font-weight: 700;
+letter-spacing: -0.02em;
+color: #0f172a;
+}
+@media (min-width: 768px) {
+.verdict-title { font-size: 2.25rem; }
+}
+/* Second half of the verdict, deliberately quieter than the first */
+.verdict-muted { color: #64748b; }
+.verdict-lead {
+font-size: 0.9375rem;
+line-height: 1.65;
+color: #475569;
+max-width: 60ch;
+}
+.verdict-lead strong {
+font-weight: 600;
+color: #0f172a;
+}
+/* 2. KPI strip: big numbers, quiet labels, thin separators */
+.kpi-strip {
+display: flex;
+flex-wrap: wrap;
+gap: 2rem;
+}
+.kpi-value {
+font-size: 1.875rem;
+font-weight: 700;
+letter-spacing: -0.03em;
+line-height: 1.1;
+color: #0f172a;
+font-family: var(--font-mono);
+}
+.kpi-label {
+font-size: 11px;
+color: #64748b;
+margin-top: 0.25rem;
+line-height: 1.4;
+}
+.kpi-strip--divided > * + * {
+padding-left: 2rem;
+border-left: 1px solid #e2e8f0;
+}
+/* 3. Soft card: calmer than .dashboard-card, no hover lift */
+.soft-card {
+background: white;
+border: 1px solid #e2e8f0;
+border-radius: 20px;
+padding: 1.5rem;
+}
+.card-title {
+font-size: 1.0625rem;
+font-weight: 600;
+letter-spacing: -0.01em;
+color: #0f172a;
+}
+/* Every card says what it shows, in plain words */
+.card-sub {
+font-size: 0.8125rem;
+color: #64748b;
+margin-top: 0.125rem;
+}
+/* 4. Stat tile: one metric, its meter, its target */
+.stat-tile {
+background: white;
+border: 1px solid #e2e8f0;
+border-radius: 16px;
+padding: 1.125rem 1.25rem;
+}
+.stat-tile-label {
+font-size: 0.8125rem;
+color: #64748b;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 0.5rem;
+}
+.stat-tile-value {
+font-size: 1.75rem;
+font-weight: 700;
+letter-spacing: -0.03em;
+line-height: 1.15;
+color: #0f172a;
+margin-top: 0.375rem;
+font-family: var(--font-mono);
+}
+.stat-tile-target {
+font-size: 11px;
+color: #64748b;
+margin-top: 0.5rem;
+}
+/* Meter: shared by stat tiles, verdict rows and list rows */
+.meter {
+height: 6px;
+border-radius: 999px;
+background: #e8ecf1;
+overflow: hidden;
+margin-top: 0.625rem;
+}
+.meter-fill {
+height: 100%;
+border-radius: 999px;
+transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* Severity colors, one source of truth */
+.dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; display: inline-block; }
+.sev-good { background-color: #22c55e; }
+.sev-warn { background-color: #f59e0b; }
+.sev-bad { background-color: #ef4444; }
+.sev-none { background-color: #cbd5e1; }
+.text-good { color: #15803d; }
+.text-warn { color: #b45309; }
+.text-bad { color: #b91c1c; }
+.text-none { color: #64748b; }
+/* Level pill: "High risk", "Isolated", ... */
+.level-pill {
+display: inline-flex;
+align-items: center;
+gap: 0.5rem;
+font-size: 0.75rem;
+font-weight: 600;
+padding: 0.375rem 0.875rem;
+border-radius: 999px;
+background: white;
+border: 1px solid #e2e8f0;
+color: #334155;
+}
+.level-pill--good { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.level-pill--warn { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+.level-pill--bad { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+/* 5. Insight: a single sentence of diagnosis */
+.insight {
+display: flex;
+gap: 0.75rem;
+align-items: flex-start;
+font-size: 0.875rem;
+line-height: 1.6;
+padding: 0.875rem 1.125rem;
+border-radius: 14px;
+border: 1px solid #e2e8f0;
+background: #f8fafc;
+color: #334155;
+}
+.insight strong { font-weight: 600; color: #0f172a; }
+.insight--good { background: #f0fdf4; border-color: #bbf7d0; }
+.insight--warn { background: #fffbeb; border-color: #fde68a; }
+.insight--bad { background: #fef2f2; border-color: #fecaca; }
+.insight .dot { margin-top: 0.45rem; }
+/* List rows: name on the left, value on the right */
+.data-row {
+display: flex;
+align-items: center;
+gap: 0.875rem;
+padding: 0.75rem 0;
+border-bottom: 1px solid #f1f5f9;
+}
+.data-row:last-child { border-bottom: 0; }
+.row-name {
+font-size: 0.875rem;
+font-weight: 500;
+color: #0f172a;
+min-width: 0;
+}
+.row-meta {
+font-size: 0.75rem;
+color: #64748b;
+margin-top: 0.125rem;
+}
+.row-value {
+font-family: var(--font-mono);
+font-size: 0.875rem;
+font-weight: 600;
+color: #0f172a;
+text-align: right;
+flex-shrink: 0;
+}
+/* Code identifiers, wherever they appear in prose */
+.ident {
+font-family: var(--font-mono);
+font-size: 0.875em;
+background: rgba(148, 163, 184, 0.16);
+padding: 0.1em 0.4em;
+border-radius: 5px;
+}
+/* Summary rows on the dashboard: each one links to the screen where
+that metric can be acted on. */
+.summary-row {
+display: flex;
+align-items: center;
+gap: 0.75rem;
+padding: 0.875rem 0.75rem;
+margin: 0 -0.75rem;
+border-bottom: 1px solid rgba(226, 232, 240, 0.6);
+border-radius: 10px;
+transition: background 0.15s ease;
+}
+.summary-row:last-child { border-bottom: 0; }
+.summary-row:hover { background: rgba(255, 255, 255, 0.55); }
+.summary-row-label {
+display: flex;
+align-items: center;
+gap: 0.375rem;
+min-width: 0;
+font-size: 1rem;
+font-weight: 500;
+color: #0f172a;
+}
+.summary-row-arrow {
+width: 0.875rem;
+height: 0.875rem;
+flex-shrink: 0;
+color: #64748b;
+opacity: 0;
+transform: translateX(-3px);
+transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.summary-row:hover .summary-row-arrow,
+.summary-row-label:focus-visible .summary-row-arrow {
+opacity: 1;
+transform: translateX(0);
+}
+/* ---- Navigation ------------------------------------------------- */
+.nav-link, .nav-group-btn {
+display: flex;
+align-items: center;
+gap: 0.75rem;
+width: 100%;
+padding: 0.5rem 0.75rem;
+border-radius: 10px;
+font-size: 0.875rem;
+font-weight: 500;
+color: #475569;
+text-align: left;
+background: none;
+border: 0;
+cursor: pointer;
+transition: background 0.15s ease, color 0.15s ease;
+}
+.nav-link + .nav-link, .nav-group, .nav-link + .nav-group { margin-top: 0.125rem; }
+.nav-link:hover, .nav-group-btn:hover { background: #f1f5f9; color: #0f172a; }
+.nav-link--active {
+background: #eff6ff;
+color: #1d4ed8;
+font-weight: 600;
+}
+.nav-link--active:hover { background: #eff6ff; color: #1d4ed8; }
+.nav-link--quiet { color: #64748b; }
+.nav-icon { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+.nav-chevron {
+width: 0.875rem;
+height: 0.875rem;
+margin-left: auto;
+flex-shrink: 0;
+color: #cbd5e1;
+transition: transform 0.2s ease;
+}
+/* The groups are native <details>, so the menu paints in its final
+state without waiting for any script (no jump on load). */
+.nav-group > summary { list-style: none; }
+.nav-group > summary::-webkit-details-marker { display: none; }
+.nav-group[open] > summary .nav-chevron { transform: rotate(90deg); }
+.nav-sublist {
+margin: 0.125rem 0 0.25rem 0;
+padding-left: 2.1rem;
+display: flex;
+flex-direction: column;
+}
+.nav-sublink {
+padding: 0.375rem 0.75rem;
+border-radius: 8px;
+font-size: 0.8125rem;
+color: #64748b;
+transition: background 0.15s ease, color 0.15s ease;
+}
+.nav-sublink:hover { background: #f1f5f9; color: #0f172a; }
+/* A small badge after the entries that ask for more from the reader */
+.nav-sublink:has(.nav-badge) { white-space: nowrap; }
+/* The sidebar keeps a fixed width: a seventh of a wide screen is too
+much, a seventh of a laptop too little for the longest entries. */
+@media (min-width: 1024px) {
+body div.lg\:grid.lg\:grid-cols-7 { grid-template-columns: 14rem repeat(6, minmax(0, 1fr)) !important; }
+}
+.nav-badge {
+display: inline-block; vertical-align: super; margin-left: 0.2rem;
+font-size: 0.4375rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1;
+color: #7c3aed; background: #f5f3ff; border-radius: 999px; padding: 0.15rem 0.3rem;
+}
+.nav-sublink--active .nav-badge { color: #6d28d9; background: #ede9fe; }
+.nav-sublink--active {
+color: #1d4ed8;
+font-weight: 600;
+background: #eff6ff;
+}
+.nav-sublink--active:hover { background: #eff6ff; color: #1d4ed8; }
+/* Contributor chip: initials, overlaid by a Gravatar when one exists.
+Chips overlap slightly, like a stack of faces. */
+.contributor-chip {
+position: relative;
+width: 34px;
+height: 34px;
+border-radius: 999px;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+font-size: 11px;
+font-weight: 600;
+color: white;
+flex-shrink: 0;
+overflow: hidden;
+border: 2px solid white;
+box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+.contributor-chip + .contributor-chip { margin-left: -10px; }
+.contributor-chip-img {
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+object-fit: cover;
+}
+/* Segmented control, used for language tabs and small view switches */
+.seg {
+display: inline-flex;
+align-items: center;
+gap: 2px;
+padding: 3px;
+background: rgba(226, 232, 240, 0.7);
+border-radius: 999px;
+}
+.seg-item {
+font-size: 0.8125rem;
+font-weight: 500;
+color: #475569;
+padding: 0.375rem 0.875rem;
+border-radius: 999px;
+white-space: nowrap;
+transition: background 0.15s ease, color 0.15s ease;
+}
+.seg-item:hover { color: #0f172a; background: rgba(255, 255, 255, 0.6); }
+.seg-item--active {
+background: white;
+color: #0f172a;
+font-weight: 600;
+box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.seg-item--active:hover { background: white; }
+/* Wrap only the report scope controls. Long folder names and mixed
+language projects must fit without overlapping the menu button. */
+.scope-switcher > div { max-width: 100%; min-width: 0; }
+.scope-switcher .seg { min-width: 0; flex-wrap: wrap; border-radius: 1.25rem; }
+.scope-switcher .seg-item { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.scope-switcher .seg-item span { white-space: nowrap; }
+@media (max-width: 1023px) {
+.scope-switcher { padding-left: 2.75rem; }
+.scope-switcher .seg-item { padding: .5rem .75rem; }
+}
+/* Section heading between two groups of cards */
+.section-title {
+font-size: 0.75rem;
+font-weight: 600;
+letter-spacing: 0.12em;
+text-transform: uppercase;
+color: #64748b;
+}
+/* Single tooltip bubble shared by the whole report: any element carrying
+data-tip (above it) or data-nav-tip (beside it) shows it on hover and
+on keyboard focus. It lives at the end of <body> and is placed by
+script: a bubble nested in the page would be clipped by the scrolling
+wrappers of the wide tables and by the sidebar. */
+.tip {
+position: fixed; top: 0; left: 0; z-index: 70; pointer-events: none;
+max-width: 280px;
+background: #1e293b; color: #f8fafc;
+font-size: 11px; font-weight: 400; line-height: 1.5;
+text-align: left; text-transform: none; letter-spacing: 0;
+padding: 8px 10px; border-radius: 8px;
+box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2);
+opacity: 0; visibility: hidden; transition: opacity 0.12s ease;
+}
+.tip.is-on { opacity: 1; visibility: visible; }
+.tip-arrow { position: absolute; width: 0; height: 0; border: 5px solid transparent; }
+.tip--top .tip-arrow { top: 100%; border-top-color: #1e293b; }
+.tip--bottom .tip-arrow { bottom: 100%; border-bottom-color: #1e293b; }
+.tip--right .tip-arrow { right: 100%; border-right-color: #1e293b; }
+[data-tip] { cursor: help; }
+[data-tip]:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 4px; }
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body>
+<!-- Mobile nav toggle -->
+<button id="nav-toggle" onclick="document.getElementById('nav-sidebar').classList.toggle('nav-open');document.getElementById('nav-backdrop').classList.toggle('hidden');"
+aria-label="Toggle navigation menu"
+class="lg:hidden fixed top-4 left-4 z-50 w-10 h-10 bg-white border border-slate-200 rounded-lg shadow flex items-center justify-center text-slate-600">
+<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+</svg>
+</button>
+<!-- Mobile nav backdrop -->
+<div id="nav-backdrop" class="hidden fixed inset-0 bg-black/30 z-30 lg:hidden"
+onclick="document.getElementById('nav-sidebar').classList.remove('nav-open');this.classList.add('hidden');"></div>
+<div class="lg:grid lg:grid-cols-7">
+<aside id="nav-sidebar"
+class="nav-sidebar hidden lg:flex self-start lg:sticky top-0 col-span-1 flex-col h-screen px-4 py-8 overflow-y-auto bg-white border-r rtl:border-r-0 rtl:border-l">
+<a href="https://github.com/ast-metrics/ast-metrics">
+<img src="images/logo-ast-metrics-small.png" alt="AST Metrics" class="h-auto mx-auto hover:opacity-70">
+</a>
+<div class="flex flex-col justify-between flex-1 mt-12">
+<a href="../../index.html?release=earlier" class="block mb-4 text-sm">← Gallery<br><strong>Composer 2.7.0</strong></a>
+<!-- Navigation. Grouped by the question the reader is asking,
+rather than by the metric family. The group holding the
+current page opens itself. -->
+<nav aria-label="Report sections">
+<a href="index.html"
+class="nav-link "
+data-nav-tip="The verdict and the scores at a glance. Start here."
+>
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h12A2.25 2.25 0 0 1 20.25 6v3H3.75V6ZM3.75 12h7.5v8.25H6A2.25 2.25 0 0 1 3.75 18v-6ZM14.25 12h6v6A2.25 2.25 0 0 1 18 20.25h-3.75V12Z" />
+</svg>
+<span>Overview</span>
+</a>
+<!-- What the code is made of -->
+<details class="nav-group" data-nav-group="code">
+<summary class="nav-group-btn">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25M6.75 17.25 1.5 12l5.25-5.25M14.25 3.75l-4.5 16.5" />
+</svg>
+<span>The code</span>
+<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+</summary>
+<div class="nav-sublist">
+<a href="explorer.html" class="nav-sublink " data-nav-tip="Every file, with its size, complexity and risk."
+>Files</a>
+<a href="classes.html" class="nav-sublink " data-nav-tip="Every class, with its metrics."
+>Classes</a>
+<a href="testquality.html" class="nav-sublink " data-nav-tip="How isolated and how traceable the tests are."
+>Tests</a>
+<a href="metrics.html" class="nav-sublink " data-nav-tip="Every metric with its definition. For the curious."
+>All metrics <span class="nav-badge">advanced</span></a>
+</div>
+</details>
+<!-- How the pieces fit together -->
+<details class="nav-group" data-nav-group="archi" open>
+<summary class="nav-group-btn">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" />
+</svg>
+<span>Architecture</span>
+<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+</summary>
+<div class="nav-sublist">
+<a href="architecture.html" class="nav-sublink " data-nav-tip="The components in layers, what runs against them, the way out."
+>Map</a>
+<a href="dependencies.html" class="nav-sublink " data-nav-tip="Who depends on whom, package by package."
+>Dependencies</a>
+<a href="communities.html" class="nav-sublink " data-nav-tip="The modules the code forms on its own, where they leak, what to cut first. Advanced."
+>Natural groups <span class="nav-badge">advanced</span></a>
+<a href="classification.html" class="nav-sublink nav-sublink--active" data-nav-tip="What each class does: controller, repository, value object."
+aria-current="page">Roles</a>
+</div>
+</details>
+<!-- What may bite -->
+<details class="nav-group" data-nav-group="health">
+<summary class="nav-group-btn">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+</svg>
+<span>Health</span>
+<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+</summary>
+<div class="nav-sublist">
+<a href="linters.html" class="nav-sublink " data-nav-tip="The rules the code breaks, and the ones it respects."
+>Rule violations</a>
+<a href="risks.html" class="nav-sublink " data-nav-tip="The files where complexity meets churn: where a change is most likely to hurt."
+>Observations</a>
+</div>
+</details>
+<a href="busfactor.html"
+class="nav-link "
+data-nav-tip="Who knows which part of the code, and what happens if they leave."
+>
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+</svg>
+<span>Team</span>
+</a>
+<a href="https://ast-metrics.dev/" class="nav-link nav-link--quiet">
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+</svg>
+<span>Help</span>
+</a>
+</nav>
+<script>
+// Reopen the groups the reader left open, and remember any
+// change. Runs synchronously, right after the menu markup,
+// so the state is settled before the first paint.
+(function () {
+var state = {};
+try { state = JSON.parse(localStorage.getItem('ast-nav-open') || '{}'); } catch (e) { }
+document.querySelectorAll('details[data-nav-group]').forEach(function (group) {
+var key = group.getAttribute('data-nav-group');
+if (state[key]) group.open = true;
+group.addEventListener('toggle', function () {
+state[key] = group.open;
+try { localStorage.setItem('ast-nav-open', JSON.stringify(state)); } catch (e) { /* private mode */ }
+});
+});
+})();
+</script>
+</div>
+<!-- Project links -->
+<div class="flex items-center gap-2 px-4 pt-4 border-t border-gray-100">
+<a aria-label="Visit Github repository of AST Metrics"
+href="https://github.com/ast-metrics/ast-metrics/"
+class="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors">
+<svg viewBox="0 0 24 24" aria-hidden="true" class="h-5 w-5 fill-current">
+<path fill-rule="evenodd" clip-rule="evenodd"
+d="M12 2C6.477 2 2 6.463 2 11.97c0 4.404 2.865 8.14 6.839 9.458.5.092.682-.216.682-.48 0-.236-.008-.864-.013-1.695-2.782.602-3.369-1.337-3.369-1.337-.454-1.151-1.11-1.458-1.11-1.458-.908-.618.069-.606.069-.606 1.003.07 1.531 1.027 1.531 1.027.892 1.524 2.341 1.084 2.91.828.092-.643.35-1.083.636-1.332-2.22-.251-4.555-1.107-4.555-4.927 0-1.088.39-1.979 1.029-2.675-.103-.252-.446-1.266.098-2.638 0 0 .84-.268 2.75 1.022A9.607 9.607 0 0 1 12 6.82c.85.004 1.705.114 2.504.336 1.909-1.29 2.747-1.022 2.747-1.022.546 1.372.202 2.386.1 2.638.64.696 1.028 1.587 1.028 2.675 0 3.83-2.339 4.673-4.566 4.92.359.307.678.915.678 1.846 0 1.332-.012 2.407-.012 2.734 0 .267.18.577.688.48 3.97-1.32 6.833-5.054 6.833-9.458C22 6.463 17.522 2 12 2Z">
+</path>
+</svg>
+</a>
+<a aria-label="Sponsor AST Metrics on GitHub"
+href="https://github.com/sponsors/Halleck45"
+class="flex items-center gap-1.5 p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-pink-600 transition-colors">
+<svg viewBox="0 0 16 16" aria-hidden="true" class="h-5 w-5 fill-current">
+<path d="M4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.565 20.565 0 0 0 8 13.393a20.561 20.561 0 0 0 3.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.749.749 0 0 1-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5ZM8 14.25l-.345.666a.752.752 0 0 0 .69 0L8 14.25Zm-.008-12.306C6.936 1.257 5.775.75 4.25.75 2.104.75 0 2.535 0 5.5c0 2.909 2.067 5.283 3.885 6.85a21.994 21.994 0 0 0 3.65 2.52l.028.014.008.004.001.001c.276.135.579.135.856 0l.001-.001.008-.004.028-.014a15.005 15.005 0 0 0 .459-.246 21.99 21.99 0 0 0 3.192-2.274C13.933 10.783 16 8.409 16 5.5c0-2.965-2.104-4.75-4.25-4.75-1.525 0-2.686.507-3.742 1.194Z" />
+</svg>
+<span class="text-sm">Sponsor</span>
+</a>
+</div>
+</aside>
+<!-- Tooltips: one bubble for the whole page, kept inside the viewport.
+Events are delegated, so tooltips also work on the rows the tables
+render at runtime. -->
+<script>
+(function () {
+'use strict';
+var SELECTOR = '[data-tip], [data-nav-tip]';
+var GAP = 9;   // distance between the anchor and the bubble, arrow included
+var EDGE = 8;  // minimum distance to the edges of the viewport
+var bubble, label, arrow, anchor;
+function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+function build() {
+bubble = document.createElement('div');
+bubble.id = 'report-tip';
+bubble.className = 'tip';
+bubble.setAttribute('role', 'tooltip');
+label = document.createElement('span');
+arrow = document.createElement('span');
+arrow.className = 'tip-arrow';
+bubble.appendChild(label);
+bubble.appendChild(arrow);
+document.body.appendChild(bubble);
+}
+function show(el) {
+var text = el.getAttribute('data-tip') || el.getAttribute('data-nav-tip');
+if (!text) return;
+if (!bubble) build();
+anchor = el;
+label.textContent = text;
+bubble.style.maxWidth = Math.min(280, window.innerWidth - 2 * EDGE) + 'px';
+bubble.classList.add('is-on');
+el.setAttribute('aria-describedby', bubble.id);
+place();
+}
+function place() {
+var r = anchor.getBoundingClientRect();
+var w = bubble.offsetWidth, h = bubble.offsetHeight;
+// sidebar entries get the bubble beside them, everything else above,
+// and below when there is no room above
+var side = anchor.hasAttribute('data-nav-tip') ? 'right'
+: (r.top - h - GAP >= EDGE ? 'top' : 'bottom');
+var left, top;
+if (side === 'right') {
+left = r.right + GAP;
+top = r.top + (r.height - h) / 2;
+} else {
+left = r.left + (r.width - w) / 2;
+top = side === 'top' ? r.top - h - GAP : r.bottom + GAP;
+}
+left = clamp(left, EDGE, Math.max(EDGE, window.innerWidth - w - EDGE));
+top = clamp(top, EDGE, Math.max(EDGE, window.innerHeight - h - EDGE));
+bubble.className = 'is-on tip tip--' + side;
+bubble.style.left = Math.round(left) + 'px';
+bubble.style.top = Math.round(top) + 'px';
+// the arrow keeps pointing at the anchor, wherever the bubble landed
+if (side === 'right') {
+arrow.style.left = '';
+arrow.style.top = Math.round(clamp(r.top + r.height / 2 - top, 10, h - 10) - 5) + 'px';
+} else {
+arrow.style.top = '';
+arrow.style.left = Math.round(clamp(r.left + r.width / 2 - left, 10, w - 10) - 5) + 'px';
+}
+}
+function hide() {
+if (!anchor) return;
+anchor.removeAttribute('aria-describedby');
+anchor = null;
+bubble.className = 'tip';
+}
+function anchorOf(event) {
+var el = event.target;
+return el && el.closest ? el.closest(SELECTOR) : null;
+}
+document.addEventListener('mouseover', function (event) {
+var el = anchorOf(event);
+if (el === anchor) return;
+hide();
+if (el) show(el);
+});
+document.addEventListener('mouseout', function (event) {
+if (anchor && anchorOf(event) === anchor && !anchor.contains(event.relatedTarget)) hide();
+});
+// on focus only for keyboard users: a click should not pop a bubble
+document.addEventListener('focusin', function (event) {
+var el = anchorOf(event);
+if (!el || !el.matches(':focus-visible')) return;
+hide();
+show(el);
+});
+document.addEventListener('focusout', hide);
+document.addEventListener('keydown', function (event) { if (event.key === 'Escape') hide(); });
+window.addEventListener('scroll', hide, true);
+window.addEventListener('resize', hide);
+})();
+</script>
+<main class="col-span-full lg:col-span-6">
+<div class="report-canvas py-8 px-6 md:px-8">
+<script src="data/data_All.js"></script>
+<style>
+:root {
+--bg-color: #f0f4f8; /* Softer, cooler gray */
+--text-primary: #1e293b; /* Slate 800 */
+--text-secondary: #64748b; /* Slate 500 */
+--border-color: #e2e8f0; /* Slate 200 */
+--accent-color: #3b82f6; /* Blue 500 */
+--card-bg: #ffffff;
+--card-hover-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+--card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+--font-family: 'Inter', 'Google Sans', 'Roboto', sans-serif; /* Prefer Inter if available */
+}
+body {
+background-color: #f8f9fa;
+color: var(--text-primary);
+font-family: var(--font-family);
+}
+.steps-container {
+display: grid;
+grid-template-columns: repeat(3, 1fr);
+gap: 2rem;
+position: relative;
+}
+.step-card {
+display: flex;
+flex-direction: column;
+align-items: center;
+text-align: center;
+padding: 1.5rem;
+background: #f8f9fa;
+border-radius: 16px;
+height: 100%;
+}
+.step-icon-wrapper {
+width: 64px;
+height: 64px;
+background: white;
+border-radius: 50%;
+display: flex;
+align-items: center;
+justify-content: center;
+margin-bottom: 1.5rem;
+box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+font-size: 1.5rem;
+}
+.step-title {
+font-family: 'Google Sans', sans-serif;
+font-size: 1.125rem;
+font-weight: 500;
+margin-bottom: 0.75rem;
+color: var(--text-primary);
+}
+.step-desc {
+font-size: 0.875rem;
+color: var(--text-secondary);
+line-height: 1.5;
+}
+/* Tooltip Styles */
+.category-card-html {
+position: relative;
+}
+.tooltip-text {
+visibility: hidden;
+width: 220px;
+background-color: #1e293b;
+color: #fff;
+text-align: center;
+border-radius: 6px;
+padding: 8px;
+position: absolute;
+z-index: 100;
+bottom: 105%;
+left: 50%;
+transform: translateX(-50%);
+opacity: 0;
+transition: opacity 0.1s;
+pointer-events: none;
+font-size: 0.75rem;
+font-weight: normal;
+box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+line-height: 1.4;
+}
+.tooltip-text::after {
+content: "";
+position: absolute;
+top: 100%;
+left: 50%;
+margin-left: -5px;
+border-width: 5px;
+border-style: solid;
+border-color: #1e293b transparent transparent transparent;
+}
+.category-card-html:hover .tooltip-text {
+visibility: visible;
+opacity: 1;
+}
+/* Hide card tooltip when hovering over a square */
+.category-card-html:hover .heatmap-square:hover ~ .tooltip-text,
+.category-card-html .heatmap-square:hover ~ .tooltip-text {
+visibility: hidden;
+opacity: 0;
+}
+.architecture-diagram-container {
+background: white;
+border: 1px solid var(--border-color);
+border-radius: 24px;
+overflow: hidden;
+min-height: 700px;
+height: auto; /* Allow growth */
+position: relative;
+}
+/* New Card Styles */
+.category-card-html {
+width: 100%;
+height: 100%;
+border: 1px solid #e2e8f0;
+border-radius: 6px;
+box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+padding: 8px;
+display: flex;
+flex-direction: column;
+overflow: hidden;
+transition: all 0.3s ease;
+font-family: 'Inter', sans-serif;
+}
+.narrow-card .card-title {
+writing-mode: vertical-rl;
+text-orientation: mixed;
+transform: rotate(180deg);
+white-space: nowrap;
+margin: 0 auto;
+text-align: center;
+}
+.narrow-card .card-count {
+display: none; /* Hide count on very narrow cards to save space */
+}
+.category-group:hover .category-card-html {
+border-color: #3b82f6;
+box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.1), 0 2px 4px -2px rgba(59, 130, 246, 0.1);
+}
+.card-header {
+display: flex;
+justify-content: space-between;
+align-items: flex-start;
+margin-bottom: 8px;
+}
+.card-title {
+font-weight: 700;
+font-size: 13px;
+color: #1e293b;
+line-height: 1.4;
+margin-right: 8px;
+word-break: break-word;
+}
+.card-count {
+font-size: 10px;
+color: #64748b;
+background: #f1f5f9;
+padding: 2px 6px;
+border-radius: 10px;
+white-space: nowrap;
+font-weight: 600;
+flex-shrink: 0;
+}
+.card-desc {
+font-size: 11px;
+color: #64748b;
+line-height: 1.5;
+display: -webkit-box;
+-webkit-line-clamp: 4; /* Limit to 4 lines */
+line-clamp: 4; /* Standard property */
+-webkit-box-orient: vertical;
+overflow: hidden;
+display: -webkit-box;
+-webkit-line-clamp: 4; /* Limit to 4 lines */
+line-clamp: 4; /* Standard property */
+-webkit-box-orient: vertical;
+overflow: hidden;
+text-overflow: ellipsis;
+}
+.heatmap-container {
+display: flex;
+flex-wrap: wrap;
+gap: 2px;
+margin-top: auto; /* Push to bottom */
+padding-top: 8px;
+max-height: 60px;
+overflow: hidden;
+}
+.heatmap-square {
+width: 8px;
+height: 8px;
+border-radius: 2px;
+transition: transform 0.1s;
+}
+.heatmap-square:hover {
+transform: scale(1.5);
+z-index: 10;
+border: 1px solid #333;
+}
+.family-container {
+position: relative;
+border: 2px solid; /* Color set inline */
+border-radius: 16px;
+padding: 20px;
+margin-bottom: 40px;
+background: rgba(255, 255, 255, 0.5);
+display: flex;
+flex-direction: column;
+gap: 16px;
+}
+.family-header {
+display: flex;
+flex-direction: column;
+gap: 4px;
+}
+.family-title {
+font-family: 'Google Sans Display', sans-serif;
+font-size: 1.5rem;
+font-weight: 500;
+margin: 0;
+}
+.family-description {
+font-size: 0.9rem;
+color: var(--text-secondary);
+margin: 0;
+max-width: 800px;
+}
+.family-content {
+display: flex;
+flex-wrap: wrap;
+gap: 16px;
+}
+.heatmap-controls {
+display: flex;
+gap: 8px;
+margin-right: 16px;
+border-right: 1px solid #e2e8f0;
+padding-right: 16px;
+}
+.heatmap-option {
+display: flex;
+align-items: center;
+gap: 6px;
+font-size: 13px;
+color: #475569;
+cursor: pointer;
+user-select: none;
+}
+.heatmap-option input {
+accent-color: #3b82f6;
+}
+.arrow-toggle {
+display: flex;
+align-items: center;
+gap: 8px;
+font-size: 14px;
+color: var(--text-secondary);
+cursor: pointer;
+margin-right: 10px;
+user-select: none;
+}
+.controls-container {
+top: 20px;
+right: 20px;
+z-index: 10;
+display: flex;
+gap: 10px;
+}
+.control-btn {
+background: white;
+border: 1px solid var(--border-color);
+border-radius: 8px;
+padding: 8px 12px;
+cursor: pointer;
+font-size: 14px;
+font-weight: 500;
+color: var(--text-secondary);
+transition: all 0.2s;
+box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+display: flex;
+align-items: center;
+gap: 4px;
+}
+.control-btn svg {
+display: inline-block;
+vertical-align: middle;
+}
+.control-btn:hover {
+background: #f8fafc;
+color: var(--accent-color);
+border-color: var(--accent-color);
+}
+.control-btn.active {
+background: var(--accent-color);
+color: white;
+border-color: var(--accent-color);
+}
+.layer-rect {
+stroke-width: 1;
+rx: 12;
+}
+.category-rect {
+fill: #f8fafc; /* Slate 50 */
+stroke: #e2e8f0;
+rx: 8;
+transition: all 0.2s ease;
+cursor: pointer;
+filter: drop-shadow(0 1px 2px rgba(0,0,0,0.05));
+}
+.category-rect:hover {
+fill: #ffffff;
+stroke: var(--accent-color);
+stroke-width: 2;
+filter: drop-shadow(0 4px 6px rgba(59, 130, 246, 0.15));
+}
+.category-text {
+font-family: 'Google Sans', sans-serif;
+font-weight: 500;
+fill: var(--text-primary);
+font-size: 13px;
+}
+.category-count {
+fill: var(--text-secondary);
+font-size: 11px;
+}
+.dependency-arrow {
+stroke: #c4c7c5;
+stroke-width: 1.5;
+fill: none;
+opacity: 0.6;
+transition: all 0.3s;
+}
+.dependency-arrow:hover {
+stroke: var(--accent-color);
+stroke-width: 2.5;
+opacity: 1;
+}
+/* List Styles */
+.family-card {
+background: white;
+border: 1px solid var(--border-color);
+border-radius: 16px;
+margin-bottom: 1.5rem;
+overflow: hidden;
+}
+.family-header {
+padding: 1.5rem;
+border-bottom: 1px solid var(--border-color);
+background: #f8f9fa;
+}
+.family-title {
+font-family: 'Google Sans', sans-serif;
+font-size: 1.25rem;
+font-weight: 500;
+color: var(--text-primary);
+margin: 0;
+display: flex;
+align-items: center;
+gap: 0.75rem;
+}
+.category-header {
+padding: 1rem 1.5rem;
+cursor: pointer;
+display: flex;
+align-items: center;
+justify-content: space-between;
+transition: background 0.2s;
+}
+.category-header:hover {
+background: #f1f3f4;
+}
+.component-item {
+padding: 0.75rem 1.5rem 0.75rem 3rem;
+border-top: 1px solid var(--border-color);
+display: flex;
+align-items: center;
+justify-content: space-between;
+}
+.component-name {
+font-family: 'Roboto Mono', monospace;
+font-size: 0.875rem;
+color: var(--text-primary);
+font-weight: 500;
+}
+.component-file {
+font-size: 0.75rem;
+color: var(--text-secondary);
+margin-left: 1rem;
+}
+/* Modal */
+.modal-overlay {
+background: rgba(0, 0, 0, 0.4);
+backdrop-filter: blur(2px);
+}
+.modal-container {
+border-radius: 24px;
+box-shadow: 0 24px 48px rgba(0,0,0,0.18);
+border: none;
+}
+.modal-header {
+border-bottom: 1px solid var(--border-color);
+padding: 1.5rem 2rem;
+}
+.modal-title {
+font-family: 'Google Sans', sans-serif;
+}
+/* Utilities */
+.animate-fade-in-up {
+animation: fadeInUp 0.6s cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes fadeInUp {
+from { opacity: 0; transform: translateY(20px); }
+to { opacity: 1; transform: translateY(0); }
+}
+/* View switcher: a segmented control whose active state the JS toggles */
+.architecture-tab {
+background: none;
+border: none;
+cursor: pointer;
+font-family: inherit;
+}
+.architecture-tab.active {
+background: white;
+color: #0f172a;
+font-weight: 600;
+box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+/* Overview Diagram */
+.overview-legend {
+font-family: var(--font-family);
+}
+</style>
+<div class="container-fluid px-4 py-3">
+<div class="page-hero animate-fade-in-up">
+<p class="page-kicker mb-3">Architecture &middot; roles inferred from the code</p>
+<h1 class="verdict-title">No role could be inferred here.</h1>
+<p class="verdict-lead mt-4">
+This view needs a classifier model for the language being analyzed, and none is available yet.
+Contributions are welcome: adding a model is enough to light this page up.
+<a href="https://github.com/ast-metrics/ast-metrics/" class="text-blue-600 hover:underline font-medium">See the project on GitHub</a>.
+</p>
+</div>
+</div>
+<script>
+function toggleCategory(header) {
+const content = header.nextElementSibling;
+const icon = header.querySelector('.expand-icon');
+const isExpanded = content.style.display === 'block';
+if (isExpanded) {
+content.style.display = 'none';
+icon.style.transform = 'rotate(0deg)';
+header.classList.remove('expanded');
+} else {
+content.style.display = 'block';
+icon.style.transform = 'rotate(180deg)';
+header.classList.add('expanded');
+}
+}
+// Heatmap State
+let currentMode = 'loc'; // Default to LOC as requested
+function toggleArrows() {
+const showAll = document.getElementById('showArrows').checked;
+const arrows = document.querySelectorAll('.dependency-arrow');
+arrows.forEach(arrow => {
+if (showAll) {
+arrow.style.opacity = arrow.dataset.baseOpacity || 0.5;
+arrow.style.display = 'block';
+} else {
+arrow.style.opacity = 0;
+// We keep display block so hover still works if we hover the path? 
+// But if opacity is 0, it might be hard to hover.
+// The user wants "hover only".
+// D3 hover logic handles opacity change on mouseover.
+// But if it's 0, mouseover might not trigger if pointer-events is none?
+// Let's set opacity 0 but keep pointer events?
+// Actually, if opacity is 0, we want it hidden.
+// But we want it to appear when we hover the *category*.
+// The current D3 logic only highlights the arrow when hovering the *arrow*.
+// We need to update D3 to highlight arrows when hovering categories.
+}
+});
+// Update global state for D3 rendering/interactions
+window.showAllArrows = showAll;
+}
+function exportToPNG() {
+const container = document.getElementById('mainArchitectureDiagram');
+if (!container) {
+alert('Diagram not found');
+return;
+}
+// Check if html2canvas is available
+if (typeof html2canvas === 'undefined') {
+alert('Export library not loaded. Please refresh the page and try again.');
+return;
+}
+// Show loading indicator
+const originalCursor = document.body.style.cursor;
+document.body.style.cursor = 'wait';
+html2canvas(container, {
+backgroundColor: '#ffffff',
+scale: 2, // Higher quality
+logging: false,
+useCORS: true,
+allowTaint: false,
+width: container.scrollWidth,
+height: container.scrollHeight
+}).then(function(canvas) {
+canvas.toBlob(function(blob) {
+if (!blob) {
+alert('Error generating PNG file');
+document.body.style.cursor = originalCursor;
+return;
+}
+const url = URL.createObjectURL(blob);
+const link = document.createElement('a');
+link.download = 'architecture-diagram.png';
+link.href = url;
+link.click();
+URL.revokeObjectURL(url);
+document.body.style.cursor = originalCursor;
+}, 'image/png');
+}).catch(function(error) {
+console.error('Error exporting to PNG:', error);
+alert('Error exporting diagram: ' + error.message);
+document.body.style.cursor = originalCursor;
+});
+}
+function exportToPDF() {
+const container = document.getElementById('mainArchitectureDiagram');
+if (!container) {
+alert('Diagram not found');
+return;
+}
+// Check if html2canvas is available
+if (typeof html2canvas === 'undefined') {
+alert('Export library not loaded. Please refresh the page and try again.');
+return;
+}
+// Check if jsPDF is available, if not load it
+if (typeof window.jspdf === 'undefined') {
+const script = document.createElement('script');
+script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+script.onload = function() {
+performPDFExport();
+};
+script.onerror = function() {
+alert('Failed to load PDF library. Please check your internet connection.');
+};
+document.head.appendChild(script);
+} else {
+performPDFExport();
+}
+function performPDFExport() {
+// Show loading indicator
+const originalCursor = document.body.style.cursor;
+document.body.style.cursor = 'wait';
+html2canvas(container, {
+backgroundColor: '#ffffff',
+scale: 2, // Higher quality
+logging: false,
+useCORS: true,
+allowTaint: false,
+width: container.scrollWidth,
+height: container.scrollHeight
+}).then(function(canvas) {
+const imgData = canvas.toDataURL('image/png');
+const { jsPDF } = window.jspdf;
+// Calculate dimensions in mm for PDF (A4 landscape or custom)
+const mmPerPx = 0.264583; // 1px = 0.264583mm at 96dpi
+const widthMm = canvas.width * mmPerPx;
+const heightMm = canvas.height * mmPerPx;
+// Use A4 landscape if diagram fits, otherwise use custom size
+const a4Landscape = [297, 210]; // A4 landscape in mm
+let pdfWidth, pdfHeight;
+if (widthMm <= a4Landscape[0] && heightMm <= a4Landscape[1]) {
+pdfWidth = a4Landscape[0];
+pdfHeight = a4Landscape[1];
+} else {
+// Scale to fit A4 while maintaining aspect ratio
+const scale = Math.min(a4Landscape[0] / widthMm, a4Landscape[1] / heightMm);
+pdfWidth = widthMm * scale;
+pdfHeight = heightMm * scale;
+}
+const pdf = new jsPDF({
+orientation: pdfWidth > pdfHeight ? 'landscape' : 'portrait',
+unit: 'mm',
+format: [pdfWidth, pdfHeight]
+});
+pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+pdf.save('architecture-diagram.pdf');
+document.body.style.cursor = originalCursor;
+}).catch(function(error) {
+console.error('Error exporting to PDF:', error);
+alert('Error exporting diagram: ' + error.message);
+document.body.style.cursor = originalCursor;
+});
+}
+}
+function scrollToCategory(familyKey, categoryLabel) {
+// 1. Scroll to family
+const familyElement = document.getElementById('family-details-' + familyKey);
+if (!familyElement) return;
+familyElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// 2. Find category header
+// We need to find the header that corresponds to this label. 
+// The label in the diagram is "Category:Subcategory:Label" or similar.
+// The DOM structure has headers with onclick="toggleCategory(this)".
+// We can try to match the text content or add data attributes.
+// Let's assume we can find it by text content for now, or better, let's add IDs to category headers in the loop above.
+// Wait for scroll to finish slightly
+setTimeout(() => {
+// Find all headers in this family
+const headers = familyElement.querySelectorAll('.category-header');
+for (const header of headers) {
+const title = header.querySelector('.category-title').textContent.trim();
+// Simple fuzzy match or check if title contains parts of the label
+// Ideally we should have put data-label on the header.
+// Let's assume the user will click and we can match roughly.
+// For now, let's just highlight the family as a fallback if we can't find the exact category easily without modifying the template loop to add IDs.
+// Actually, I can modify the template loop in a separate edit if needed, but let's try to match the text.
+// Better approach: Just expand all in the family? No, that's too much.
+// Let's just highlight the family for now, as adding IDs requires re-rendering the template part which I didn't touch yet.
+// Wait, I can modify the template loop in this same tool call? Yes.
+// Let's assume I will add data-label to the category header in a separate chunk or this one.
+// I'll add data-label in the HTML loop.
+if (header.dataset.label === categoryLabel) {
+if (header.nextElementSibling.style.display !== 'block') {
+toggleCategory(header);
+}
+header.scrollIntoView({ behavior: 'smooth', block: 'center' });
+header.style.background = '#e0f2fe'; // Light blue highlight
+setTimeout(() => { header.style.background = ''; }, 2000);
+break;
+}
+}
+}, 500);
+}
+// Store architecture data globally
+const architectureDataStr = '\u007B\u007D';
+let architectureData = [];
+try {
+architectureData = JSON.parse(architectureDataStr);
+} catch (e) {
+console.error('Failed to parse architecture data:', e);
+}
+// Store dependencies data (using filtered predictions to exclude test files)
+const dependenciesDataStr = '\u005B\u005D';
+let dependenciesData = [];
+try {
+dependenciesData = JSON.parse(dependenciesDataStr);
+} catch (e) {
+console.error('Failed to parse dependencies data:', e);
+}
+// Create a map of test files for quick lookup
+const testFiles = new Set([
+]);
+// Store files data with metrics (Generated directly in template to ensure data availability)
+const filesData = [
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Advisory/Auditor\u002Ephp",
+"filename": "Auditor\u002Ephp",
+"classes": [
+{
+"complexity": 66,
+"loc": 356,
+"loc_alt": 356,
+"lloc": 131,
+"name": "Composer\u005CAdvisory\u005CAuditor",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Advisory/IgnoredSecurityAdvisory\u002Ephp",
+"filename": "IgnoredSecurityAdvisory\u002Ephp",
+"classes": [
+{
+"complexity": 3,
+"loc": 33,
+"loc_alt": 33,
+"lloc": 6,
+"name": "Composer\u005CAdvisory\u005CIgnoredSecurityAdvisory",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Advisory/PartialSecurityAdvisory\u002Ephp",
+"filename": "PartialSecurityAdvisory\u002Ephp",
+"classes": [
+{
+"complexity": 4,
+"loc": 53,
+"loc_alt": 53,
+"lloc": 10,
+"name": "Composer\u005CAdvisory\u005CPartialSecurityAdvisory",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Advisory/SecurityAdvisory\u002Ephp",
+"filename": "SecurityAdvisory\u002Ephp",
+"classes": [
+{
+"complexity": 3,
+"loc": 84,
+"loc_alt": 84,
+"lloc": 11,
+"name": "Composer\u005CAdvisory\u005CSecurityAdvisory",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Autoload/AutoloadGenerator\u002Ephp",
+"filename": "AutoloadGenerator\u002Ephp",
+"classes": [
+{
+"complexity": 197,
+"loc": 1348,
+"loc_alt": 1348,
+"lloc": 464,
+"name": "Composer\u005CAutoload\u005CAutoloadGenerator",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Autoload/ClassLoader\u002Ephp",
+"filename": "ClassLoader\u002Ephp",
+"classes": [
+{
+"complexity": 71,
+"loc": 537,
+"loc_alt": 537,
+"lloc": 121,
+"name": "Composer\u005CAutoload\u005CClassLoader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Autoload/ClassMapGenerator\u002Ephp",
+"filename": "ClassMapGenerator\u002Ephp",
+"classes": [
+{
+"complexity": 7,
+"loc": 67,
+"loc_alt": 67,
+"lloc": 19,
+"name": "Composer\u005CAutoload\u005CClassMapGenerator",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Cache\u002Ephp",
+"filename": "Cache\u002Ephp",
+"classes": [
+{
+"complexity": 65,
+"loc": 363,
+"loc_alt": 363,
+"lloc": 119,
+"name": "Composer\u005CCache",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/AboutCommand\u002Ephp",
+"filename": "AboutCommand\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 30,
+"loc_alt": 30,
+"lloc": 4,
+"name": "Composer\u005CCommand\u005CAboutCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/ArchiveCommand\u002Ephp",
+"filename": "ArchiveCommand\u002Ephp",
+"classes": [
+{
+"complexity": 21,
+"loc": 169,
+"loc_alt": 169,
+"lloc": 72,
+"name": "Composer\u005CCommand\u005CArchiveCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/AuditCommand\u002Ephp",
+"filename": "AuditCommand\u002Ephp",
+"classes": [
+{
+"complexity": 8,
+"loc": 70,
+"loc_alt": 70,
+"lloc": 22,
+"name": "Composer\u005CCommand\u005CAuditCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/BaseCommand\u002Ephp",
+"filename": "BaseCommand\u002Ephp",
+"classes": [
+{
+"complexity": 84,
+"loc": 402,
+"loc_alt": 402,
+"lloc": 132,
+"name": "Composer\u005CCommand\u005CBaseCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/BaseDependencyCommand\u002Ephp",
+"filename": "BaseDependencyCommand\u002Ephp",
+"classes": [
+{
+"complexity": 47,
+"loc": 238,
+"loc_alt": 238,
+"lloc": 109,
+"name": "Composer\u005CCommand\u005CBaseDependencyCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/BumpCommand\u002Ephp",
+"filename": "BumpCommand\u002Ephp",
+"classes": [
+{
+"complexity": 43,
+"loc": 213,
+"loc_alt": 213,
+"lloc": 95,
+"name": "Composer\u005CCommand\u005CBumpCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/CheckPlatformReqsCommand\u002Ephp",
+"filename": "CheckPlatformReqsCommand\u002Ephp",
+"classes": [
+{
+"complexity": 34,
+"loc": 190,
+"loc_alt": 190,
+"lloc": 65,
+"name": "Composer\u005CCommand\u005CCheckPlatformReqsCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/ClearCacheCommand\u002Ephp",
+"filename": "ClearCacheCommand\u002Ephp",
+"classes": [
+{
+"complexity": 12,
+"loc": 78,
+"loc_alt": 78,
+"lloc": 30,
+"name": "Composer\u005CCommand\u005CClearCacheCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/CompletionTrait\u002Ephp",
+"filename": "CompletionTrait\u002Ephp",
+"classes": [
+{
+"complexity": 25,
+"loc": 184,
+"loc_alt": 184,
+"lloc": 75,
+"name": "Composer\u005CCommand\u005CCompletionTrait",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/ConfigCommand\u002Ephp",
+"filename": "ConfigCommand\u002Ephp",
+"classes": [
+{
+"complexity": 183,
+"loc": 1083,
+"loc_alt": 1083,
+"lloc": 388,
+"name": "Composer\u005CCommand\u005CConfigCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/CreateProjectCommand\u002Ephp",
+"filename": "CreateProjectCommand\u002Ephp",
+"classes": [
+{
+"complexity": 75,
+"loc": 430,
+"loc_alt": 430,
+"lloc": 169,
+"name": "Composer\u005CCommand\u005CCreateProjectCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/DependsCommand\u002Ephp",
+"filename": "DependsCommand\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 36,
+"loc_alt": 36,
+"lloc": 2,
+"name": "Composer\u005CCommand\u005CDependsCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/DiagnoseCommand\u002Ephp",
+"filename": "DiagnoseCommand\u002Ephp",
+"classes": [
+{
+"complexity": 165,
+"loc": 788,
+"loc_alt": 788,
+"lloc": 374,
+"name": "Composer\u005CCommand\u005CDiagnoseCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/DumpAutoloadCommand\u002Ephp",
+"filename": "DumpAutoloadCommand\u002Ephp",
+"classes": [
+{
+"complexity": 19,
+"loc": 106,
+"loc_alt": 106,
+"lloc": 42,
+"name": "Composer\u005CCommand\u005CDumpAutoloadCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/ExecCommand\u002Ephp",
+"filename": "ExecCommand\u002Ephp",
+"classes": [
+{
+"complexity": 18,
+"loc": 131,
+"loc_alt": 131,
+"lloc": 42,
+"name": "Composer\u005CCommand\u005CExecCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/FundCommand\u002Ephp",
+"filename": "FundCommand\u002Ephp",
+"classes": [
+{
+"complexity": 28,
+"loc": 121,
+"loc_alt": 121,
+"lloc": 54,
+"name": "Composer\u005CCommand\u005CFundCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/GlobalCommand\u002Ephp",
+"filename": "GlobalCommand\u002Ephp",
+"classes": [
+{
+"complexity": 20,
+"loc": 136,
+"loc_alt": 136,
+"lloc": 46,
+"name": "Composer\u005CCommand\u005CGlobalCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/HomeCommand\u002Ephp",
+"filename": "HomeCommand\u002Ephp",
+"classes": [
+{
+"complexity": 23,
+"loc": 139,
+"loc_alt": 139,
+"lloc": 50,
+"name": "Composer\u005CCommand\u005CHomeCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/InitCommand\u002Ephp",
+"filename": "InitCommand\u002Ephp",
+"classes": [
+{
+"complexity": 105,
+"loc": 599,
+"loc_alt": 599,
+"lloc": 247,
+"name": "Composer\u005CCommand\u005CInitCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/InstallCommand\u002Ephp",
+"filename": "InstallCommand\u002Ephp",
+"classes": [
+{
+"complexity": 13,
+"loc": 119,
+"loc_alt": 119,
+"lloc": 30,
+"name": "Composer\u005CCommand\u005CInstallCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/LicensesCommand\u002Ephp",
+"filename": "LicensesCommand\u002Ephp",
+"classes": [
+{
+"complexity": 19,
+"loc": 122,
+"loc_alt": 122,
+"lloc": 51,
+"name": "Composer\u005CCommand\u005CLicensesCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/OutdatedCommand\u002Ephp",
+"filename": "OutdatedCommand\u002Ephp",
+"classes": [
+{
+"complexity": 14,
+"loc": 100,
+"loc_alt": 100,
+"lloc": 30,
+"name": "Composer\u005CCommand\u005COutdatedCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/PackageDiscoveryTrait\u002Ephp",
+"filename": "PackageDiscoveryTrait\u002Ephp",
+"classes": [
+{
+"complexity": 77,
+"loc": 424,
+"loc_alt": 424,
+"lloc": 173,
+"name": "Composer\u005CCommand\u005CPackageDiscoveryTrait",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/ProhibitsCommand\u002Ephp",
+"filename": "ProhibitsCommand\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 37,
+"loc_alt": 37,
+"lloc": 2,
+"name": "Composer\u005CCommand\u005CProhibitsCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/ReinstallCommand\u002Ephp",
+"filename": "ReinstallCommand\u002Ephp",
+"classes": [
+{
+"complexity": 21,
+"loc": 150,
+"loc_alt": 150,
+"lloc": 65,
+"name": "Composer\u005CCommand\u005CReinstallCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/RemoveCommand\u002Ephp",
+"filename": "RemoveCommand\u002Ephp",
+"classes": [
+{
+"complexity": 60,
+"loc": 283,
+"loc_alt": 283,
+"lloc": 126,
+"name": "Composer\u005CCommand\u005CRemoveCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/RequireCommand\u002Ephp",
+"filename": "RequireCommand\u002Ephp",
+"classes": [
+{
+"complexity": 111,
+"loc": 597,
+"loc_alt": 597,
+"lloc": 253,
+"name": "Composer\u005CCommand\u005CRequireCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/RunScriptCommand\u002Ephp",
+"filename": "RunScriptCommand\u002Ephp",
+"classes": [
+{
+"complexity": 24,
+"loc": 161,
+"loc_alt": 161,
+"lloc": 56,
+"name": "Composer\u005CCommand\u005CRunScriptCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/ScriptAliasCommand\u002Ephp",
+"filename": "ScriptAliasCommand\u002Ephp",
+"classes": [
+{
+"complexity": 7,
+"loc": 66,
+"loc_alt": 66,
+"lloc": 14,
+"name": "Composer\u005CCommand\u005CScriptAliasCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/SearchCommand\u002Ephp",
+"filename": "SearchCommand\u002Ephp",
+"classes": [
+{
+"complexity": 16,
+"loc": 97,
+"loc_alt": 97,
+"lloc": 45,
+"name": "Composer\u005CCommand\u005CSearchCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/SelfUpdateCommand\u002Ephp",
+"filename": "SelfUpdateCommand\u002Ephp",
+"classes": [
+{
+"complexity": 100,
+"loc": 609,
+"loc_alt": 609,
+"lloc": 248,
+"name": "Composer\u005CCommand\u005CSelfUpdateCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/ShowCommand\u002Ephp",
+"filename": "ShowCommand\u002Ephp",
+"classes": [
+{
+"complexity": 364,
+"loc": 1479,
+"loc_alt": 1479,
+"lloc": 696,
+"name": "Composer\u005CCommand\u005CShowCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/StatusCommand\u002Ephp",
+"filename": "StatusCommand\u002Ephp",
+"classes": [
+{
+"complexity": 40,
+"loc": 189,
+"loc_alt": 189,
+"lloc": 79,
+"name": "Composer\u005CCommand\u005CStatusCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/SuggestsCommand\u002Ephp",
+"filename": "SuggestsCommand\u002Ephp",
+"classes": [
+{
+"complexity": 11,
+"loc": 80,
+"loc_alt": 80,
+"lloc": 27,
+"name": "Composer\u005CCommand\u005CSuggestsCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/UpdateCommand\u002Ephp",
+"filename": "UpdateCommand\u002Ephp",
+"classes": [
+{
+"complexity": 37,
+"loc": 283,
+"loc_alt": 283,
+"lloc": 102,
+"name": "Composer\u005CCommand\u005CUpdateCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Command/ValidateCommand\u002Ephp",
+"filename": "ValidateCommand\u002Ephp",
+"classes": [
+{
+"complexity": 39,
+"loc": 189,
+"loc_alt": 189,
+"lloc": 85,
+"name": "Composer\u005CCommand\u005CValidateCommand",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Compiler\u002Ephp",
+"filename": "Compiler\u002Ephp",
+"classes": [
+{
+"complexity": 31,
+"loc": 293,
+"loc_alt": 293,
+"lloc": 101,
+"name": "Composer\u005CCompiler",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Composer\u002Ephp",
+"filename": "Composer\u002Ephp",
+"classes": [
+{
+"complexity": 14,
+"loc": 133,
+"loc_alt": 133,
+"lloc": 15,
+"name": "Composer\u005CComposer",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Config/ConfigSourceInterface\u002Ephp",
+"filename": "ConfigSourceInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Config/JsonConfigSource\u002Ephp",
+"filename": "JsonConfigSource\u002Ephp",
+"classes": [
+{
+"complexity": 54,
+"loc": 272,
+"loc_alt": 272,
+"lloc": 107,
+"name": "Composer\u005CConfig\u005CJsonConfigSource",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Config\u002Ephp",
+"filename": "Config\u002Ephp",
+"classes": [
+{
+"complexity": 139,
+"loc": 622,
+"loc_alt": 622,
+"lloc": 193,
+"name": "Composer\u005CConfig",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Console/Application\u002Ephp",
+"filename": "Application\u002Ephp",
+"classes": [
+{
+"complexity": 167,
+"loc": 630,
+"loc_alt": 630,
+"lloc": 237,
+"name": "Composer\u005CConsole\u005CApplication",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Console/GithubActionError\u002Ephp",
+"filename": "GithubActionError\u002Ephp",
+"classes": [
+{
+"complexity": 9,
+"loc": 51,
+"loc_alt": 51,
+"lloc": 20,
+"name": "Composer\u005CConsole\u005CGithubActionError",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Console/HtmlOutputFormatter\u002Ephp",
+"filename": "HtmlOutputFormatter\u002Ephp",
+"classes": [
+{
+"complexity": 10,
+"loc": 82,
+"loc_alt": 82,
+"lloc": 20,
+"name": "Composer\u005CConsole\u005CHtmlOutputFormatter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Console/Input/InputArgument\u002Ephp",
+"filename": "InputArgument\u002Ephp",
+"classes": [
+{
+"complexity": 5,
+"loc": 39,
+"loc_alt": 39,
+"lloc": 7,
+"name": "Composer\u005CConsole\u005CInput\u005CInputArgument",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Console/Input/InputOption\u002Ephp",
+"filename": "InputOption\u002Ephp",
+"classes": [
+{
+"complexity": 7,
+"loc": 42,
+"loc_alt": 42,
+"lloc": 9,
+"name": "Composer\u005CConsole\u005CInput\u005CInputOption",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Decisions\u002Ephp",
+"filename": "Decisions\u002Ephp",
+"classes": [
+{
+"complexity": 47,
+"loc": 213,
+"loc_alt": 213,
+"lloc": 56,
+"name": "Composer\u005CDependencyResolver\u005CDecisions",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/DefaultPolicy\u002Ephp",
+"filename": "DefaultPolicy\u002Ephp",
+"classes": [
+{
+"complexity": 52,
+"loc": 262,
+"loc_alt": 262,
+"lloc": 101,
+"name": "Composer\u005CDependencyResolver\u005CDefaultPolicy",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/GenericRule\u002Ephp",
+"filename": "GenericRule\u002Ephp",
+"classes": [
+{
+"complexity": 9,
+"loc": 73,
+"loc_alt": 73,
+"lloc": 15,
+"name": "Composer\u005CDependencyResolver\u005CGenericRule",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/LocalRepoTransaction\u002Ephp",
+"filename": "LocalRepoTransaction\u002Ephp",
+"classes": [
+{
+"complexity": 1,
+"loc": 10,
+"loc_alt": 10,
+"lloc": 1,
+"name": "Composer\u005CDependencyResolver\u005CLocalRepoTransaction",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/LockTransaction\u002Ephp",
+"filename": "LockTransaction\u002Ephp",
+"classes": [
+{
+"complexity": 30,
+"loc": 140,
+"loc_alt": 140,
+"lloc": 47,
+"name": "Composer\u005CDependencyResolver\u005CLockTransaction",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/MultiConflictRule\u002Ephp",
+"filename": "MultiConflictRule\u002Ephp",
+"classes": [
+{
+"complexity": 12,
+"loc": 91,
+"loc_alt": 91,
+"lloc": 20,
+"name": "Composer\u005CDependencyResolver\u005CMultiConflictRule",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Operation/InstallOperation\u002Ephp",
+"filename": "InstallOperation\u002Ephp",
+"classes": [
+{
+"complexity": 5,
+"loc": 35,
+"loc_alt": 35,
+"lloc": 4,
+"name": "Composer\u005CDependencyResolver\u005COperation\u005CInstallOperation",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Operation/MarkAliasInstalledOperation\u002Ephp",
+"filename": "MarkAliasInstalledOperation\u002Ephp",
+"classes": [
+{
+"complexity": 3,
+"loc": 30,
+"loc_alt": 30,
+"lloc": 3,
+"name": "Composer\u005CDependencyResolver\u005COperation\u005CMarkAliasInstalledOperation",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Operation/MarkAliasUninstalledOperation\u002Ephp",
+"filename": "MarkAliasUninstalledOperation\u002Ephp",
+"classes": [
+{
+"complexity": 3,
+"loc": 30,
+"loc_alt": 30,
+"lloc": 3,
+"name": "Composer\u005CDependencyResolver\u005COperation\u005CMarkAliasUninstalledOperation",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Operation/OperationInterface\u002Ephp",
+"filename": "OperationInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Operation/SolverOperation\u002Ephp",
+"filename": "SolverOperation\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 23,
+"loc_alt": 23,
+"lloc": 2,
+"name": "Composer\u005CDependencyResolver\u005COperation\u005CSolverOperation",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Operation/UninstallOperation\u002Ephp",
+"filename": "UninstallOperation\u002Ephp",
+"classes": [
+{
+"complexity": 4,
+"loc": 35,
+"loc_alt": 35,
+"lloc": 4,
+"name": "Composer\u005CDependencyResolver\u005COperation\u005CUninstallOperation",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Operation/UpdateOperation\u002Ephp",
+"filename": "UpdateOperation\u002Ephp",
+"classes": [
+{
+"complexity": 10,
+"loc": 66,
+"loc_alt": 66,
+"lloc": 15,
+"name": "Composer\u005CDependencyResolver\u005COperation\u005CUpdateOperation",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/PolicyInterface\u002Ephp",
+"filename": "PolicyInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Pool\u002Ephp",
+"filename": "Pool\u002Ephp",
+"classes": [
+{
+"complexity": 47,
+"loc": 239,
+"loc_alt": 239,
+"lloc": 67,
+"name": "Composer\u005CDependencyResolver\u005CPool",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/PoolBuilder\u002Ephp",
+"filename": "PoolBuilder\u002Ephp",
+"classes": [
+{
+"complexity": 131,
+"loc": 713,
+"loc_alt": 713,
+"lloc": 253,
+"name": "Composer\u005CDependencyResolver\u005CPoolBuilder",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/PoolOptimizer\u002Ephp",
+"filename": "PoolOptimizer\u002Ephp",
+"classes": [
+{
+"complexity": 86,
+"loc": 447,
+"loc_alt": 447,
+"lloc": 162,
+"name": "Composer\u005CDependencyResolver\u005CPoolOptimizer",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Problem\u002Ephp",
+"filename": "Problem\u002Ephp",
+"classes": [
+{
+"complexity": 126,
+"loc": 542,
+"loc_alt": 542,
+"lloc": 232,
+"name": "Composer\u005CDependencyResolver\u005CProblem",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Request\u002Ephp",
+"filename": "Request\u002Ephp",
+"classes": [
+{
+"complexity": 30,
+"loc": 233,
+"loc_alt": 233,
+"lloc": 37,
+"name": "Composer\u005CDependencyResolver\u005CRequest",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Rule\u002Ephp",
+"filename": "Rule\u002Ephp",
+"classes": [
+{
+"complexity": 86,
+"loc": 435,
+"loc_alt": 435,
+"lloc": 171,
+"name": "Composer\u005CDependencyResolver\u005CRule",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Rule\u0032Literals\u002Ephp",
+"filename": "Rule\u0032Literals\u002Ephp",
+"classes": [
+{
+"complexity": 14,
+"loc": 99,
+"loc_alt": 99,
+"lloc": 26,
+"name": "Composer\u005CDependencyResolver\u005CRule\u0032Literals",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/RuleSet\u002Ephp",
+"filename": "RuleSet\u002Ephp",
+"classes": [
+{
+"complexity": 30,
+"loc": 172,
+"loc_alt": 172,
+"lloc": 52,
+"name": "Composer\u005CDependencyResolver\u005CRuleSet",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/RuleSetGenerator\u002Ephp",
+"filename": "RuleSetGenerator\u002Ephp",
+"classes": [
+{
+"complexity": 51,
+"loc": 303,
+"loc_alt": 303,
+"lloc": 97,
+"name": "Composer\u005CDependencyResolver\u005CRuleSetGenerator",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/RuleSetIterator\u002Ephp",
+"filename": "RuleSetIterator\u002Ephp",
+"classes": [
+{
+"complexity": 12,
+"loc": 87,
+"loc_alt": 87,
+"lloc": 27,
+"name": "Composer\u005CDependencyResolver\u005CRuleSetIterator",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/RuleWatchChain\u002Ephp",
+"filename": "RuleWatchChain\u002Ephp",
+"classes": [
+{
+"complexity": 3,
+"loc": 28,
+"loc_alt": 28,
+"lloc": 5,
+"name": "Composer\u005CDependencyResolver\u005CRuleWatchChain",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/RuleWatchGraph\u002Ephp",
+"filename": "RuleWatchGraph\u002Ephp",
+"classes": [
+{
+"complexity": 23,
+"loc": 143,
+"loc_alt": 143,
+"lloc": 43,
+"name": "Composer\u005CDependencyResolver\u005CRuleWatchGraph",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/RuleWatchNode\u002Ephp",
+"filename": "RuleWatchNode\u002Ephp",
+"classes": [
+{
+"complexity": 13,
+"loc": 93,
+"loc_alt": 93,
+"lloc": 21,
+"name": "Composer\u005CDependencyResolver\u005CRuleWatchNode",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Solver\u002Ephp",
+"filename": "Solver\u002Ephp",
+"classes": [
+{
+"complexity": 129,
+"loc": 739,
+"loc_alt": 739,
+"lloc": 329,
+"name": "Composer\u005CDependencyResolver\u005CSolver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/SolverBugException\u002Ephp",
+"filename": "SolverBugException\u002Ephp",
+"classes": [
+{
+"complexity": 1,
+"loc": 10,
+"loc_alt": 10,
+"lloc": 1,
+"name": "Composer\u005CDependencyResolver\u005CSolverBugException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/SolverProblemsException\u002Ephp",
+"filename": "SolverProblemsException\u002Ephp",
+"classes": [
+{
+"complexity": 26,
+"loc": 126,
+"loc_alt": 126,
+"lloc": 50,
+"name": "Composer\u005CDependencyResolver\u005CSolverProblemsException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/DependencyResolver/Transaction\u002Ephp",
+"filename": "Transaction\u002Ephp",
+"classes": [
+{
+"complexity": 55,
+"loc": 333,
+"loc_alt": 333,
+"lloc": 117,
+"name": "Composer\u005CDependencyResolver\u005CTransaction",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/ArchiveDownloader\u002Ephp",
+"filename": "ArchiveDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 26,
+"loc": 197,
+"loc_alt": 197,
+"lloc": 71,
+"name": "Composer\u005CDownloader\u005CArchiveDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/ChangeReportInterface\u002Ephp",
+"filename": "ChangeReportInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/DownloadManager\u002Ephp",
+"filename": "DownloadManager\u002Ephp",
+"classes": [
+{
+"complexity": 60,
+"loc": 421,
+"loc_alt": 421,
+"lloc": 121,
+"name": "Composer\u005CDownloader\u005CDownloadManager",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/DownloaderInterface\u002Ephp",
+"filename": "DownloaderInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/DvcsDownloaderInterface\u002Ephp",
+"filename": "DvcsDownloaderInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/FileDownloader\u002Ephp",
+"filename": "FileDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 80,
+"loc": 478,
+"loc_alt": 478,
+"lloc": 182,
+"name": "Composer\u005CDownloader\u005CFileDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/FilesystemException\u002Ephp",
+"filename": "FilesystemException\u002Ephp",
+"classes": [
+{
+"complexity": 1,
+"loc": 7,
+"loc_alt": 7,
+"lloc": 1,
+"name": "Composer\u005CDownloader\u005CFilesystemException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/FossilDownloader\u002Ephp",
+"filename": "FossilDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 17,
+"loc": 109,
+"loc_alt": 109,
+"lloc": 41,
+"name": "Composer\u005CDownloader\u005CFossilDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/GitDownloader\u002Ephp",
+"filename": "GitDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 118,
+"loc": 593,
+"loc_alt": 593,
+"lloc": 245,
+"name": "Composer\u005CDownloader\u005CGitDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/GzipDownloader\u002Ephp",
+"filename": "GzipDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 6,
+"loc": 43,
+"loc_alt": 43,
+"lloc": 19,
+"name": "Composer\u005CDownloader\u005CGzipDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/HgDownloader\u002Ephp",
+"filename": "HgDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 12,
+"loc": 97,
+"loc_alt": 97,
+"lloc": 31,
+"name": "Composer\u005CDownloader\u005CHgDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/MaxFileSizeExceededException\u002Ephp",
+"filename": "MaxFileSizeExceededException\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 3,
+"loc_alt": 3,
+"lloc": 0,
+"name": "Composer\u005CDownloader\u005CMaxFileSizeExceededException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/PathDownloader\u002Ephp",
+"filename": "PathDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 54,
+"loc": 280,
+"loc_alt": 280,
+"lloc": 113,
+"name": "Composer\u005CDownloader\u005CPathDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/PerforceDownloader\u002Ephp",
+"filename": "PerforceDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 13,
+"loc": 106,
+"loc_alt": 106,
+"lloc": 31,
+"name": "Composer\u005CDownloader\u005CPerforceDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/PharDownloader\u002Ephp",
+"filename": "PharDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 1,
+"loc": 19,
+"loc_alt": 19,
+"lloc": 3,
+"name": "Composer\u005CDownloader\u005CPharDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/RarDownloader\u002Ephp",
+"filename": "RarDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 9,
+"loc": 54,
+"loc_alt": 54,
+"lloc": 23,
+"name": "Composer\u005CDownloader\u005CRarDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/SvnDownloader\u002Ephp",
+"filename": "SvnDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 36,
+"loc": 227,
+"loc_alt": 227,
+"lloc": 80,
+"name": "Composer\u005CDownloader\u005CSvnDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/TarDownloader\u002Ephp",
+"filename": "TarDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 1,
+"loc": 14,
+"loc_alt": 14,
+"lloc": 3,
+"name": "Composer\u005CDownloader\u005CTarDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/TransportException\u002Ephp",
+"filename": "TransportException\u002Ephp",
+"classes": [
+{
+"complexity": 8,
+"loc": 72,
+"loc_alt": 72,
+"lloc": 8,
+"name": "Composer\u005CDownloader\u005CTransportException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/VcsCapableDownloaderInterface\u002Ephp",
+"filename": "VcsCapableDownloaderInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/VcsDownloader\u002Ephp",
+"filename": "VcsDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 57,
+"loc": 333,
+"loc_alt": 333,
+"lloc": 108,
+"name": "Composer\u005CDownloader\u005CVcsDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/XzDownloader\u002Ephp",
+"filename": "XzDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 15,
+"loc_alt": 15,
+"lloc": 5,
+"name": "Composer\u005CDownloader\u005CXzDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Downloader/ZipDownloader\u002Ephp",
+"filename": "ZipDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 56,
+"loc": 247,
+"loc_alt": 247,
+"lloc": 108,
+"name": "Composer\u005CDownloader\u005CZipDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/EventDispatcher/Event\u002Ephp",
+"filename": "Event\u002Ephp",
+"classes": [
+{
+"complexity": 6,
+"loc": 84,
+"loc_alt": 84,
+"lloc": 8,
+"name": "Composer\u005CEventDispatcher\u005CEvent",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/EventDispatcher/EventDispatcher\u002Ephp",
+"filename": "EventDispatcher\u002Ephp",
+"classes": [
+{
+"complexity": 110,
+"loc": 588,
+"loc_alt": 588,
+"lloc": 237,
+"name": "Composer\u005CEventDispatcher\u005CEventDispatcher",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/EventDispatcher/EventSubscriberInterface\u002Ephp",
+"filename": "EventSubscriberInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/EventDispatcher/ScriptExecutionException\u002Ephp",
+"filename": "ScriptExecutionException\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 3,
+"loc_alt": 3,
+"lloc": 0,
+"name": "Composer\u005CEventDispatcher\u005CScriptExecutionException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Exception/IrrecoverableDownloadException\u002Ephp",
+"filename": "IrrecoverableDownloadException\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 3,
+"loc_alt": 3,
+"lloc": 0,
+"name": "Composer\u005CException\u005CIrrecoverableDownloadException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Exception/NoSslException\u002Ephp",
+"filename": "NoSslException\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 3,
+"loc_alt": 3,
+"lloc": 0,
+"name": "Composer\u005CException\u005CNoSslException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Factory\u002Ephp",
+"filename": "Factory\u002Ephp",
+"classes": [
+{
+"complexity": 130,
+"loc": 685,
+"loc_alt": 685,
+"lloc": 296,
+"name": "Composer\u005CFactory",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Filter/PlatformRequirementFilter/IgnoreAllPlatformRequirementFilter\u002Ephp",
+"filename": "IgnoreAllPlatformRequirementFilter\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 12,
+"loc_alt": 12,
+"lloc": 2,
+"name": "Composer\u005CFilter\u005CPlatformRequirementFilter\u005CIgnoreAllPlatformRequirementFilter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Filter/PlatformRequirementFilter/IgnoreListPlatformRequirementFilter\u002Ephp",
+"filename": "IgnoreListPlatformRequirementFilter\u002Ephp",
+"classes": [
+{
+"complexity": 15,
+"loc": 73,
+"loc_alt": 73,
+"lloc": 24,
+"name": "Composer\u005CFilter\u005CPlatformRequirementFilter\u005CIgnoreListPlatformRequirementFilter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Filter/PlatformRequirementFilter/IgnoreNothingPlatformRequirementFilter\u002Ephp",
+"filename": "IgnoreNothingPlatformRequirementFilter\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 18,
+"loc_alt": 18,
+"lloc": 2,
+"name": "Composer\u005CFilter\u005CPlatformRequirementFilter\u005CIgnoreNothingPlatformRequirementFilter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Filter/PlatformRequirementFilter/PlatformRequirementFilterFactory\u002Ephp",
+"filename": "PlatformRequirementFilterFactory\u002Ephp",
+"classes": [
+{
+"complexity": 6,
+"loc": 33,
+"loc_alt": 33,
+"lloc": 7,
+"name": "Composer\u005CFilter\u005CPlatformRequirementFilter\u005CPlatformRequirementFilterFactory",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Filter/PlatformRequirementFilter/PlatformRequirementFilterInterface\u002Ephp",
+"filename": "PlatformRequirementFilterInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/IO/BaseIO\u002Ephp",
+"filename": "BaseIO\u002Ephp",
+"classes": [
+{
+"complexity": 42,
+"loc": 215,
+"loc_alt": 215,
+"lloc": 66,
+"name": "Composer\u005CIO\u005CBaseIO",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/IO/BufferIO\u002Ephp",
+"filename": "BufferIO\u002Ephp",
+"classes": [
+{
+"complexity": 8,
+"loc": 77,
+"loc_alt": 77,
+"lloc": 23,
+"name": "Composer\u005CIO\u005CBufferIO",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/IO/ConsoleIO\u002Ephp",
+"filename": "ConsoleIO\u002Ephp",
+"classes": [
+{
+"complexity": 42,
+"loc": 315,
+"loc_alt": 315,
+"lloc": 82,
+"name": "Composer\u005CIO\u005CConsoleIO",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/IO/IOInterface\u002Ephp",
+"filename": "IOInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/IO/NullIO\u002Ephp",
+"filename": "NullIO\u002Ephp",
+"classes": [
+{
+"complexity": 14,
+"loc": 110,
+"loc_alt": 110,
+"lloc": 10,
+"name": "Composer\u005CIO\u005CNullIO",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/InstalledVersions\u002Ephp",
+"filename": "InstalledVersions\u002Ephp",
+"classes": [
+{
+"complexity": 54,
+"loc": 333,
+"loc_alt": 333,
+"lloc": 90,
+"name": "Composer\u005CInstalledVersions",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/BinaryInstaller\u002Ephp",
+"filename": "BinaryInstaller\u002Ephp",
+"classes": [
+{
+"complexity": 43,
+"loc": 379,
+"loc_alt": 379,
+"lloc": 94,
+"name": "Composer\u005CInstaller\u005CBinaryInstaller",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/BinaryPresenceInterface\u002Ephp",
+"filename": "BinaryPresenceInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/InstallationManager\u002Ephp",
+"filename": "InstallationManager\u002Ephp",
+"classes": [
+{
+"complexity": 98,
+"loc": 631,
+"loc_alt": 631,
+"lloc": 215,
+"name": "Composer\u005CInstaller\u005CInstallationManager",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/InstallerEvent\u002Ephp",
+"filename": "InstallerEvent\u002Ephp",
+"classes": [
+{
+"complexity": 6,
+"loc": 66,
+"loc_alt": 66,
+"lloc": 11,
+"name": "Composer\u005CInstaller\u005CInstallerEvent",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/InstallerEvents\u002Ephp",
+"filename": "InstallerEvents\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 12,
+"loc_alt": 12,
+"lloc": 0,
+"name": "Composer\u005CInstaller\u005CInstallerEvents",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/InstallerInterface\u002Ephp",
+"filename": "InstallerInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/LibraryInstaller\u002Ephp",
+"filename": "LibraryInstaller\u002Ephp",
+"classes": [
+{
+"complexity": 47,
+"loc": 313,
+"loc_alt": 313,
+"lloc": 103,
+"name": "Composer\u005CInstaller\u005CLibraryInstaller",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/MetapackageInstaller\u002Ephp",
+"filename": "MetapackageInstaller\u002Ephp",
+"classes": [
+{
+"complexity": 12,
+"loc": 108,
+"loc_alt": 108,
+"lloc": 21,
+"name": "Composer\u005CInstaller\u005CMetapackageInstaller",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/NoopInstaller\u002Ephp",
+"filename": "NoopInstaller\u002Ephp",
+"classes": [
+{
+"complexity": 14,
+"loc": 94,
+"loc_alt": 94,
+"lloc": 20,
+"name": "Composer\u005CInstaller\u005CNoopInstaller",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/PackageEvent\u002Ephp",
+"filename": "PackageEvent\u002Ephp",
+"classes": [
+{
+"complexity": 7,
+"loc": 85,
+"loc_alt": 85,
+"lloc": 13,
+"name": "Composer\u005CInstaller\u005CPackageEvent",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/PackageEvents\u002Ephp",
+"filename": "PackageEvents\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 56,
+"loc_alt": 56,
+"lloc": 0,
+"name": "Composer\u005CInstaller\u005CPackageEvents",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/PluginInstaller\u002Ephp",
+"filename": "PluginInstaller\u002Ephp",
+"classes": [
+{
+"complexity": 18,
+"loc": 104,
+"loc_alt": 104,
+"lloc": 34,
+"name": "Composer\u005CInstaller\u005CPluginInstaller",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/ProjectInstaller\u002Ephp",
+"filename": "ProjectInstaller\u002Ephp",
+"classes": [
+{
+"complexity": 13,
+"loc": 98,
+"loc_alt": 98,
+"lloc": 17,
+"name": "Composer\u005CInstaller\u005CProjectInstaller",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer/SuggestedPackagesReporter\u002Ephp",
+"filename": "SuggestedPackagesReporter\u002Ephp",
+"classes": [
+{
+"complexity": 33,
+"loc": 203,
+"loc_alt": 203,
+"lloc": 60,
+"name": "Composer\u005CInstaller\u005CSuggestedPackagesReporter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Installer\u002Ephp",
+"filename": "Installer\u002Ephp",
+"classes": [
+{
+"complexity": 228,
+"loc": 1464,
+"loc_alt": 1464,
+"lloc": 478,
+"name": "Composer\u005CInstaller",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Json/JsonFile\u002Ephp",
+"filename": "JsonFile\u002Ephp",
+"classes": [
+{
+"complexity": 63,
+"loc": 358,
+"loc_alt": 358,
+"lloc": 115,
+"name": "Composer\u005CJson\u005CJsonFile",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Json/JsonFormatter\u002Ephp",
+"filename": "JsonFormatter\u002Ephp",
+"classes": [
+{
+"complexity": 23,
+"loc": 108,
+"loc_alt": 108,
+"lloc": 49,
+"name": "Composer\u005CJson\u005CJsonFormatter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Json/JsonManipulator\u002Ephp",
+"filename": "JsonManipulator\u002Ephp",
+"classes": [
+{
+"complexity": 88,
+"loc": 546,
+"loc_alt": 546,
+"lloc": 217,
+"name": "Composer\u005CJson\u005CJsonManipulator",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Json/JsonValidationException\u002Ephp",
+"filename": "JsonValidationException\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 24,
+"loc_alt": 24,
+"lloc": 3,
+"name": "Composer\u005CJson\u005CJsonValidationException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/PHPStan/ConfigReturnTypeExtension\u002Ephp",
+"filename": "ConfigReturnTypeExtension\u002Ephp",
+"classes": [
+{
+"complexity": 38,
+"loc": 174,
+"loc_alt": 174,
+"lloc": 86,
+"name": "Composer\u005CPHPStan\u005CConfigReturnTypeExtension",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/PHPStan/RuleReasonDataReturnTypeExtension\u002Ephp",
+"filename": "RuleReasonDataReturnTypeExtension\u002Ephp",
+"classes": [
+{
+"complexity": 5,
+"loc": 36,
+"loc_alt": 36,
+"lloc": 8,
+"name": "Composer\u005CPHPStan\u005CRuleReasonDataReturnTypeExtension",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/AliasPackage\u002Ephp",
+"filename": "AliasPackage\u002Ephp",
+"classes": [
+{
+"complexity": 58,
+"loc": 373,
+"loc_alt": 373,
+"lloc": 73,
+"name": "Composer\u005CPackage\u005CAliasPackage",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Archiver/ArchivableFilesFilter\u002Ephp",
+"filename": "ArchivableFilesFilter\u002Ephp",
+"classes": [
+{
+"complexity": 4,
+"loc": 28,
+"loc_alt": 28,
+"lloc": 8,
+"name": "Composer\u005CPackage\u005CArchiver\u005CArchivableFilesFilter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Archiver/ArchivableFilesFinder\u002Ephp",
+"filename": "ArchivableFilesFinder\u002Ephp",
+"classes": [
+{
+"complexity": 9,
+"loc": 78,
+"loc_alt": 78,
+"lloc": 23,
+"name": "Composer\u005CPackage\u005CArchiver\u005CArchivableFilesFinder",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Archiver/ArchiveManager\u002Ephp",
+"filename": "ArchiveManager\u002Ephp",
+"classes": [
+{
+"complexity": 32,
+"loc": 260,
+"loc_alt": 260,
+"lloc": 86,
+"name": "Composer\u005CPackage\u005CArchiver\u005CArchiveManager",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Archiver/ArchiverInterface\u002Ephp",
+"filename": "ArchiverInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Archiver/BaseExcludeFilter\u002Ephp",
+"filename": "BaseExcludeFilter\u002Ephp",
+"classes": [
+{
+"complexity": 17,
+"loc": 132,
+"loc_alt": 132,
+"lloc": 34,
+"name": "Composer\u005CPackage\u005CArchiver\u005CBaseExcludeFilter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Archiver/ComposerExcludeFilter\u002Ephp",
+"filename": "ComposerExcludeFilter\u002Ephp",
+"classes": [
+{
+"complexity": 1,
+"loc": 12,
+"loc_alt": 12,
+"lloc": 2,
+"name": "Composer\u005CPackage\u005CArchiver\u005CComposerExcludeFilter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Archiver/GitExcludeFilter\u002Ephp",
+"filename": "GitExcludeFilter\u002Ephp",
+"classes": [
+{
+"complexity": 7,
+"loc": 42,
+"loc_alt": 42,
+"lloc": 9,
+"name": "Composer\u005CPackage\u005CArchiver\u005CGitExcludeFilter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Archiver/PharArchiver\u002Ephp",
+"filename": "PharArchiver\u002Ephp",
+"classes": [
+{
+"complexity": 7,
+"loc": 85,
+"loc_alt": 85,
+"lloc": 22,
+"name": "Composer\u005CPackage\u005CArchiver\u005CPharArchiver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Archiver/ZipArchiver\u002Ephp",
+"filename": "ZipArchiver\u002Ephp",
+"classes": [
+{
+"complexity": 11,
+"loc": 75,
+"loc_alt": 75,
+"lloc": 27,
+"name": "Composer\u005CPackage\u005CArchiver\u005CZipArchiver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/BasePackage\u002Ephp",
+"filename": "BasePackage\u002Ephp",
+"classes": [
+{
+"complexity": 35,
+"loc": 255,
+"loc_alt": 255,
+"lloc": 49,
+"name": "Composer\u005CPackage\u005CBasePackage",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Comparer/Comparer\u002Ephp",
+"filename": "Comparer\u002Ephp",
+"classes": [
+{
+"complexity": 34,
+"loc": 131,
+"loc_alt": 131,
+"lloc": 57,
+"name": "Composer\u005CPackage\u005CComparer\u005CComparer",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/CompleteAliasPackage\u002Ephp",
+"filename": "CompleteAliasPackage\u002Ephp",
+"classes": [
+{
+"complexity": 27,
+"loc": 150,
+"loc_alt": 150,
+"lloc": 27,
+"name": "Composer\u005CPackage\u005CCompleteAliasPackage",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/CompletePackage\u002Ephp",
+"filename": "CompletePackage\u002Ephp",
+"classes": [
+{
+"complexity": 26,
+"loc": 227,
+"loc_alt": 227,
+"lloc": 25,
+"name": "Composer\u005CPackage\u005CCompletePackage",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/CompletePackageInterface\u002Ephp",
+"filename": "CompletePackageInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Dumper/ArrayDumper\u002Ephp",
+"filename": "ArrayDumper\u002Ephp",
+"classes": [
+{
+"complexity": 31,
+"loc": 145,
+"loc_alt": 145,
+"lloc": 62,
+"name": "Composer\u005CPackage\u005CDumper\u005CArrayDumper",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Link\u002Ephp",
+"filename": "Link\u002Ephp",
+"classes": [
+{
+"complexity": 10,
+"loc": 119,
+"loc_alt": 119,
+"lloc": 14,
+"name": "Composer\u005CPackage\u005CLink",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Loader/ArrayLoader\u002Ephp",
+"filename": "ArrayLoader\u002Ephp",
+"classes": [
+{
+"complexity": 108,
+"loc": 436,
+"loc_alt": 436,
+"lloc": 176,
+"name": "Composer\u005CPackage\u005CLoader\u005CArrayLoader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Loader/InvalidPackageException\u002Ephp",
+"filename": "InvalidPackageException\u002Ephp",
+"classes": [
+{
+"complexity": 4,
+"loc": 46,
+"loc_alt": 46,
+"lloc": 7,
+"name": "Composer\u005CPackage\u005CLoader\u005CInvalidPackageException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Loader/JsonLoader\u002Ephp",
+"filename": "JsonLoader\u002Ephp",
+"classes": [
+{
+"complexity": 5,
+"loc": 32,
+"loc_alt": 32,
+"lloc": 9,
+"name": "Composer\u005CPackage\u005CLoader\u005CJsonLoader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Loader/LoaderInterface\u002Ephp",
+"filename": "LoaderInterface\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 0,
+"loc_alt": 0,
+"lloc": 0,
+"name": "\u0040non\u002Dutf\u0038",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Loader/RootPackageLoader\u002Ephp",
+"filename": "RootPackageLoader\u002Ephp",
+"classes": [
+{
+"complexity": 49,
+"loc": 262,
+"loc_alt": 262,
+"lloc": 109,
+"name": "Composer\u005CPackage\u005CLoader\u005CRootPackageLoader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Loader/ValidatingArrayLoader\u002Ephp",
+"filename": "ValidatingArrayLoader\u002Ephp",
+"classes": [
+{
+"complexity": 174,
+"loc": 604,
+"loc_alt": 604,
+"lloc": 291,
+"name": "Composer\u005CPackage\u005CLoader\u005CValidatingArrayLoader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Locker\u002Ephp",
+"filename": "Locker\u002Ephp",
+"classes": [
+{
+"complexity": 81,
+"loc": 527,
+"loc_alt": 527,
+"lloc": 184,
+"name": "Composer\u005CPackage\u005CLocker",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Package\u002Ephp",
+"filename": "Package\u002Ephp",
+"classes": [
+{
+"complexity": 90,
+"loc": 685,
+"loc_alt": 685,
+"lloc": 110,
+"name": "Composer\u005CPackage\u005CPackage",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/PackageInterface\u002Ephp",
+"filename": "PackageInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/RootAliasPackage\u002Ephp",
+"filename": "RootAliasPackage\u002Ephp",
+"classes": [
+{
+"complexity": 24,
+"loc": 206,
+"loc_alt": 206,
+"lloc": 30,
+"name": "Composer\u005CPackage\u005CRootAliasPackage",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/RootPackage\u002Ephp",
+"filename": "RootPackage\u002Ephp",
+"classes": [
+{
+"complexity": 12,
+"loc": 113,
+"loc_alt": 113,
+"lloc": 12,
+"name": "Composer\u005CPackage\u005CRootPackage",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/RootPackageInterface\u002Ephp",
+"filename": "RootPackageInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Version/StabilityFilter\u002Ephp",
+"filename": "StabilityFilter\u002Ephp",
+"classes": [
+{
+"complexity": 5,
+"loc": 30,
+"loc_alt": 30,
+"lloc": 7,
+"name": "Composer\u005CPackage\u005CVersion\u005CStabilityFilter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Version/VersionBumper\u002Ephp",
+"filename": "VersionBumper\u002Ephp",
+"classes": [
+{
+"complexity": 17,
+"loc": 96,
+"loc_alt": 96,
+"lloc": 39,
+"name": "Composer\u005CPackage\u005CVersion\u005CVersionBumper",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Version/VersionGuesser\u002Ephp",
+"filename": "VersionGuesser\u002Ephp",
+"classes": [
+{
+"complexity": 74,
+"loc": 387,
+"loc_alt": 387,
+"lloc": 160,
+"name": "Composer\u005CPackage\u005CVersion\u005CVersionGuesser",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Version/VersionParser\u002Ephp",
+"filename": "VersionParser\u002Ephp",
+"classes": [
+{
+"complexity": 16,
+"loc": 74,
+"loc_alt": 74,
+"lloc": 25,
+"name": "Composer\u005CPackage\u005CVersion\u005CVersionParser",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Package/Version/VersionSelector\u002Ephp",
+"filename": "VersionSelector\u002Ephp",
+"classes": [
+{
+"complexity": 50,
+"loc": 231,
+"loc_alt": 231,
+"lloc": 88,
+"name": "Composer\u005CPackage\u005CVersion\u005CVersionSelector",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/PartialComposer\u002Ephp",
+"filename": "PartialComposer\u002Ephp",
+"classes": [
+{
+"complexity": 12,
+"loc": 92,
+"loc_alt": 92,
+"lloc": 12,
+"name": "Composer\u005CPartialComposer",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Platform/HhvmDetector\u002Ephp",
+"filename": "HhvmDetector\u002Ephp",
+"classes": [
+{
+"complexity": 12,
+"loc": 47,
+"loc_alt": 47,
+"lloc": 16,
+"name": "Composer\u005CPlatform\u005CHhvmDetector",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Platform/Runtime\u002Ephp",
+"filename": "Runtime\u002Ephp",
+"classes": [
+{
+"complexity": 11,
+"loc": 89,
+"loc_alt": 89,
+"lloc": 18,
+"name": "Composer\u005CPlatform\u005CRuntime",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Platform/Version\u002Ephp",
+"filename": "Version\u002Ephp",
+"classes": [
+{
+"complexity": 11,
+"loc": 71,
+"loc_alt": 71,
+"lloc": 19,
+"name": "Composer\u005CPlatform\u005CVersion",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/Capability/Capability\u002Ephp",
+"filename": "Capability\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/Capability/CommandProvider\u002Ephp",
+"filename": "CommandProvider\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/Capable\u002Ephp",
+"filename": "Capable\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 0,
+"loc_alt": 0,
+"lloc": 0,
+"name": "\u0040non\u002Dutf\u0038",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/CommandEvent\u002Ephp",
+"filename": "CommandEvent\u002Ephp",
+"classes": [
+{
+"complexity": 4,
+"loc": 57,
+"loc_alt": 57,
+"lloc": 7,
+"name": "Composer\u005CPlugin\u005CCommandEvent",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/PluginBlockedException\u002Ephp",
+"filename": "PluginBlockedException\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 3,
+"loc_alt": 3,
+"lloc": 0,
+"name": "Composer\u005CPlugin\u005CPluginBlockedException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/PluginEvents\u002Ephp",
+"filename": "PluginEvents\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 63,
+"loc_alt": 63,
+"lloc": 0,
+"name": "Composer\u005CPlugin\u005CPluginEvents",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/PluginInterface\u002Ephp",
+"filename": "PluginInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/PluginManager\u002Ephp",
+"filename": "PluginManager\u002Ephp",
+"classes": [
+{
+"complexity": 147,
+"loc": 709,
+"loc_alt": 709,
+"lloc": 258,
+"name": "Composer\u005CPlugin\u005CPluginManager",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/PostFileDownloadEvent\u002Ephp",
+"filename": "PostFileDownloadEvent\u002Ephp",
+"classes": [
+{
+"complexity": 10,
+"loc": 117,
+"loc_alt": 117,
+"lloc": 18,
+"name": "Composer\u005CPlugin\u005CPostFileDownloadEvent",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/PreCommandRunEvent\u002Ephp",
+"filename": "PreCommandRunEvent\u002Ephp",
+"classes": [
+{
+"complexity": 3,
+"loc": 41,
+"loc_alt": 41,
+"lloc": 5,
+"name": "Composer\u005CPlugin\u005CPreCommandRunEvent",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/PreFileDownloadEvent\u002Ephp",
+"filename": "PreFileDownloadEvent\u002Ephp",
+"classes": [
+{
+"complexity": 10,
+"loc": 136,
+"loc_alt": 136,
+"lloc": 14,
+"name": "Composer\u005CPlugin\u005CPreFileDownloadEvent",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Plugin/PrePoolCreateEvent\u002Ephp",
+"filename": "PrePoolCreateEvent\u002Ephp",
+"classes": [
+{
+"complexity": 11,
+"loc": 149,
+"loc_alt": 149,
+"lloc": 19,
+"name": "Composer\u005CPlugin\u005CPrePoolCreateEvent",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Question/StrictConfirmationQuestion\u002Ephp",
+"filename": "StrictConfirmationQuestion\u002Ephp",
+"classes": [
+{
+"complexity": 9,
+"loc": 68,
+"loc_alt": 68,
+"lloc": 22,
+"name": "Composer\u005CQuestion\u005CStrictConfirmationQuestion",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/AdvisoryProviderInterface\u002Ephp",
+"filename": "AdvisoryProviderInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/ArrayRepository\u002Ephp",
+"filename": "ArrayRepository\u002Ephp",
+"classes": [
+{
+"complexity": 70,
+"loc": 310,
+"loc_alt": 310,
+"lloc": 102,
+"name": "Composer\u005CRepository\u005CArrayRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/ArtifactRepository\u002Ephp",
+"filename": "ArtifactRepository\u002Ephp",
+"classes": [
+{
+"complexity": 16,
+"loc": 117,
+"loc_alt": 117,
+"lloc": 46,
+"name": "Composer\u005CRepository\u005CArtifactRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/CanonicalPackagesTrait\u002Ephp",
+"filename": "CanonicalPackagesTrait\u002Ephp",
+"classes": [
+{
+"complexity": 6,
+"loc": 33,
+"loc_alt": 33,
+"lloc": 11,
+"name": "Composer\u005CRepository\u005CCanonicalPackagesTrait",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/ComposerRepository\u002Ephp",
+"filename": "ComposerRepository\u002Ephp",
+"classes": [
+{
+"complexity": 392,
+"loc": 1745,
+"loc_alt": 1745,
+"lloc": 776,
+"name": "Composer\u005CRepository\u005CComposerRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/CompositeRepository\u002Ephp",
+"filename": "CompositeRepository\u002Ephp",
+"classes": [
+{
+"complexity": 34,
+"loc": 181,
+"loc_alt": 181,
+"lloc": 49,
+"name": "Composer\u005CRepository\u005CCompositeRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/ConfigurableRepositoryInterface\u002Ephp",
+"filename": "ConfigurableRepositoryInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/FilesystemRepository\u002Ephp",
+"filename": "FilesystemRepository\u002Ephp",
+"classes": [
+{
+"complexity": 69,
+"loc": 358,
+"loc_alt": 358,
+"lloc": 147,
+"name": "Composer\u005CRepository\u005CFilesystemRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/FilterRepository\u002Ephp",
+"filename": "FilterRepository\u002Ephp",
+"classes": [
+{
+"complexity": 43,
+"loc": 211,
+"loc_alt": 211,
+"lloc": 67,
+"name": "Composer\u005CRepository\u005CFilterRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/InstalledArrayRepository\u002Ephp",
+"filename": "InstalledArrayRepository\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 17,
+"loc_alt": 17,
+"lloc": 2,
+"name": "Composer\u005CRepository\u005CInstalledArrayRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/InstalledFilesystemRepository\u002Ephp",
+"filename": "InstalledFilesystemRepository\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 15,
+"loc_alt": 15,
+"lloc": 2,
+"name": "Composer\u005CRepository\u005CInstalledFilesystemRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/InstalledRepository\u002Ephp",
+"filename": "InstalledRepository\u002Ephp",
+"classes": [
+{
+"complexity": 66,
+"loc": 244,
+"loc_alt": 244,
+"lloc": 102,
+"name": "Composer\u005CRepository\u005CInstalledRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/InstalledRepositoryInterface\u002Ephp",
+"filename": "InstalledRepositoryInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/InvalidRepositoryException\u002Ephp",
+"filename": "InvalidRepositoryException\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 3,
+"loc_alt": 3,
+"lloc": 0,
+"name": "Composer\u005CRepository\u005CInvalidRepositoryException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/LockArrayRepository\u002Ephp",
+"filename": "LockArrayRepository\u002Ephp",
+"classes": [
+{
+"complexity": 1,
+"loc": 9,
+"loc_alt": 9,
+"lloc": 1,
+"name": "Composer\u005CRepository\u005CLockArrayRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/PackageRepository\u002Ephp",
+"filename": "PackageRepository\u002Ephp",
+"classes": [
+{
+"complexity": 6,
+"loc": 45,
+"loc_alt": 45,
+"lloc": 12,
+"name": "Composer\u005CRepository\u005CPackageRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/PathRepository\u002Ephp",
+"filename": "PathRepository\u002Ephp",
+"classes": [
+{
+"complexity": 33,
+"loc": 182,
+"loc_alt": 182,
+"lloc": 64,
+"name": "Composer\u005CRepository\u005CPathRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/PearRepository\u002Ephp",
+"filename": "PearRepository\u002Ephp",
+"classes": [
+{
+"complexity": 1,
+"loc": 7,
+"loc_alt": 7,
+"lloc": 1,
+"name": "Composer\u005CRepository\u005CPearRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/PlatformRepository\u002Ephp",
+"filename": "PlatformRepository\u002Ephp",
+"classes": [
+{
+"complexity": 143,
+"loc": 722,
+"loc_alt": 722,
+"lloc": 313,
+"name": "Composer\u005CRepository\u005CPlatformRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/RepositoryFactory\u002Ephp",
+"filename": "RepositoryFactory\u002Ephp",
+"classes": [
+{
+"complexity": 31,
+"loc": 166,
+"loc_alt": 166,
+"lloc": 74,
+"name": "Composer\u005CRepository\u005CRepositoryFactory",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/RepositoryInterface\u002Ephp",
+"filename": "RepositoryInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/RepositoryManager\u002Ephp",
+"filename": "RepositoryManager\u002Ephp",
+"classes": [
+{
+"complexity": 20,
+"loc": 160,
+"loc_alt": 160,
+"lloc": 31,
+"name": "Composer\u005CRepository\u005CRepositoryManager",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/RepositorySecurityException\u002Ephp",
+"filename": "RepositorySecurityException\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 3,
+"loc_alt": 3,
+"lloc": 0,
+"name": "Composer\u005CRepository\u005CRepositorySecurityException",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/RepositorySet\u002Ephp",
+"filename": "RepositorySet\u002Ephp",
+"classes": [
+{
+"complexity": 63,
+"loc": 376,
+"loc_alt": 376,
+"lloc": 107,
+"name": "Composer\u005CRepository\u005CRepositorySet",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/RepositoryUtils\u002Ephp",
+"filename": "RepositoryUtils\u002Ephp",
+"classes": [
+{
+"complexity": 11,
+"loc": 57,
+"loc_alt": 57,
+"lloc": 18,
+"name": "Composer\u005CRepository\u005CRepositoryUtils",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/RootPackageRepository\u002Ephp",
+"filename": "RootPackageRepository\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 12,
+"loc_alt": 12,
+"lloc": 2,
+"name": "Composer\u005CRepository\u005CRootPackageRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/FossilDriver\u002Ephp",
+"filename": "FossilDriver\u002Ephp",
+"classes": [
+{
+"complexity": 35,
+"loc": 223,
+"loc_alt": 223,
+"lloc": 71,
+"name": "Composer\u005CRepository\u005CVcs\u005CFossilDriver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/GitBitbucketDriver\u002Ephp",
+"filename": "GitBitbucketDriver\u002Ephp",
+"classes": [
+{
+"complexity": 74,
+"loc": 496,
+"loc_alt": 496,
+"lloc": 142,
+"name": "Composer\u005CRepository\u005CVcs\u005CGitBitbucketDriver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/GitDriver\u002Ephp",
+"filename": "GitDriver\u002Ephp",
+"classes": [
+{
+"complexity": 43,
+"loc": 232,
+"loc_alt": 232,
+"lloc": 87,
+"name": "Composer\u005CRepository\u005CVcs\u005CGitDriver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/GitHubDriver\u002Ephp",
+"filename": "GitHubDriver\u002Ephp",
+"classes": [
+{
+"complexity": 131,
+"loc": 598,
+"loc_alt": 598,
+"lloc": 242,
+"name": "Composer\u005CRepository\u005CVcs\u005CGitHubDriver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/GitLabDriver\u002Ephp",
+"filename": "GitLabDriver\u002Ephp",
+"classes": [
+{
+"complexity": 118,
+"loc": 617,
+"loc_alt": 617,
+"lloc": 204,
+"name": "Composer\u005CRepository\u005CVcs\u005CGitLabDriver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/HgDriver\u002Ephp",
+"filename": "HgDriver\u002Ephp",
+"classes": [
+{
+"complexity": 38,
+"loc": 219,
+"loc_alt": 219,
+"lloc": 75,
+"name": "Composer\u005CRepository\u005CVcs\u005CHgDriver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/PerforceDriver\u002Ephp",
+"filename": "PerforceDriver\u002Ephp",
+"classes": [
+{
+"complexity": 21,
+"loc": 163,
+"loc_alt": 163,
+"lloc": 33,
+"name": "Composer\u005CRepository\u005CVcs\u005CPerforceDriver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/SvnDriver\u002Ephp",
+"filename": "SvnDriver\u002Ephp",
+"classes": [
+{
+"complexity": 73,
+"loc": 389,
+"loc_alt": 389,
+"lloc": 137,
+"name": "Composer\u005CRepository\u005CVcs\u005CSvnDriver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/VcsDriver\u002Ephp",
+"filename": "VcsDriver\u002Ephp",
+"classes": [
+{
+"complexity": 21,
+"loc": 149,
+"loc_alt": 149,
+"lloc": 35,
+"name": "Composer\u005CRepository\u005CVcs\u005CVcsDriver",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/Vcs/VcsDriverInterface\u002Ephp",
+"filename": "VcsDriverInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/VcsRepository\u002Ephp",
+"filename": "VcsRepository\u002Ephp",
+"classes": [
+{
+"complexity": 99,
+"loc": 494,
+"loc_alt": 494,
+"lloc": 219,
+"name": "Composer\u005CRepository\u005CVcsRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/VersionCacheInterface\u002Ephp",
+"filename": "VersionCacheInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/WritableArrayRepository\u002Ephp",
+"filename": "WritableArrayRepository\u002Ephp",
+"classes": [
+{
+"complexity": 5,
+"loc": 52,
+"loc_alt": 52,
+"lloc": 5,
+"name": "Composer\u005CRepository\u005CWritableArrayRepository",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Repository/WritableRepositoryInterface\u002Ephp",
+"filename": "WritableRepositoryInterface\u002Ephp",
+"classes": [
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Script/Event\u002Ephp",
+"filename": "Event\u002Ephp",
+"classes": [
+{
+"complexity": 9,
+"loc": 98,
+"loc_alt": 98,
+"lloc": 13,
+"name": "Composer\u005CScript\u005CEvent",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Script/ScriptEvents\u002Ephp",
+"filename": "ScriptEvents\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 111,
+"loc_alt": 111,
+"lloc": 0,
+"name": "Composer\u005CScript\u005CScriptEvents",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/SelfUpdate/Keys\u002Ephp",
+"filename": "Keys\u002Ephp",
+"classes": [
+{
+"complexity": 1,
+"loc": 19,
+"loc_alt": 19,
+"lloc": 2,
+"name": "Composer\u005CSelfUpdate\u005CKeys",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/SelfUpdate/Versions\u002Ephp",
+"filename": "Versions\u002Ephp",
+"classes": [
+{
+"complexity": 18,
+"loc": 95,
+"loc_alt": 95,
+"lloc": 30,
+"name": "Composer\u005CSelfUpdate\u005CVersions",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/AuthHelper\u002Ephp",
+"filename": "AuthHelper\u002Ephp",
+"classes": [
+{
+"complexity": 65,
+"loc": 286,
+"loc_alt": 286,
+"lloc": 128,
+"name": "Composer\u005CUtil\u005CAuthHelper",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Bitbucket\u002Ephp",
+"filename": "Bitbucket\u002Ephp",
+"classes": [
+{
+"complexity": 35,
+"loc": 235,
+"loc_alt": 235,
+"lloc": 82,
+"name": "Composer\u005CUtil\u005CBitbucket",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/ComposerMirror\u002Ephp",
+"filename": "ComposerMirror\u002Ephp",
+"classes": [
+{
+"complexity": 9,
+"loc": 56,
+"loc_alt": 56,
+"lloc": 18,
+"name": "Composer\u005CUtil\u005CComposerMirror",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/ConfigValidator\u002Ephp",
+"filename": "ConfigValidator\u002Ephp",
+"classes": [
+{
+"complexity": 42,
+"loc": 204,
+"loc_alt": 204,
+"lloc": 88,
+"name": "Composer\u005CUtil\u005CConfigValidator",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/ErrorHandler\u002Ephp",
+"filename": "ErrorHandler\u002Ephp",
+"classes": [
+{
+"complexity": 10,
+"loc": 61,
+"loc_alt": 61,
+"lloc": 19,
+"name": "Composer\u005CUtil\u005CErrorHandler",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Filesystem\u002Ephp",
+"filename": "Filesystem\u002Ephp",
+"classes": [
+{
+"complexity": 162,
+"loc": 902,
+"loc_alt": 902,
+"lloc": 308,
+"name": "Composer\u005CUtil\u005CFilesystem",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Git\u002Ephp",
+"filename": "Git\u002Ephp",
+"classes": [
+{
+"complexity": 111,
+"loc": 492,
+"loc_alt": 492,
+"lloc": 220,
+"name": "Composer\u005CUtil\u005CGit",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/GitHub\u002Ephp",
+"filename": "GitHub\u002Ephp",
+"classes": [
+{
+"complexity": 33,
+"loc": 213,
+"loc_alt": 213,
+"lloc": 76,
+"name": "Composer\u005CUtil\u005CGitHub",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/GitLab\u002Ephp",
+"filename": "GitLab\u002Ephp",
+"classes": [
+{
+"complexity": 36,
+"loc": 296,
+"loc_alt": 296,
+"lloc": 97,
+"name": "Composer\u005CUtil\u005CGitLab",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Hg\u002Ephp",
+"filename": "Hg\u002Ephp",
+"classes": [
+{
+"complexity": 12,
+"loc": 88,
+"loc_alt": 88,
+"lloc": 24,
+"name": "Composer\u005CUtil\u005CHg",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Http/CurlDownloader\u002Ephp",
+"filename": "CurlDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 143,
+"loc": 644,
+"loc_alt": 644,
+"lloc": 270,
+"name": "Composer\u005CUtil\u005CHttp\u005CCurlDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Http/CurlResponse\u002Ephp",
+"filename": "CurlResponse\u002Ephp",
+"classes": [
+{
+"complexity": 2,
+"loc": 26,
+"loc_alt": 26,
+"lloc": 3,
+"name": "Composer\u005CUtil\u005CHttp\u005CCurlResponse",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Http/ProxyHelper\u002Ephp",
+"filename": "ProxyHelper\u002Ephp",
+"classes": [
+{
+"complexity": 25,
+"loc": 161,
+"loc_alt": 161,
+"lloc": 52,
+"name": "Composer\u005CUtil\u005CHttp\u005CProxyHelper",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Http/ProxyManager\u002Ephp",
+"filename": "ProxyManager\u002Ephp",
+"classes": [
+{
+"complexity": 23,
+"loc": 158,
+"loc_alt": 158,
+"lloc": 44,
+"name": "Composer\u005CUtil\u005CHttp\u005CProxyManager",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Http/RequestProxy\u002Ephp",
+"filename": "RequestProxy\u002Ephp",
+"classes": [
+{
+"complexity": 7,
+"loc": 69,
+"loc_alt": 69,
+"lloc": 12,
+"name": "Composer\u005CUtil\u005CHttp\u005CRequestProxy",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Http/Response\u002Ephp",
+"filename": "Response\u002Ephp",
+"classes": [
+{
+"complexity": 14,
+"loc": 102,
+"loc_alt": 102,
+"lloc": 22,
+"name": "Composer\u005CUtil\u005CHttp\u005CResponse",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/HttpDownloader\u002Ephp",
+"filename": "HttpDownloader\u002Ephp",
+"classes": [
+{
+"complexity": 72,
+"loc": 519,
+"loc_alt": 519,
+"lloc": 178,
+"name": "Composer\u005CUtil\u005CHttpDownloader",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/IniHelper\u002Ephp",
+"filename": "IniHelper\u002Ephp",
+"classes": [
+{
+"complexity": 5,
+"loc": 39,
+"loc_alt": 39,
+"lloc": 10,
+"name": "Composer\u005CUtil\u005CIniHelper",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Loop\u002Ephp",
+"filename": "Loop\u002Ephp",
+"classes": [
+{
+"complexity": 17,
+"loc": 102,
+"loc_alt": 102,
+"lloc": 37,
+"name": "Composer\u005CUtil\u005CLoop",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/MetadataMinifier\u002Ephp",
+"filename": "MetadataMinifier\u002Ephp",
+"classes": [
+{
+"complexity": 0,
+"loc": 3,
+"loc_alt": 3,
+"lloc": 0,
+"name": "Composer\u005CUtil\u005CMetadataMinifier",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/NoProxyPattern\u002Ephp",
+"filename": "NoProxyPattern\u002Ephp",
+"classes": [
+{
+"complexity": 60,
+"loc": 392,
+"loc_alt": 392,
+"lloc": 127,
+"name": "Composer\u005CUtil\u005CNoProxyPattern",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/PackageInfo\u002Ephp",
+"filename": "PackageInfo\u002Ephp",
+"classes": [
+{
+"complexity": 7,
+"loc": 22,
+"loc_alt": 22,
+"lloc": 7,
+"name": "Composer\u005CUtil\u005CPackageInfo",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/PackageSorter\u002Ephp",
+"filename": "PackageSorter\u002Ephp",
+"classes": [
+{
+"complexity": 17,
+"loc": 123,
+"loc_alt": 123,
+"lloc": 48,
+"name": "Composer\u005CUtil\u005CPackageSorter",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Perforce\u002Ephp",
+"filename": "Perforce\u002Ephp",
+"classes": [
+{
+"complexity": 94,
+"loc": 600,
+"loc_alt": 600,
+"lloc": 258,
+"name": "Composer\u005CUtil\u005CPerforce",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Platform\u002Ephp",
+"filename": "Platform\u002Ephp",
+"classes": [
+{
+"complexity": 59,
+"loc": 264,
+"loc_alt": 264,
+"lloc": 81,
+"name": "Composer\u005CUtil\u005CPlatform",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/ProcessExecutor\u002Ephp",
+"filename": "ProcessExecutor\u002Ephp",
+"classes": [
+{
+"complexity": 72,
+"loc": 454,
+"loc_alt": 454,
+"lloc": 147,
+"name": "Composer\u005CUtil\u005CProcessExecutor",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/RemoteFilesystem\u002Ephp",
+"filename": "RemoteFilesystem\u002Ephp",
+"classes": [
+{
+"complexity": 137,
+"loc": 698,
+"loc_alt": 698,
+"lloc": 259,
+"name": "Composer\u005CUtil\u005CRemoteFilesystem",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Silencer\u002Ephp",
+"filename": "Silencer\u002Ephp",
+"classes": [
+{
+"complexity": 6,
+"loc": 58,
+"loc_alt": 58,
+"lloc": 15,
+"name": "Composer\u005CUtil\u005CSilencer",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/StreamContextFactory\u002Ephp",
+"filename": "StreamContextFactory\u002Ephp",
+"classes": [
+{
+"complexity": 35,
+"loc": 227,
+"loc_alt": 227,
+"lloc": 57,
+"name": "Composer\u005CUtil\u005CStreamContextFactory",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Svn\u002Ephp",
+"filename": "Svn\u002Ephp",
+"classes": [
+{
+"complexity": 42,
+"loc": 339,
+"loc_alt": 339,
+"lloc": 76,
+"name": "Composer\u005CUtil\u005CSvn",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/SyncHelper\u002Ephp",
+"filename": "SyncHelper\u002Ephp",
+"classes": [
+{
+"complexity": 8,
+"loc": 50,
+"loc_alt": 50,
+"lloc": 13,
+"name": "Composer\u005CUtil\u005CSyncHelper",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Tar\u002Ephp",
+"filename": "Tar\u002Ephp",
+"classes": [
+{
+"complexity": 9,
+"loc": 42,
+"loc_alt": 42,
+"lloc": 17,
+"name": "Composer\u005CUtil\u005CTar",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/TlsHelper\u002Ephp",
+"filename": "TlsHelper\u002Ephp",
+"classes": [
+{
+"complexity": 19,
+"loc": 183,
+"loc_alt": 183,
+"lloc": 55,
+"name": "Composer\u005CUtil\u005CTlsHelper",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Url\u002Ephp",
+"filename": "Url\u002Ephp",
+"classes": [
+{
+"complexity": 28,
+"loc": 104,
+"loc_alt": 104,
+"lloc": 43,
+"name": "Composer\u005CUtil\u005CUrl",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/Composer/Util/Zip\u002Ephp",
+"filename": "Zip\u002Ephp",
+"classes": [
+{
+"complexity": 18,
+"loc": 84,
+"loc_alt": 84,
+"lloc": 36,
+"name": "Composer\u005CUtil\u005CZip",
+"commits": 0
+},
+]
+},
+{
+"path": "/tmp/tmp\u002EXDJfFzxHFA/composer/src/bootstrap\u002Ephp",
+"filename": "bootstrap\u002Ephp",
+"classes": [
+]
+},
+];
+console.log('FilesData loaded:', filesData);
+// Map files to categories (already filtered to exclude test files via filterTestFiles)
+const categoryFiles = {
+};
+// Pre-calculate metrics per category
+const categoryMetrics = {};
+function calculateMetrics() {
+// Create map of path -> metrics
+const fileMetrics = new Map();
+filesData.forEach(f => {
+// Aggregate class metrics for the file
+let totalComp = 0;
+let totalMI = 0;
+let totalLOC = 0;
+let classCount = 0;
+if (f.classes) {
+f.classes.forEach(c => {
+if (c.complexity) totalComp += c.complexity;
+if (c.mi) totalMI += c.mi;
+if (c.loc) totalLOC += c.loc;
+classCount++;
+});
+}
+fileMetrics.set(f.path, {
+complexity: totalComp,
+mi: classCount > 0 ? totalMI / classCount : 0,
+loc: totalLOC
+});
+});
+// Calculate per category
+for (const [label, paths] of Object.entries(categoryFiles)) {
+let totalComp = 0;
+let totalMI = 0;
+let totalLOC = 0;
+let count = 0;
+paths.forEach(path => {
+const m = fileMetrics.get(path);
+if (m) {
+totalComp += m.complexity;
+totalMI += m.mi; // Summing avg MI of files? Or should we average?
+// MI is usually averaged.
+totalLOC += m.loc;
+count++;
+}
+});
+categoryMetrics[label] = {
+complexity: count > 0 ? totalComp / count : 0, // Avg complexity per file? Or total?
+// Complexity is usually additive for volume, but for "density" it's average.
+// "Where is the structural complexity?" -> High avg complexity per file/class is usually what we look for.
+// Total complexity just correlates with size.
+avgComplexity: count > 0 ? totalComp / count : 0,
+avgMI: count > 0 ? totalMI / count : 0,
+totalLOC: totalLOC
+};
+}
+}
+calculateMetrics();
+let currentHeatmapMode = 'loc';
+// Render main architecture diagram on page load
+document.addEventListener('DOMContentLoaded', function() {
+renderOverviewDiagram();
+renderMainArchitectureDiagram();
+initGlobalTooltip();
+});
+function initGlobalTooltip() {
+const tooltip = document.createElement('div');
+tooltip.className = 'global-tooltip';
+tooltip.style.position = 'fixed';
+tooltip.style.visibility = 'hidden';
+tooltip.style.backgroundColor = '#1e293b';
+tooltip.style.color = '#fff';
+tooltip.style.padding = '8px 12px';
+tooltip.style.borderRadius = '6px';
+tooltip.style.fontSize = '12px';
+tooltip.style.zIndex = '9999';
+tooltip.style.pointerEvents = 'none';
+tooltip.style.width = 'auto';
+tooltip.style.minWidth = '120px';
+tooltip.style.maxWidth = '400px';
+tooltip.style.boxShadow = '0 4px 6px rgba(0,0,0,0.1)';
+tooltip.style.whiteSpace = 'pre-line'; // Allow line breaks
+document.body.appendChild(tooltip);
+let currentTarget = null;
+document.addEventListener('mouseover', function(e) {
+// Check if hovering over a heatmap square (priority)
+// Check if target is directly a square or is inside a square
+const square = e.target.classList.contains('heatmap-square') 
+? e.target 
+: e.target.closest('.heatmap-square');
+if (square) {
+const text = square.getAttribute('data-tooltip');
+if (text) {
+tooltip.textContent = text; // Use textContent for line breaks
+tooltip.style.visibility = 'visible';
+tooltip.style.opacity = '1';
+currentTarget = square;
+return;
+}
+}
+// Otherwise, check for card tooltip (only if not hovering over a square)
+const card = e.target.closest('.category-card-html');
+if (card) {
+// Make sure we're not inside a square
+const isInsideSquare = e.target.closest('.heatmap-square') !== null;
+if (!isInsideSquare) {
+const text = card.getAttribute('data-tooltip');
+if (text) {
+tooltip.textContent = text;
+tooltip.style.visibility = 'visible';
+tooltip.style.opacity = '1';
+currentTarget = card;
+return;
+}
+}
+}
+// Fallback: check for any other data-tooltip (not square or card)
+const target = e.target.closest('[data-tooltip]');
+if (target) {
+const isSquare = target.classList.contains('heatmap-square') || target.closest('.heatmap-square');
+const isCard = target.classList.contains('category-card-html') || target.closest('.category-card-html');
+if (!isSquare && !isCard) {
+const text = target.getAttribute('data-tooltip');
+if (text) {
+tooltip.textContent = text;
+tooltip.style.visibility = 'visible';
+tooltip.style.opacity = '1';
+currentTarget = target;
+}
+}
+}
+});
+document.addEventListener('mousemove', function(e) {
+if (tooltip.style.visibility === 'visible') {
+const x = e.clientX;
+const y = e.clientY;
+// Position above cursor
+let top = y - tooltip.offsetHeight - 10;
+let left = x - tooltip.offsetWidth / 2;
+// Keep within viewport
+if (top < 0) top = y + 20;
+if (left < 0) left = 10;
+if (left + tooltip.offsetWidth > window.innerWidth) left = window.innerWidth - tooltip.offsetWidth - 10;
+tooltip.style.top = top + 'px';
+tooltip.style.left = left + 'px';
+}
+});
+document.addEventListener('mouseout', function(e) {
+// Only hide tooltip if we're not moving to another tooltip element
+const relatedTarget = e.relatedTarget;
+if (relatedTarget) {
+// Check if we're moving to another tooltip element (square or card)
+const square = relatedTarget.closest('.heatmap-square');
+const card = relatedTarget.closest('.category-card-html');
+// If moving to another tooltip element, don't hide (mouseover will handle it)
+if (square || card) {
+return;
+}
+}
+// Hide tooltip if leaving all tooltip elements
+tooltip.style.visibility = 'hidden';
+tooltip.style.opacity = '0';
+currentTarget = null;
+});
+}
+function renderMainArchitectureDiagram() {
+const svg = document.getElementById('mainDiagramSvg');
+if (!svg || typeof d3 === 'undefined') {
+console.warn('D3.js not available');
+return;
+}
+const container = document.getElementById('mainArchitectureDiagram');
+const width = container.clientWidth || 1000;
+// Calculate dynamic height based on content
+const layerHeight = 180; // Even more compact height
+const totalHeight = Math.max(700, architectureData.length * layerHeight + 100);
+// Clear previous content
+d3.select(svg).selectAll("*").remove();
+svg.setAttribute('width', width);
+svg.setAttribute('height', totalHeight);
+// Update container height to match SVG
+container.style.height = totalHeight + 'px';
+// Add defs for arrow markers
+const defs = d3.select(svg).append("defs");
+defs.append("marker")
+.attr("id", "arrowhead")
+.attr("markerWidth", 10)
+.attr("markerHeight", 10)
+.attr("refX", 9)
+.attr("refY", 3)
+.attr("orient", "auto")
+.append("polygon")
+.attr("points", "0 0, 10 3, 0 6")
+.attr("fill", "#94a3b8");
+if (!architectureData || architectureData.length === 0) {
+d3.select(svg).append("text")
+.attr("x", width / 2)
+.attr("y", totalHeight / 2)
+.attr("text-anchor", "middle")
+.attr("fill", "#64748b")
+.text("No architecture data available");
+return;
+}
+// Store category positions for dependency arrows
+const categoryPositions = new Map();
+// Configuration
+// const layerHeight = Math.max(140, height / architectureData.length); // Removed dynamic shrinking
+const padding = 20; // Reduced padding for tighter layout
+const categorySpacing = 10;
+const minCategoryWidth = 140;
+const maxCategoryWidth = 220;
+const leftLabelWidth = 180;
+// Color palette for families
+const familyColors = {
+'interface': '#3b82f6',
+'application': '#8b5cf6',
+'domain': '#10b981',
+'infrastructure': '#f59e0b',
+'core': '#ef4444',
+'utility': '#06b6d4',
+'development': '#64748b'
+};
+// Draw layers
+architectureData.forEach((layer, layerIndex) => {
+const layerY = layerIndex * layerHeight;
+const layerColor = layer.color || familyColors[layer.family] || '#94a3b8';
+// Draw layer background
+d3.select(svg).append("rect")
+.attr("class", "layer-rect")
+.attr("x", padding)
+.attr("y", layerY + padding / 2)
+.attr("width", width - 2 * padding)
+.attr("height", layerHeight - padding)
+//.attr("fill", layerColor + "50") // 10% opacity
+.attr("fill", layerColor)
+//.attr("stroke", layerColor)
+//.attr("stroke-width", 2)
+.attr("rx", 8);
+// Layer Header (Title Left, Description Right)
+const headerFO = d3.select(svg).append("foreignObject")
+.attr("x", padding + 10) // Slight indent
+.attr("y", layerY + 15) // More margin from top
+.attr("width", width - 2 * padding - 20)
+.attr("height", 40);
+headerFO.append("xhtml:div")
+.style("display", "flex")
+//.style("justify-content", "space-between")
+.style("gap", "20px")
+.style("align-items", "center")
+.style("padding", "0 20px")
+.style("height", "100%")
+//.html(`
+//    <div style="font-size: 18px; font-weight: 700; color: ${layerColor};">${layer.family.charAt(0).toUpperCase() + layer.family.slice(1)}</div>
+//    <div style="font-size: 12px; color: #64748b; text-align: right; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${layer.description || ''}</div>
+//`);
+.html(`
+<div style="font-size: 18px; font-weight: 700; color: #0F172A;">${layer.family.charAt(0).toUpperCase() + layer.family.slice(1)}</div>
+<div style="font-size: 12px; color: #475569; text-align: right; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${layer.description || ''}</div>
+`);
+// Calculate category positions
+const totalCount = layer.categories.reduce((sum, cat) => sum + cat.count, 0);
+// const descriptionWidth = 320; // No longer needed
+let currentX = padding + 20;
+const availableWidth = width - currentX - padding;
+const totalCategoryWidth = layer.categories.length * minCategoryWidth + (layer.categories.length - 1) * categorySpacing;
+const scaleFactor = totalCategoryWidth > availableWidth ? availableWidth / totalCategoryWidth : 1;
+layer.categories.forEach((category, catIndex) => {
+const categoryWidth = Math.max(
+minCategoryWidth * scaleFactor,
+Math.min(maxCategoryWidth * scaleFactor, (category.count / totalCount) * availableWidth * 0.8)
+);
+const categoryX = currentX;
+const categoryY = layerY + 65; // Position below header
+const categoryHeight = layerHeight - 90; // Much shorter cards (approx 90px)
+// Create a group for the category
+const categoryGroup = d3.select(svg).append("g")
+.attr("class", "category-group")
+.attr("data-label", category.label) // Add data-label for heatmap
+.style("cursor", "pointer")
+.on("click", function() {
+scrollToCategory(layer.family, category.label);
+})
+.on("mouseover", function() {
+// Highlight connected arrows
+const label = category.label;
+d3.selectAll('.dependency-arrow')
+.filter(function() {
+return d3.select(this).attr('data-from') === label || d3.select(this).attr('data-to') === label;
+})
+.style("opacity", 1)
+.style("display", "block")
+.attr("stroke", "#0b57d0")
+.attr("stroke-width", 3);
+})
+.on("mouseout", function() {
+// Reset connected arrows
+const showAll = document.getElementById('showArrows').checked;
+const label = category.label;
+d3.selectAll('.dependency-arrow')
+.filter(function() {
+return d3.select(this).attr('data-from') === label || d3.select(this).attr('data-to') === label;
+})
+.style("opacity", function() {
+return showAll ? (d3.select(this).attr('data-base-opacity') || 0.5) : 0;
+})
+.style("display", showAll ? "block" : "none")
+.attr("stroke", "#c4c7c5")
+.attr("stroke-width", function() {
+return 2; 
+});
+});
+// Use foreignObject for HTML content (better text wrapping and styling)
+const fo = categoryGroup.append("foreignObject")
+.attr("width", categoryWidth)
+.attr("height", categoryHeight)
+.attr("x", categoryX)
+.attr("y", categoryY);
+const cardDiv = fo.append("xhtml:div")
+.attr("class", "category-card-html bg-white hover:bg-blue-500");
+if (categoryWidth < 60) {
+cardDiv.classed("narrow-card", true);
+}
+const header = cardDiv.append("div")
+.attr("class", "card-header");
+name = category.shortName
+// ucfirst
+name = name.charAt(0).toUpperCase() + name.slice(1);
+// replace _ with space
+name = name.replace(/_/g, ' ');
+header.append("div")
+.attr("class", "card-title")
+.text(name);
+if (category.description) {
+// Add data attribute for global tooltip
+cardDiv.attr("data-tooltip", category.description);
+}
+// Store position for dependency arrows
+categoryPositions.set(category.label, {
+x: categoryX + categoryWidth / 2,
+y: categoryY + categoryHeight / 2,
+layerIndex: layerIndex
+});
+currentX += categoryWidth + categorySpacing;
+});
+});
+// Draw dependency arrows
+if (dependenciesData && dependenciesData.length > 0) {
+dependenciesData.forEach(dep => {
+const fromPos = categoryPositions.get(dep.fromCategory);
+const toPos = categoryPositions.get(dep.toCategory);
+if (!fromPos || !toPos) {
+return; // Skip if positions not found
+}
+// Only draw arrows between different layers
+// if (fromPos.layerIndex === toPos.layerIndex) {
+//     return;
+// }
+// Allow same-layer arrows if they are far enough apart?
+// For now, let's keep it simple and allow all valid arrows, but curve them nicely.
+// Check if we are pointing to/from Core
+// If the user said "arrows under Core family but don't know where", it implies they are going off-screen or to missing nodes.
+// We already check `if (!fromPos || !toPos) return;` so missing nodes are handled.
+// The issue might be that `toPos` is correct but the arrow is drawn weirdly.
+// Calculate arrow path
+const dx = toPos.x - fromPos.x;
+const dy = toPos.y - fromPos.y;
+const distance = Math.sqrt(dx * dx + dy * dy);
+// Offset to start/end at rectangle edges
+const offsetX = (dx / distance) * 70;
+const offsetY = (dy / distance) * 35;
+const startX = fromPos.x + offsetX;
+const startY = fromPos.y + offsetY;
+const endX = toPos.x - offsetX;
+const endY = toPos.y - offsetY;
+// Draw curved arrow
+const midX = (startX + endX) / 2;
+const midY = (startY + endY) / 2;
+const curvature = 30;
+const perpX = -dy / distance * curvature;
+const perpY = dx / distance * curvature;
+const path = d3.path();
+path.moveTo(startX, startY);
+path.quadraticCurveTo(midX + perpX, midY + perpY, endX, endY);
+d3.select(svg).append("path")
+.attr("class", "dependency-arrow")
+.attr("data-from", dep.fromCategory)
+.attr("data-to", dep.toCategory)
+.attr("d", path.toString())
+.attr("stroke", "#c4c7c5")
+.attr("stroke-width", Math.min(2, 1 + dep.count / 5))
+.attr("fill", "none")
+.attr("marker-end", "url(#arrowhead)")
+.attr("opacity", 0.5 + Math.min(0.3, dep.count / 20))
+.style("display", "none") // Hidden by default
+.attr("data-base-opacity", 0.5 + Math.min(0.3, dep.count / 20))
+.on("mouseover", function() {
+d3.select(this)
+.attr("stroke", "#0b57d0")
+.attr("stroke-width", Math.min(3, 2 + dep.count / 5))
+.style("opacity", 1)
+.style("display", "block");
+})
+.on("mouseout", function() {
+const showAll = document.getElementById('showArrows').checked;
+d3.select(this)
+.attr("stroke", "#c4c7c5")
+.attr("stroke-width", Math.min(3, 1 + dep.count / 5))
+.style("opacity", showAll ? (0.5 + Math.min(0.3, dep.count / 20)) : 0)
+.style("display", showAll ? "block" : "none");
+});
+});
+// Initial check
+toggleArrows();
+}
+// Apply heatmap
+updateHeatmap(currentHeatmapMode);
+}
+let isUpdatingHeatmap = false;
+function updateHeatmap(mode) {
+// Prevent concurrent calls
+if (isUpdatingHeatmap) {
+console.log('updateHeatmap already in progress, skipping...');
+return;
+}
+isUpdatingHeatmap = true;
+console.log('updateHeatmap called with mode:', mode);
+console.log('filesData length:', filesData.length);
+currentHeatmapMode = mode;
+// Update radio buttons
+const radios = document.querySelectorAll('input[name="heatmapMode"]');
+radios.forEach(r => {
+if (r.value === mode) r.checked = true;
+});
+// Calculate min/max for the current mode across ALL classes to ensure global consistency
+let minVal = 0; // Default to 0, will be updated
+let maxVal = 0; // Default to 0, will be updated
+if (mode !== 'default') {
+// Collect all values to determine P95 (95th percentile) to ignore outliers
+let allValues = [];
+filesData.forEach(f => {
+if (f.classes) {
+f.classes.forEach(c => {
+let val = 0;
+if (mode === 'complexity') val = c.complexity || 0;
+else if (mode === 'loc') val = c.loc || c.loc_alt || 0;
+else if (mode === 'commits') val = c.commits || 0;
+allValues.push(val);
+});
+}
+});
+allValues.sort((a, b) => a - b);
+minVal = allValues.length > 0 ? allValues[0] : 0;
+// Use P95 as max to avoid outliers squashing the scale
+let p95Index = Math.floor(allValues.length * 0.95);
+// Ensure we have at least some data
+if (p95Index >= allValues.length) p95Index = allValues.length - 1;
+maxVal = allValues.length > 0 ? allValues[p95Index] : 0;
+// Ensure maxVal > minVal to avoid division by zero
+if (maxVal <= minVal) maxVal = minVal + 1;
+console.log(`Heatmap Mode: ${mode}, Min: ${minVal}, Max (P95): ${maxVal}`);
+}
+d3.selectAll('.category-group').each(function() {
+const group = d3.select(this);
+const label = group.attr('data-label');
+// Select the inner HTML card div
+const cardDiv = group.select('.category-card-html');
+// Get the native DOM element to properly remove containers
+const cardDivNode = cardDiv.node();
+if (cardDivNode) {
+// Remove all existing heatmap containers using native DOM
+const existingContainers = cardDivNode.querySelectorAll('.heatmap-container');
+existingContainers.forEach(container => container.remove());
+}
+// Remove using D3 as well (double safety)
+cardDiv.selectAll('.heatmap-container').remove();
+// Create a new heatmap container
+const heatmapContainer = cardDiv.append('div').attr('class', 'heatmap-container');
+// Clear existing squares (should be empty, but just in case)
+heatmapContainer.html('');
+// Reset card style
+cardDiv.style('border-color', '#e2e8f0');
+cardDiv.style('border-width', '1px');
+cardDiv.style('box-shadow', '0 1px 3px 0 rgba(0, 0, 0, 0.1)');
+if (mode === 'default') {
+heatmapContainer.style('display', 'none');
+return;
+}
+heatmapContainer.style('display', 'flex');
+// Debug matching for the first category only to avoid spam
+const debugMatching = label === Object.keys(categoryFiles)[0];
+// Get all classes for this category
+const paths = categoryFiles[label] || [];
+const classes = [];
+const seenFiles = new Set(); // Track files we've already processed
+const seenClasses = new Set(); // Track classes we've already added
+if (debugMatching) {
+console.log(`Category: ${label}, Paths: ${paths.length}`);
+}
+paths.forEach(path => {
+if (!path || path.trim() === '') return; // Skip empty paths
+// Try to find the file in filesData
+// 1. Exact match
+let file = filesData.find(f => f.path === path);
+// 2. Fuzzy match (suffix) - only if path is long enough to be unique
+if (!file && path.length > 3) {
+file = filesData.find(f => f.path.endsWith(path) || (f.path.length > 3 && path.endsWith(f.path)));
+}
+// 3. Filename match (fallback)
+if (!file && path.length > 0) {
+const filename = path.split('/').pop();
+if (filename && filename.length > 3) {
+file = filesData.find(f => f.filename === filename);
+}
+}
+if (debugMatching) {
+if (file) {
+// console.log(`  Found file for ${path}: ${file.path}`);
+} else {
+// console.warn(`  [No Match] Could not find file for path: "${path}"`);
+}
+}
+// Skip if we've already processed this file
+if (file && seenFiles.has(file.path)) {
+return;
+}
+if (file && file.classes) {
+seenFiles.add(file.path);
+file.classes.forEach(c => {
+// Create a unique key for the class to avoid duplicates
+const classKey = `${c.name}_${c.loc}_${c.complexity}`;
+if (!seenClasses.has(classKey)) {
+seenClasses.add(classKey);
+classes.push(c);
+}
+});
+}
+});
+// Sort classes by metric descending to show hotspots first
+classes.sort((a, b) => {
+let valA = 0, valB = 0;
+if (mode === 'complexity') { valA = a.complexity; valB = b.complexity; }
+else if (mode === 'loc') { valA = a.loc; valB = b.loc; }
+else if (mode === 'commits') { valA = a.commits; valB = b.commits; }
+return valB - valA; // Descending (worst/highest first)
+});
+// Limit number of squares
+const maxSquares = 150;
+const displayClasses = classes.slice(0, maxSquares);
+displayClasses.forEach(c => {
+let val = 0;
+let color = '#ccc';
+if (mode === 'complexity') {
+val = c.complexity || 0;
+} else if (mode === 'loc') {
+val = c.loc || c.loc_alt || 0;
+} else if (mode === 'commits') {
+val = c.commits || 0;
+}
+// Clamp value to P95 max
+let displayVal = val;
+if (displayVal > maxVal) displayVal = maxVal;
+// Use Log scale for better distribution of code metrics (Power Law)
+// Add 1 to avoid log(0)
+const logVal = Math.log(displayVal + 1);
+const logMin = Math.log(minVal + 1);
+const logMax = Math.log(maxVal + 1);
+let t = 0;
+if (logMax > logMin) {
+t = (logVal - logMin) / (logMax - logMin);
+}
+if (mode === 'complexity') {
+// White -> Dark Red
+color = d3.interpolateRgb("#ffffff", "#7f1d1d")(t); 
+} else if (mode === 'loc') {
+// White -> Dark Blue
+color = d3.interpolateRgb("#ffffff", "#1e3a8a")(t); 
+} else if (mode === 'commits') {
+// White -> Dark Purple
+color = d3.interpolateRgb("#ffffff", "#581c87")(t); 
+}
+// Debug first few items to check distribution
+if (displayClasses.indexOf(c) < 3 && debugMatching) {
+console.log(`Mode: ${mode}, Val: ${val}, LogVal: ${logVal.toFixed(2)}, t: ${t.toFixed(2)}, Color: ${color}`);
+}
+// Format tooltip text with better formatting
+const loc = c.loc || c.loc_alt || 0;
+const complexity = c.complexity || 0;
+const commits = c.commits || 0;
+const tooltipText = `Class: ${c.name}\nLOC: ${loc}\nComplexity: ${complexity}\nCommits: ${commits}`;
+heatmapContainer.append('div')
+.attr('class', 'heatmap-square')
+.style('background-color', color)
+.attr('data-tooltip', tooltipText);
+});
+if (classes.length > maxSquares) {
+heatmapContainer.append('div')
+.style('font-size', '10px')
+.style('color', '#64748b')
+.style('padding-left', '4px')
+.text(`+${classes.length - maxSquares}`);
+}
+});
+isUpdatingHeatmap = false;
+}
+// Tab switching
+function switchTab(tab) {
+document.getElementById('overviewTab').style.display = tab === 'overview' ? 'block' : 'none';
+document.getElementById('detailsTab').style.display = tab === 'details' ? 'block' : 'none';
+document.querySelectorAll('.architecture-tab').forEach(btn => {
+btn.classList.toggle('active', btn.dataset.tab === tab);
+});
+if (tab === 'details') {
+renderMainArchitectureDiagram();
+}
+}
+// Overview macro bubble diagram — stable family layout, detail overlay on click
+function renderOverviewDiagram() {
+const container = document.getElementById('overviewDiagram');
+const svg = document.getElementById('overviewSvg');
+if (!svg || typeof d3 === 'undefined') return;
+const width = container.clientWidth || 1000;
+const height = 900;
+const svgD3 = d3.select(svg);
+svgD3.selectAll("*").remove();
+svg.setAttribute('width', width);
+svg.setAttribute('height', height);
+container.style.height = height + 'px';
+if (!architectureData || architectureData.length === 0) {
+svgD3.append("text").attr("x", width / 2).attr("y", height / 2)
+.attr("text-anchor", "middle").attr("fill", "#64748b")
+.text("No architecture data available");
+return;
+}
+const familyColors = {
+'interface': '#3b82f6',
+'application': '#8b5cf6',
+'domain': '#10b981',
+'infrastructure': '#f59e0b',
+'core': '#ef4444',
+'utility': '#06b6d4',
+'development': '#64748b'
+};
+// Map every category label to its family
+const categoryToFamily = new Map();
+architectureData.forEach(layer => {
+layer.categories.forEach(cat => {
+categoryToFamily.set(cat.label, layer.family);
+});
+});
+// Build family-level nodes
+const nodes = [];
+const nodeById = new Map();
+architectureData.forEach(layer => {
+let totalCount = 0;
+layer.categories.forEach(cat => totalCount += cat.count);
+const n = {
+id: layer.family,
+name: layer.family.charAt(0).toUpperCase() + layer.family.slice(1),
+count: totalCount,
+color: familyColors[layer.family] || '#94a3b8',
+radius: Math.max(40, Math.sqrt(totalCount) * 11)
+};
+nodes.push(n);
+nodeById.set(layer.family, n);
+});
+if (nodes.length === 0) return;
+// Scale down bubble radii when they would overflow the viewport.
+// With thousands of classes, sqrt(count)*11 can exceed the SVG dimensions.
+(function() {
+var pad = 60; // collision padding used by the simulation
+var availableArea = width * height * 0.55;
+var totalPackedArea = nodes.reduce(function(sum, n) {
+return sum + Math.PI * (n.radius + pad) * (n.radius + pad);
+}, 0);
+if (totalPackedArea > availableArea) {
+var sf = Math.sqrt(availableArea / totalPackedArea);
+nodes.forEach(function(n) { n.radius = Math.max(35, n.radius * sf); });
+}
+})();
+// Build family-level links
+const pairMap = new Map();
+(dependenciesData || []).forEach(dep => {
+const fromFam = categoryToFamily.get(dep.fromCategory);
+const toFam = categoryToFamily.get(dep.toCategory);
+if (!fromFam || !toFam || fromFam === toFam) return;
+const sorted = [fromFam, toFam].sort();
+const key = sorted.join('||');
+if (!pairMap.has(key)) {
+pairMap.set(key, { a: sorted[0], b: sorted[1], aToB: 0, bToA: 0 });
+}
+const p = pairMap.get(key);
+if (fromFam === p.a) p.aToB += dep.count;
+else p.bToA += dep.count;
+});
+const links = [];
+pairMap.forEach(p => {
+links.push({
+source: p.a,
+target: p.b,
+count: p.aToB + p.bToA,
+bidirectional: p.aToB > 0 && p.bToA > 0
+});
+});
+// SVG defs
+const defs = svgD3.append("defs");
+// Normal arrow (end)
+defs.append("marker")
+.attr("id", "ov-arrow")
+.attr("viewBox", "0 0 10 6")
+.attr("refX", 9).attr("refY", 3)
+.attr("markerWidth", 10).attr("markerHeight", 8)
+.attr("markerUnits", "userSpaceOnUse")
+.attr("orient", "auto")
+.append("polygon")
+.attr("points", "0 0, 10 3, 0 6")
+.attr("fill", "#94a3b8");
+// Bidirectional arrow (end)
+defs.append("marker")
+.attr("id", "ov-arrow-bidir-end")
+.attr("viewBox", "0 0 10 6")
+.attr("refX", 9).attr("refY", 3)
+.attr("markerWidth", 10).attr("markerHeight", 8)
+.attr("markerUnits", "userSpaceOnUse")
+.attr("orient", "auto")
+.append("polygon")
+.attr("points", "0 0, 10 3, 0 6")
+.attr("fill", "#ef4444");
+// Bidirectional arrow (start — reverse direction)
+defs.append("marker")
+.attr("id", "ov-arrow-bidir-start")
+.attr("viewBox", "0 0 10 6")
+.attr("refX", 1).attr("refY", 3)
+.attr("markerWidth", 10).attr("markerHeight", 8)
+.attr("markerUnits", "userSpaceOnUse")
+.attr("orient", "auto")
+.append("polygon")
+.attr("points", "10 0, 0 3, 10 6")
+.attr("fill", "#ef4444");
+// Detail sub-arrow (small, for category links)
+defs.append("marker")
+.attr("id", "ov-arrow-detail")
+.attr("viewBox", "0 0 10 6")
+.attr("refX", 9).attr("refY", 3)
+.attr("markerWidth", 8).attr("markerHeight", 6)
+.attr("markerUnits", "userSpaceOnUse")
+.attr("orient", "auto")
+.append("polygon")
+.attr("points", "0 0, 10 3, 0 6")
+.attr("fill", "#94a3b8");
+const filter = defs.append("filter")
+.attr("id", "bubble-shadow")
+.attr("x", "-20%").attr("y", "-20%")
+.attr("width", "140%").attr("height", "140%");
+filter.append("feDropShadow")
+.attr("dx", 0).attr("dy", 3)
+.attr("stdDeviation", 4).attr("flood-opacity", 0.12);
+// Force simulation (family level only — stable)
+const simulation = d3.forceSimulation(nodes)
+.force("link", d3.forceLink(links).id(d => d.id).distance(300).strength(0.3))
+.force("charge", d3.forceManyBody().strength(-1500))
+.force("center", d3.forceCenter(width / 2, height / 2))
+.force("collision", d3.forceCollide().radius(d => d.radius + 60))
+.force("bounds", function() {
+return function() {
+nodes.forEach(n => {
+n.x = Math.max(n.radius + 20, Math.min(width - n.radius - 20, n.x));
+n.y = Math.max(n.radius + 20, Math.min(height - n.radius - 20, n.y));
+});
+};
+}())
+.alphaDecay(0.02);
+function linkStroke(d) {
+return Math.max(1.5, Math.min(5, 1 + Math.log(d.count + 1) * 0.8));
+}
+// Curve path helper
+function curvePath(sx, sy, tx, ty) {
+const dx = tx - sx, dy = ty - sy;
+const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+const mx = (sx + tx) / 2, my = (sy + ty) / 2;
+const off = dist * 0.08;
+const cx = mx + (-dy / dist) * off;
+const cy = my + (dx / dist) * off;
+return { path: `M${sx},${sy} Q${cx},${cy} ${tx},${ty}`, lx: 0.25 * sx + 0.5 * cx + 0.25 * tx, ly: 0.25 * sy + 0.5 * cy + 0.25 * ty };
+}
+// Draw family-level links
+const linkGroup = svgD3.append("g");
+const linkEls = linkGroup.selectAll("path")
+.data(links)
+.join("path")
+.attr("fill", "none")
+.attr("stroke", d => d.bidirectional ? "#ef4444" : "#94a3b8")
+.attr("stroke-width", linkStroke)
+.attr("stroke-opacity", d => d.bidirectional ? 0.55 : 0.3)
+.attr("marker-end", d => d.bidirectional ? "url(#ov-arrow-bidir-end)" : "url(#ov-arrow)")
+.attr("marker-start", d => d.bidirectional ? "url(#ov-arrow-bidir-start)" : null);
+// Dependency count labels
+const linkLabels = svgD3.append("g");
+const linkLabelEls = linkLabels.selectAll("g")
+.data(links)
+.join("g");
+linkLabelEls.append("rect")
+.attr("rx", 8)
+.attr("fill", d => d.bidirectional ? "#fef2f2" : "white")
+.attr("stroke", d => d.bidirectional ? "#fecaca" : "#e2e8f0")
+.attr("stroke-width", 1);
+linkLabelEls.append("text")
+.text(d => d.count)
+.attr("text-anchor", "middle")
+.attr("dy", "0.35em")
+.attr("font-size", 11)
+.attr("font-weight", 600)
+.attr("fill", d => d.bidirectional ? "#dc2626" : "#64748b")
+.attr("pointer-events", "none");
+linkLabelEls.each(function() {
+const g = d3.select(this);
+const text = g.select("text").node();
+if (text) {
+const bbox = text.getBBox();
+g.select("rect")
+.attr("x", bbox.x - 6).attr("y", bbox.y - 3)
+.attr("width", bbox.width + 12).attr("height", bbox.height + 6);
+}
+});
+// Draw family nodes
+const nodeGroup = svgD3.append("g");
+const nodeEls = nodeGroup.selectAll("g")
+.data(nodes)
+.join("g")
+.style("cursor", "pointer")
+.call(d3.drag()
+.on("start", function(event, d) {
+d._dragged = false;
+d._startX = event.x; d._startY = event.y;
+d.fx = d.x; d.fy = d.y;
+})
+.on("drag", function(event, d) {
+const dx = event.x - d._startX, dy = event.y - d._startY;
+if (!d._dragged && (dx * dx + dy * dy) > 25) {
+d._dragged = true;
+if (!event.active) simulation.alphaTarget(0.02).restart();
+}
+if (d._dragged) {
+d.fx = event.x; d.fy = event.y;
+}
+})
+.on("end", function(event, d) {
+if (d._dragged) {
+if (!event.active) simulation.alphaTarget(0);
+d.fx = null; d.fy = null;
+} else {
+d.fx = null; d.fy = null;
+}
+})
+);
+nodeEls.append("circle")
+.attr("r", d => d.radius)
+.attr("fill", d => d.color)
+.attr("stroke", d => d3.color(d.color).darker(0.3))
+.attr("stroke-width", 2.5)
+.attr("filter", "url(#bubble-shadow)");
+nodeEls.append("text")
+.text(d => d.name)
+.attr("text-anchor", "middle")
+.attr("dy", "0.35em")
+.attr("font-size", d => Math.max(13, Math.min(18, d.radius * 0.35)))
+.attr("font-weight", 600)
+.attr("fill", d => {
+const c = d3.color(d.color);
+const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+return lum > 150 ? '#1e293b' : '#ffffff';
+})
+.attr("pointer-events", "none");
+nodeEls.append("text")
+.text(d => d.count + ' classes')
+.attr("text-anchor", "middle")
+.attr("dy", d => Math.max(13, Math.min(18, d.radius * 0.35)) * 0.8 + 6)
+.attr("font-size", d => Math.max(10, Math.min(13, d.radius * 0.22)))
+.attr("font-weight", 400)
+.attr("fill", d => {
+const c = d3.color(d.color);
+const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+return lum > 150 ? '#475569' : 'rgba(255,255,255,0.8)';
+})
+.attr("pointer-events", "none");
+// Detail overlay layer (hidden by default)
+const detailLayer = svgD3.append("g").attr("class", "detail-overlay").style("display", "none");
+let activeFamily = null;
+function showDetail(familyKey) {
+if (activeFamily === familyKey) {
+hideDetail();
+return;
+}
+activeFamily = familyKey;
+detailLayer.selectAll("*").remove();
+detailLayer.style("display", null);
+// Hide all family-level arrows (replaced by detail arrows for the active family)
+linkEls.attr("stroke-opacity", 0);
+linkLabelEls.attr("opacity", 0);
+nodeEls.select("circle").attr("opacity", d => d.id === familyKey ? 1 : 0.35);
+nodeEls.selectAll("text").attr("opacity", d => d.id === familyKey ? 1 : 0.35);
+const parentNode = nodeById.get(familyKey);
+if (!parentNode) return;
+const layer = architectureData.find(l => l.family === familyKey);
+if (!layer) return;
+// Build category sub-nodes arranged in a circle around the parent
+const cats = layer.categories;
+const catNodes = [];
+const catById = new Map();
+const maxSubR = Math.max(18, parentNode.radius * 0.6);
+const subRadius = parentNode.radius + Math.max(60, maxSubR + 30);
+cats.forEach((cat, i) => {
+const angle = (2 * Math.PI / cats.length) * i - Math.PI / 2;
+let name = cat.shortName.replace(/_/g, ' ');
+name = name.charAt(0).toUpperCase() + name.slice(1);
+const r = Math.min(maxSubR, Math.max(18, Math.sqrt(cat.count) * 7));
+const rawX = parentNode.x + subRadius * Math.cos(angle);
+const rawY = parentNode.y + subRadius * Math.sin(angle);
+const cn = {
+id: cat.label,
+name: name,
+count: cat.count,
+x: Math.max(r + 10, Math.min(width - r - 10, rawX)),
+y: Math.max(r + 10, Math.min(height - r - 10, rawY)),
+radius: r,
+color: parentNode.color
+};
+catNodes.push(cn);
+catById.set(cat.label, cn);
+});
+// Build intra-family category links
+const catPairMap = new Map();
+(dependenciesData || []).forEach(dep => {
+const fFrom = categoryToFamily.get(dep.fromCategory);
+const fTo = categoryToFamily.get(dep.toCategory);
+if (fFrom !== familyKey || fTo !== familyKey) return;
+if (dep.fromCategory === dep.toCategory) return;
+if (!catById.has(dep.fromCategory) || !catById.has(dep.toCategory)) return;
+const sorted = [dep.fromCategory, dep.toCategory].sort();
+const key = sorted.join('||');
+if (!catPairMap.has(key)) {
+catPairMap.set(key, { a: sorted[0], b: sorted[1], aToB: 0, bToA: 0 });
+}
+const p = catPairMap.get(key);
+if (dep.fromCategory === p.a) p.aToB += dep.count;
+else p.bToA += dep.count;
+});
+const catLinks = [];
+catPairMap.forEach(p => {
+catLinks.push({
+source: catById.get(p.a),
+target: catById.get(p.b),
+count: p.aToB + p.bToA,
+bidirectional: p.aToB > 0 && p.bToA > 0
+});
+});
+// Build cross-family links: other family bubble ↔ category sub-node
+const crossPairMap = new Map();
+(dependenciesData || []).forEach(dep => {
+const fFrom = categoryToFamily.get(dep.fromCategory);
+const fTo = categoryToFamily.get(dep.toCategory);
+if (!fFrom || !fTo) return;
+let catLabel, otherFam, fromIsActive;
+if (fFrom === familyKey && fTo !== familyKey) {
+catLabel = dep.fromCategory; otherFam = fTo; fromIsActive = true;
+} else if (fTo === familyKey && fFrom !== familyKey) {
+catLabel = dep.toCategory; otherFam = fFrom; fromIsActive = false;
+} else {
+return;
+}
+if (!catById.has(catLabel) || !nodeById.has(otherFam)) return;
+const sorted = [catLabel, otherFam].sort();
+const key = sorted.join('||');
+if (!crossPairMap.has(key)) {
+crossPairMap.set(key, { a: sorted[0], b: sorted[1], aToB: 0, bToA: 0 });
+}
+const p = crossPairMap.get(key);
+// direction: active category → other family
+if (fromIsActive) {
+if (catLabel === p.a) p.aToB += dep.count;
+else p.bToA += dep.count;
+} else {
+if (otherFam === p.a) p.aToB += dep.count;
+else p.bToA += dep.count;
+}
+});
+const crossLinks = [];
+crossPairMap.forEach(p => {
+const aIsCat = catById.has(p.a);
+const catNode = aIsCat ? catById.get(p.a) : catById.get(p.b);
+const famId = aIsCat ? p.b : p.a;
+const famNode = nodeById.get(famId);
+if (!catNode || !famNode) return;
+crossLinks.push({
+catNode: catNode,
+famNode: famNode,
+famId: famId,
+count: p.aToB + p.bToA,
+bidirectional: p.aToB > 0 && p.bToA > 0
+});
+});
+// Draw connecting spokes from parent to each sub-node
+detailLayer.selectAll(".detail-spoke")
+.data(catNodes)
+.join("line")
+.attr("class", "detail-spoke")
+.attr("x1", parentNode.x).attr("y1", parentNode.y)
+.attr("x2", d => d.x).attr("y2", d => d.y)
+.attr("stroke", parentNode.color)
+.attr("stroke-width", 1)
+.attr("stroke-opacity", 0.15)
+.attr("stroke-dasharray", "4 3");
+// Draw cross-family links (other family → category sub-node)
+detailLayer.selectAll(".detail-cross")
+.data(crossLinks)
+.join("path")
+.attr("class", "detail-cross")
+.attr("fill", "none")
+.attr("stroke", d => d.bidirectional ? "#ef4444" : "#94a3b8")
+.attr("stroke-width", d => Math.max(1.5, Math.min(4, 1 + Math.log(d.count + 1) * 0.7)))
+.attr("stroke-opacity", d => d.bidirectional ? 0.5 : 0.3)
+.attr("marker-end", d => d.bidirectional ? "url(#ov-arrow-bidir-end)" : "url(#ov-arrow)")
+.attr("marker-start", d => d.bidirectional ? "url(#ov-arrow-bidir-start)" : null)
+.attr("d", d => {
+const sx = d.famNode.x, sy = d.famNode.y;
+const tx = d.catNode.x, ty = d.catNode.y;
+const dx = tx - sx, dy = ty - sy;
+const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+const startX = sx + (dx / dist) * d.famNode.radius;
+const startY = sy + (dy / dist) * d.famNode.radius;
+const endX = tx - (dx / dist) * (d.catNode.radius + 4);
+const endY = ty - (dy / dist) * (d.catNode.radius + 4);
+return curvePath(startX, startY, endX, endY).path;
+});
+// Draw cross-family link labels
+detailLayer.selectAll(".detail-cross-label")
+.data(crossLinks)
+.join("g")
+.attr("class", "detail-cross-label")
+.each(function(d) {
+const g = d3.select(this);
+const sx = d.famNode.x, sy = d.famNode.y;
+const tx = d.catNode.x, ty = d.catNode.y;
+const dx = tx - sx, dy = ty - sy;
+const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+const startX = sx + (dx / dist) * d.famNode.radius;
+const startY = sy + (dy / dist) * d.famNode.radius;
+const endX = tx - (dx / dist) * (d.catNode.radius + 4);
+const endY = ty - (dy / dist) * (d.catNode.radius + 4);
+const c = curvePath(startX, startY, endX, endY);
+g.attr("transform", `translate(${c.lx},${c.ly})`);
+g.append("rect").attr("rx", 6)
+.attr("fill", d.bidirectional ? "#fef2f2" : "white")
+.attr("stroke", d.bidirectional ? "#fecaca" : "#e2e8f0")
+.attr("stroke-width", 1);
+const txt = g.append("text").text(d.count)
+.attr("text-anchor", "middle").attr("dy", "0.35em")
+.attr("font-size", 10).attr("font-weight", 600)
+.attr("fill", d.bidirectional ? "#dc2626" : "#64748b")
+.attr("pointer-events", "none");
+const bbox = txt.node().getBBox();
+g.select("rect")
+.attr("x", bbox.x - 4).attr("y", bbox.y - 2)
+.attr("width", bbox.width + 8).attr("height", bbox.height + 4);
+});
+// Draw intra-family category links
+detailLayer.selectAll(".detail-link")
+.data(catLinks)
+.join("path")
+.attr("class", "detail-link")
+.attr("fill", "none")
+.attr("stroke", d => d.bidirectional ? "#ef4444" : "#94a3b8")
+.attr("stroke-width", d => Math.max(1, Math.min(3, Math.log(d.count + 1) * 0.7)))
+.attr("stroke-opacity", 0.5)
+.attr("marker-end", "url(#ov-arrow-detail)")
+.attr("d", d => {
+const dx = d.target.x - d.source.x, dy = d.target.y - d.source.y;
+const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+const sx = d.source.x + (dx / dist) * d.source.radius;
+const sy = d.source.y + (dy / dist) * d.source.radius;
+const tx = d.target.x - (dx / dist) * (d.target.radius + 3);
+const ty = d.target.y - (dy / dist) * (d.target.radius + 3);
+return curvePath(sx, sy, tx, ty).path;
+});
+// Draw sub-bubbles
+const subNodes = detailLayer.selectAll(".detail-node")
+.data(catNodes)
+.join("g")
+.attr("class", "detail-node")
+.attr("transform", d => `translate(${d.x},${d.y})`);
+subNodes.append("circle")
+.attr("r", d => d.radius)
+.attr("fill", "white")
+.attr("stroke", d => d.color)
+.attr("stroke-width", 2)
+.attr("filter", "url(#bubble-shadow)");
+subNodes.append("text")
+.text(d => d.name)
+.attr("text-anchor", "middle")
+.attr("dy", "-0.2em")
+.attr("font-size", d => Math.max(9, Math.min(12, d.radius * 0.4)))
+.attr("font-weight", 500)
+.attr("fill", "#1e293b")
+.attr("pointer-events", "none");
+subNodes.append("text")
+.text(d => d.count)
+.attr("text-anchor", "middle")
+.attr("dy", "1.1em")
+.attr("font-size", d => Math.max(8, Math.min(10, d.radius * 0.35)))
+.attr("font-weight", 400)
+.attr("fill", "#64748b")
+.attr("pointer-events", "none");
+}
+function hideDetail() {
+activeFamily = null;
+detailLayer.style("display", "none").selectAll("*").remove();
+// Restore main view
+linkEls.attr("stroke-opacity", d => d.bidirectional ? 0.55 : 0.3);
+linkLabelEls.attr("opacity", 1);
+nodeEls.select("circle").attr("opacity", 1);
+nodeEls.selectAll("text").attr("opacity", 1);
+}
+// Click on family bubble → toggle detail
+nodeEls.on("click", function(event, d) {
+event.stopPropagation();
+showDetail(d.id);
+});
+// Click on background → close detail
+svgD3.on("click", function() {
+if (activeFamily) hideDetail();
+});
+// Hover interactions (only when detail not shown)
+nodeEls.on("mouseover", function(event, d) {
+if (activeFamily) return;
+linkEls
+.attr("stroke-opacity", l => {
+const sId = l.source.id || l.source;
+const tId = l.target.id || l.target;
+return (sId === d.id || tId === d.id) ? 0.75 : 0.06;
+})
+.attr("stroke-width", l => {
+const sId = l.source.id || l.source;
+const tId = l.target.id || l.target;
+const base = linkStroke(l);
+return (sId === d.id || tId === d.id) ? base + 1.5 : base;
+});
+linkLabelEls.attr("opacity", l => {
+const sId = l.source.id || l.source;
+const tId = l.target.id || l.target;
+return (sId === d.id || tId === d.id) ? 1 : 0.15;
+});
+d3.select(this).select("circle")
+.attr("stroke-width", 4)
+.attr("stroke", d3.color(d.color).darker(0.6));
+})
+.on("mouseout", function(event, d) {
+if (activeFamily) return;
+linkEls
+.attr("stroke-opacity", l => l.bidirectional ? 0.55 : 0.3)
+.attr("stroke-width", linkStroke);
+linkLabelEls.attr("opacity", 1);
+d3.select(this).select("circle")
+.attr("stroke-width", 2.5)
+.attr("stroke", d3.color(d.color).darker(0.3));
+});
+// Tick
+simulation.on("tick", () => {
+linkEls.attr("d", d => {
+const dx = d.target.x - d.source.x, dy = d.target.y - d.source.y;
+const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+const sx = d.source.x + (dx / dist) * d.source.radius;
+const sy = d.source.y + (dy / dist) * d.source.radius;
+const tx = d.target.x - (dx / dist) * (d.target.radius + 4);
+const ty = d.target.y - (dy / dist) * (d.target.radius + 4);
+return curvePath(sx, sy, tx, ty).path;
+});
+nodeEls.attr("transform", d => `translate(${d.x},${d.y})`);
+linkLabelEls.attr("transform", d => {
+const dx = d.target.x - d.source.x, dy = d.target.y - d.source.y;
+const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+const sx = d.source.x + (dx / dist) * d.source.radius;
+const sy = d.source.y + (dy / dist) * d.source.radius;
+const tx = d.target.x - (dx / dist) * (d.target.radius + 4);
+const ty = d.target.y - (dy / dist) * (d.target.radius + 4);
+const c = curvePath(sx, sy, tx, ty);
+return `translate(${c.lx},${c.ly})`;
+});
+});
+}
+</script>
+</div>
+</main>
+<!-- File explorer sidebar: a real nested tree, flattened into one list so Alpine
+can render any depth with a single loop. -->
+<div x-data="fileSidebar()" x-cloak
+@keydown.window="if ((e=$event).ctrlKey && e.key==='b') { e.preventDefault(); toggle(); }">
+<!-- Mobile backdrop -->
+<div x-show="open" x-transition:enter="transition-opacity ease-out duration-300"
+x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+x-transition:leave="transition-opacity ease-in duration-200"
+x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+@click="toggle()" class="fixed inset-0 bg-black/30 z-40 lg:hidden"></div>
+<!-- Sidebar panel -->
+<div :class="open ? 'translate-x-0' : 'translate-x-full'" class="file-sidebar" id="file-sidebar-panel">
+<!-- Header -->
+<div class="flex items-center justify-between px-5 pt-5 pb-3">
+<h2 class="card-title text-base">Files</h2>
+<button @click="toggle()" aria-label="Close the file explorer"
+class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-600 transition-colors">
+<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+</svg>
+</button>
+</div>
+<!-- Search -->
+<div class="px-5 pb-3">
+<div class="relative">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2">
+<path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+</svg>
+<input type="search" x-model.debounce.200ms="query" aria-label="Search a file"
+placeholder="Search a file"
+class="w-full bg-slate-50 border border-slate-200 rounded-full pl-10 pr-3 py-2 text-sm
+placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500
+focus:border-transparent focus:bg-white transition-colors">
+</div>
+</div>
+<!-- Scope: everything, or only files carrying a risk -->
+<div class="px-5 pb-3">
+<div class="seg w-full" role="tablist" aria-label="Filter files">
+<button role="tab" class="seg-item flex-1 text-center" :class="onlyAtRisk ? '' : 'seg-item--active'"
+:aria-selected="onlyAtRisk ? 'false' : 'true'" @click="onlyAtRisk = false">All</button>
+<button role="tab" class="seg-item flex-1 text-center" :class="onlyAtRisk ? 'seg-item--active' : ''"
+:aria-selected="onlyAtRisk ? 'true' : 'false'" @click="onlyAtRisk = true">
+At risk <span class="text-slate-600 font-normal" x-text="atRiskCount"></span>
+</button>
+</div>
+</div>
+<!-- Tree -->
+<div class="overflow-y-auto flex-1 px-3 pb-4">
+<template x-for="n in visibleNodes" :key="n.id">
+<div>
+<!-- Folder -->
+<button x-show="n.type === 'dir'" @click="toggleDir(n)"
+:style="`padding-left: ${0.5 + n.depth * 0.75}rem`"
+:aria-expanded="n.expanded ? 'true' : 'false'"
+class="w-full flex items-center gap-1.5 pr-2 py-1.5 rounded-lg text-left
+text-slate-500 hover:bg-slate-50 transition-colors group">
+<svg :class="n.expanded ? 'rotate-90' : ''"
+class="w-3 h-3 shrink-0 text-slate-300 group-hover:text-slate-500 transition-transform"
+xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+</svg>
+<span class="dot shrink-0" :class="n.sev"></span>
+<span class="font-mono text-xs truncate" x-text="n.name" :title="n.path"></span>
+</button>
+<!-- File -->
+<button x-show="n.type === 'file'" @click="selectFile(n.file)"
+:data-sb-path="n.path"
+:style="`padding-left: ${1.5 + n.depth * 0.75}rem`"
+:aria-current="n.file && selectedPath === n.file.path ? 'true' : 'false'"
+class="w-full flex items-center gap-1.5 pr-3 py-1.5 rounded-full text-left transition-colors"
+:class="n.file && selectedPath === n.file.path
+? 'bg-slate-900 text-white'
+: 'text-slate-600 hover:bg-slate-50'">
+<span class="dot shrink-0" :class="n.sev"></span>
+<span class="font-mono text-xs truncate" x-text="n.name" :title="n.path"></span>
+<span x-show="n.file && n.file.isTest"
+class="shrink-0 px-1 py-px rounded text-[10px] font-medium leading-tight"
+:class="n.file && selectedPath === n.file.path ? 'bg-white/20 text-white' : 'bg-violet-50 text-violet-600'">test</span>
+</button>
+</div>
+</template>
+<p x-show="!visibleNodes.length" class="text-xs text-slate-500 text-center py-8">
+<span x-show="query">No file matches <span class="font-medium" x-text="query"></span>.</span>
+<span x-show="!query && onlyAtRisk">No file carries a risk.</span>
+</p>
+</div>
+<!-- Legend -->
+<div class="px-5 py-3 border-t border-slate-100 flex items-center gap-4 text-[11px] text-slate-500">
+<span class="flex items-center gap-1.5"><span class="dot sev-good"></span> clean</span>
+<span class="flex items-center gap-1.5"><span class="dot sev-warn"></span> some risks</span>
+<span class="flex items-center gap-1.5"><span class="dot sev-bad"></span> many risks</span>
+</div>
+</div>
+<!-- FAB toggle -->
+<button x-show="!open" x-transition @click="toggle()"
+class="fixed bottom-6 right-6 z-50 w-12 h-12 bg-slate-800 hover:bg-slate-900 text-white rounded-full shadow-lg flex items-center justify-center transition-colors"
+title="Browse files (Ctrl+B)"
+aria-label="Browse files">
+<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+</svg>
+</button>
+</div>
+<script>
+function fileSidebar() {
+const isDesktop = window.innerWidth >= 1024;
+const stored = localStorage.getItem('ast-sidebar-open');
+const isExplorerPage = false;
+// The tree is the explorer's main navigation, so it is always open there.
+// Everywhere else it is a side tool: closed until asked for (FAB or Ctrl+B).
+const initialOpen = isExplorerPage ? true : (stored !== null ? stored === 'true' : false);
+return {
+open: initialOpen,
+query: '',
+onlyAtRisk: false,
+files: [],
+risksByPath: {},
+nodes: [],
+collapsed: {},
+selectedPath: '',
+isExplorerPage: isExplorerPage,
+init() {
+const d = window.__AST_DATA__ || {};
+this.files = d.files || [];
+this.risksByPath = d.risks || {};
+this.buildTree();
+if (this.open && isDesktop) this.pushMain(true);
+if (this.isExplorerPage) {
+window.addEventListener('explorer-file-selected', (e) => {
+if (e.detail && e.detail.path) {
+this.selectedPath = e.detail.path;
+this.revealPath(e.detail.path);
+}
+});
+// The explorer may have selected a deep-linked file before this
+// component was listening, so resolve ?file= here as well.
+this.selectFromQuery();
+}
+},
+toggle() {
+this.open = !this.open;
+localStorage.setItem('ast-sidebar-open', this.open);
+if (window.innerWidth >= 1024) this.pushMain(this.open);
+document.body.style.overflow = (this.open && window.innerWidth < 1024) ? 'hidden' : '';
+},
+pushMain(push) {
+const main = document.querySelector('main.col-span-full, main.col-span-6');
+if (main) {
+main.style.transition = 'margin-right 0.3s ease';
+main.style.marginRight = push ? '320px' : '0';
+}
+},
+// Resolve ?file=<hash|shortPath|path> the same way the explorer does
+selectFromQuery() {
+let param = null;
+try { param = new URLSearchParams(window.location.search).get('file'); } catch (e) { return; }
+if (!param) return;
+const f = this.files.find(x => (x.pathHash || '') === param)
+|| this.files.find(x => (x.shortPath || '') === param)
+|| this.files.find(x => (x.path || '') === param);
+if (!f) return;
+this.selectedPath = f.path;
+this.revealPath(f.path);
+},
+// Risks are keyed by path hash, like everywhere else in the report data
+risksFor(f) { return this.risksByPath[f.pathHash] || []; },
+severityOf(count) {
+if (count >= 3) return 'sev-bad';
+if (count >= 1) return 'sev-warn';
+return 'sev-good';
+},
+get atRiskCount() {
+return this.files.filter(f => this.risksFor(f).length > 0).length;
+},
+// Build a nested tree, then flatten it into an ordered list of nodes that
+// carry their own depth. One Alpine loop can then render any depth.
+buildTree() {
+const root = { children: new Map(), files: [] };
+for (const f of this.files) {
+const parts = (f.shortPath || f.path || '').split('/').filter(Boolean);
+const fileName = parts.pop();
+let node = root;
+for (const part of parts) {
+if (!node.children.has(part)) node.children.set(part, { children: new Map(), files: [] });
+node = node.children.get(part);
+}
+node.files.push({ name: fileName, file: f });
+}
+const out = [];
+let seq = 0;
+const walk = (node, depth, prefix) => {
+for (const [name, child] of [...node.children.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+const path = prefix ? prefix + '/' + name : name;
+// A folder inherits the worst severity of what it contains
+const worst = this.worstSeverityIn(child);
+out.push({ id: 'd' + (seq++), type: 'dir', name, path, depth, sev: worst });
+walk(child, depth + 1, path);
+}
+for (const entry of node.files.sort((a, b) => a.name.localeCompare(b.name))) {
+const count = this.risksFor(entry.file).length;
+out.push({
+id: 'f' + (seq++), type: 'file', name: entry.name,
+path: entry.file.shortPath || entry.file.path,
+depth, file: entry.file, sev: this.severityOf(count),
+});
+}
+};
+walk(root, 0, '');
+this.nodes = out;
+// A large tree opens on its first level only: thirteen thousand
+// files unfolded are a hundred and fifty thousand elements, and
+// seconds before any page of the report shows.
+if (out.length > 1500) {
+const folded = {};
+for (const n of out) if (n.type === 'dir' && n.depth >= 1) folded[n.path] = true;
+this.collapsed = folded;
+}
+},
+worstSeverityIn(node) {
+let max = 0;
+const visit = (n) => {
+for (const entry of n.files) max = Math.max(max, this.risksFor(entry.file).length);
+for (const child of n.children.values()) visit(child);
+};
+visit(node);
+return this.severityOf(max);
+},
+// Visibility is derived: a node shows when no ancestor is collapsed. A
+// search or the "at risk" filter hides non-matching files and any folder
+// left empty by the filter.
+get visibleNodes() {
+// Closed, the panel holds nothing: it is on every page.
+if (!this.open) return [];
+const q = this.query.trim().toLowerCase();
+const keep = new Set();
+if (q || this.onlyAtRisk) {
+for (const n of this.nodes) {
+if (n.type !== 'file') continue;
+if (q && !(n.path || '').toLowerCase().includes(q)) continue;
+if (this.onlyAtRisk && this.risksFor(n.file).length === 0) continue;
+keep.add(n.path);
+const parts = (n.path || '').split('/');
+for (let i = 1; i < parts.length; i++) keep.add(parts.slice(0, i).join('/'));
+}
+}
+const out = [];
+for (const n of this.nodes) {
+if ((q || this.onlyAtRisk) && !keep.has(n.path)) continue;
+// While filtering, everything matching stays expanded
+const collapsedAncestor = (q || this.onlyAtRisk) ? false : this.hasCollapsedAncestor(n.path);
+if (collapsedAncestor) continue;
+out.push(n.type === 'dir'
+? { ...n, expanded: (q || this.onlyAtRisk) ? true : !this.collapsed[n.path] }
+: n);
+}
+return out;
+},
+hasCollapsedAncestor(path) {
+const parts = (path || '').split('/');
+for (let i = 1; i < parts.length; i++) {
+if (this.collapsed[parts.slice(0, i).join('/')]) return true;
+}
+return false;
+},
+toggleDir(n) {
+this.collapsed = { ...this.collapsed, [n.path]: !this.collapsed[n.path] };
+},
+// Make sure a deep-linked file is neither hidden inside a collapsed
+// folder nor off-screen in a long tree
+revealPath(fullPath) {
+const f = this.files.find(x => x.path === fullPath);
+const rel = (f && (f.shortPath || f.path)) || fullPath;
+const parts = rel.split('/');
+const next = { ...this.collapsed };
+for (let i = 1; i < parts.length; i++) delete next[parts.slice(0, i).join('/')];
+this.collapsed = next;
+this.$nextTick(() => {
+const el = document.querySelector(`[data-sb-path="${CSS.escape(rel)}"]`);
+if (el) el.scrollIntoView({ block: 'center' });
+});
+},
+selectFile(f) {
+this.selectedPath = f.path;
+if (this.isExplorerPage) {
+this.$dispatch('sidebar-select-file', { path: f.path, pathHash: f.pathHash || f.shortPath || f.path });
+} else {
+window.location.href = 'explorer.html?file=' + encodeURIComponent(f.pathHash || f.shortPath || f.path);
+}
+},
+};
+}
+</script>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js-legacy@7.3.3/dist/pixi-legacy.min.js" defer></script>
+<!-- Generic table sorting: makes every <table class="sortable"> header clickable. No dependency. -->
+<script type="text/javascript">
+(function () {
+'use strict';
+// Number at the beginning of a cell: "12", "-3.5", "1 234", "1.2 K", "45%"
+var LEADING_NUMBER = /^([+-]?\d[\d\s,.]*)\s*([kmgt])?\s*%?/i;
+var SCALES = { k: 1e3, m: 1e6, g: 1e9, t: 1e12 };
+var EMPTY_VALUES = ['', '-', '--', 'n/a', 'na'];
+function cellText(row, index) {
+var cell = row.cells[index];
+if (!cell) {
+return '';
+}
+// Non breaking spaces are common in formatted numbers
+return (cell.textContent || '').replace(/ /g, ' ').trim();
+}
+// Returns a number, or null when the cell holds no numeric value.
+function parseNumber(text) {
+if (EMPTY_VALUES.indexOf(text.toLowerCase()) !== -1) {
+return null;
+}
+var match = text.match(LEADING_NUMBER);
+if (!match) {
+return null;
+}
+var digits = match[1].replace(/\s/g, '');
+if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits)) {
+digits = digits.replace(/,/g, ''); // "1,234" : thousand separator
+} else {
+digits = digits.replace(',', '.'); // "1,2" : decimal comma
+}
+var value = parseFloat(digits);
+if (isNaN(value)) {
+return null;
+}
+return value * (SCALES[(match[2] || '').toLowerCase()] || 1);
+}
+// Rows spanning several columns (empty states, notices) are never sorted.
+function isSortableRow(row) {
+for (var i = 0; i < row.cells.length; i++) {
+if (row.cells[i].colSpan > 1) {
+return false;
+}
+}
+return true;
+}
+function sortableRows(table) {
+var body = table.tBodies[0];
+if (!body) {
+return [];
+}
+// body.rows only contains real <tr>, so Alpine <template> blocks are ignored
+return Array.prototype.filter.call(body.rows, isSortableRow);
+}
+// Headers of the last row of the <thead>.
+function headerCells(table) {
+var head = table.tHead;
+if (!head || !head.rows.length) {
+return [];
+}
+var row = head.rows[head.rows.length - 1];
+return Array.prototype.filter.call(row.cells, function (cell) {
+return cell.tagName === 'TH';
+});
+}
+// Auto detection: numeric when most of the filled cells parse as numbers.
+function isNumericColumn(rows, index) {
+var numeric = 0;
+var filled = 0;
+for (var i = 0; i < rows.length; i++) {
+var text = cellText(rows[i], index);
+if (!text) {
+continue;
+}
+filled++;
+if (parseNumber(text) !== null) {
+numeric++;
+}
+}
+return filled > 0 && (numeric / filled) >= 0.6;
+}
+function reorder(table, state) {
+var body = table.tBodies[0];
+if (!body) {
+return;
+}
+var factor = state.direction === 'descending' ? -1 : 1;
+var allRows = Array.prototype.slice.call(body.rows);
+var items = allRows.filter(isSortableRow).map(function (row, position) {
+var text = cellText(row, state.index);
+return {
+row: row,
+position: position,
+text: text,
+value: state.numeric ? parseNumber(text) : null
+};
+});
+items.sort(function (a, b) {
+if (state.numeric) {
+// Cells without value always land at the bottom
+if (a.value === null || b.value === null) {
+if (a.value === b.value) {
+return a.position - b.position;
+}
+return a.value === null ? 1 : -1;
+}
+if (a.value !== b.value) {
+return (a.value - b.value) * factor;
+}
+} else {
+if (!a.text || !b.text) {
+if (a.text === b.text) {
+return a.position - b.position;
+}
+return a.text ? -1 : 1;
+}
+var comparison = a.text.localeCompare(b.text, undefined, { numeric: true, sensitivity: 'base' });
+if (comparison !== 0) {
+return comparison * factor;
+}
+}
+return a.position - b.position; // stable for ties
+});
+// Re-inject the sorted rows, keeping the non sortable rows at their own index
+var fragment = document.createDocumentFragment();
+var cursor = 0;
+allRows.forEach(function (row) {
+fragment.appendChild(isSortableRow(row) ? items[cursor++].row : row);
+});
+body.appendChild(fragment);
+}
+// Applies the sort without letting our own DOM moves wake up the observer.
+function applySort(table, state) {
+var observer = table.astSortObserver;
+if (observer) {
+observer.disconnect();
+}
+reorder(table, state);
+if (observer) {
+observer.observe(table.tBodies[0], { childList: true, subtree: true, characterData: true });
+}
+}
+// Some tables are rendered client side (Alpine x-for in linters.html): rows appear or are
+// rewritten after a filter change, which would silently reset the order. We watch the tbody
+// and replay the current sort. Alpine keeps its own references to the rows, so moving them
+// around does not break its bookkeeping: it may reorder them on the next update, and we
+// simply sort again.
+function watchRerenders(table) {
+var body = table.tBodies[0];
+if (!body || typeof MutationObserver === 'undefined') {
+return;
+}
+var scheduled = false;
+var observer = new MutationObserver(function () {
+if (scheduled || !table.astSortState) {
+return;
+}
+scheduled = true;
+// setTimeout, not requestAnimationFrame: also runs in a hidden tab,
+// and after the current batch of framework updates
+window.setTimeout(function () {
+scheduled = false;
+if (table.astSortState) {
+applySort(table, table.astSortState);
+}
+}, 0);
+});
+table.astSortObserver = observer;
+observer.observe(body, { childList: true, subtree: true, characterData: true });
+}
+function setupTable(table) {
+var headers = headerCells(table);
+if (!headers.length || !table.tBodies[0]) {
+return;
+}
+watchRerenders(table);
+headers.forEach(function (header, index) {
+if (!(header.textContent || '').trim()) {
+return; // decorative column (icon only): nothing to sort on
+}
+header.classList.add('sort-header');
+header.setAttribute('aria-sort', 'none');
+// The existing content is moved into a button: native click, Enter and Space support,
+// while the <th> keeps its columnheader role and its aria-sort attribute.
+var button = document.createElement('button');
+button.type = 'button';
+button.className = 'sort-btn';
+button.setAttribute('tabindex', '0');
+while (header.firstChild) {
+button.appendChild(header.firstChild);
+}
+var arrow = document.createElement('span');
+arrow.className = 'sort-arrow';
+arrow.setAttribute('aria-hidden', 'true');
+button.appendChild(arrow);
+header.appendChild(button);
+button.addEventListener('click', function () {
+var previous = table.astSortState;
+var ascending = !(previous && previous.index === index && previous.direction === 'ascending');
+var method = header.getAttribute('data-sort-method');
+var numeric = method === 'number';
+if (!numeric && method !== 'text') {
+numeric = isNumericColumn(sortableRows(table), index);
+}
+headers.forEach(function (other) {
+if (other.hasAttribute('aria-sort')) {
+other.setAttribute('aria-sort', 'none');
+}
+});
+var direction = ascending ? 'ascending' : 'descending';
+header.setAttribute('aria-sort', direction);
+table.astSortState = { index: index, direction: direction, numeric: numeric };
+applySort(table, table.astSortState);
+});
+});
+}
+document.addEventListener('DOMContentLoaded', function () {
+Array.prototype.forEach.call(document.querySelectorAll('table.sortable'), setupTable);
+});
+})();
+</script>
+</body>
+</html>
