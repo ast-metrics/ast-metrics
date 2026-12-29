@@ -23,7 +23,7 @@
       </div>
     </div>
     <div class="legend">
-      <a href="#method">How to read the maps</a>
+      <button type="button">How to read the maps</button>
       <span role="tooltip" id="map-tip" hidden>Each square represents a component. An arc connects two components when one imports the other. Colored arcs show imports into the highlighted square. Select the diagram to explore that component.</span>
     </div>
     <p class="atlas-empty" hidden>No matching projects. <button type="button">Clear search</button></p>
@@ -36,9 +36,6 @@
           <div class="project-name">
             <h2><a href="{{ report }}">{{ p.name }}</a></h2>
             <span>{{ p.language }}</span>
-          </div>
-          <div class="version">
-            <a href="https://github.com/{{ p.repo }}/tree/{{ v.commit }}" aria-label="Source for {{ p.name }} {{ v.tag }}">{{ v.tag }} ↗</a>
           </div>
           <a class="drawing" data-component="{{ v.label | e }}" href="{{ p.slug }}/{{ v.focus | e }}" aria-label="Inspect {{ v.label | e }} in {{ p.name }} {{ v.tag }}">
             <svg viewBox="0 0 340 132" aria-hidden="true">
@@ -53,7 +50,9 @@
             <a class="open-map" href="{{ p.slug }}/{{ v.filename }}" aria-label="Open map of {{ p.name }} {{ v.tag }}">Open map</a>
             <a class="compare" href="{{ p.slug }}/change.html"
                title="{{ p.versions[0].tag }} → {{ p.versions[1].tag }}"
-               aria-label="Compare {{ p.name }} {{ p.versions[0].tag }} and {{ p.versions[1].tag }}">Compare</a>
+               aria-label="Compare {{ p.name }} {{ p.versions[0].tag }} and {{ p.versions[1].tag }}">Compare {{ p.versions[0].display_tag }} → {{ p.versions[1].display_tag }}</a>
+            <a class="source" href="https://github.com/{{ p.repo }}/tree/{{ v.commit }}"
+               title="Source for {{ p.name }} {{ v.tag }}" aria-label="Source for {{ p.name }} {{ v.tag }}">{% include ".icons/fontawesome/brands/github.svg" %}</a>
           </div>
         </div>
         {% endfor %}
@@ -62,16 +61,11 @@
     {% endfor %}
     </div>
     <section id="method">
-      <h2>How to read the maps</h2>
-      <p>Each map groups source files into components. A link means at least one resolved import between two components, counted once in each observed direction. The highlighted component has the most incoming links, with ties settled by map order. Select a diagram to explore the highlighted component. Select a project name to explore its full analysis.</p>
-      <p>Tests, generated code and files it cannot resolve can leave gaps. Component boundaries can shift between releases. Arcs represent static imports. Runtime calls may differ.</p>
-      <p>We selected two releases per project. Newer versions may exist. The projects are independent of AST Metrics. The version links open the exact sources. Reports analyze source snapshots without Git history, coverage files or external linter results. Comparisons show changes between the two releases.</p>
       <h2>Analyze your own project</h2>
       <p>From your project directory, run <code>ast-metrics analyze --report-html=report .</code> and open <code>report/index.html</code> in your browser.</p>
       <p><a href="{{ 'getting-started/install/' | url }}">Install AST Metrics</a> ·
         <a href="{{ 'ci/github-actions/' | url }}">Set up GitHub Actions</a> ·
-        <a href="{{ 'ci/gitlab-ci/' | url }}">Set up GitLab CI</a> ·
-        <a href="https://github.com/ast-metrics/ast-metrics/tree/documentation/gallery">Reproduce the gallery with v0.46.0</a></p>
+        <a href="{{ 'ci/gitlab-ci/' | url }}">Set up GitLab CI</a></p>
     </section>
   </div>
 </div>

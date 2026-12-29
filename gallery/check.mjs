@@ -18,9 +18,15 @@ try {
     await page.setViewportSize({width, height: 850});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     assert.equal(await page.locator(".snapshot:visible").count(), count);
+    assert(await page.locator(".atlas article").evaluateAll(cards => cards.every(card => {
+      if (card.querySelector(".version")) return false;
+      const link = card.querySelector(".snapshot:not([hidden]) .compare");
+      return /^Compare \S+ → \S+$/.test(link.innerText) &&
+        link.offsetHeight <= parseFloat(getComputedStyle(link).lineHeight) + 1;
+    })), `Compare labels at ${width}px`);
   }
 
-  const help = page.locator(".legend a");
+  const help = page.locator(".legend button");
   const tip = page.locator("#map-tip");
   await help.hover();
   assert(await tip.isVisible());

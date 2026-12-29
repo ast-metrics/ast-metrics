@@ -43,6 +43,8 @@ def catalog():
         for version, filename in zip(project["versions"], ("before.html", "map.html")):
             if version["commit"] not in diff:
                 raise ValueError(f"{folder}: comparison does not match the pinned revisions")
+            # Keep the exact tag for source links, shorten package-prefixed tags on cards.
+            version["display_tag"] = re.sub(r"^.*[-@](?=v?\d+\.)", "", version["tag"])
             version.update(snapshot(folder / filename), filename=filename)
     return projects
 

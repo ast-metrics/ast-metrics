@@ -51,7 +51,7 @@
   openProject();
 
   const legend = page.querySelector(".legend");
-  const help = legend.querySelector("a");
+  const help = legend.querySelector("button");
   const tip = legend.querySelector('[role="tooltip"]');
   help.setAttribute("aria-describedby", tip.id);
   let pinned = false;
