@@ -55,7 +55,7 @@ try {
 
   for (const slug of ["django", "humanizer"]) {
     await page.goto(url.href + "#" + slug);
-    await page.waitForURL("**/" + slug + "/map.html*");
+    await page.waitForURL("**/" + slug + "/later/architecture.html*");
     await page.goto(url.href);
     await page.locator("#" + slug + " h2 a:visible").click();
     assert(page.url().endsWith("/" + slug + "/later/index.html"));
@@ -69,15 +69,18 @@ try {
   }
 
   const links = await page.locator(".atlas .drawing").evaluateAll(items =>
-    items.map(link => [link.href, link.dataset.component]));
+    items.map(link => [link.href, link.dataset.component, link.closest(".snapshot").querySelector(".open-map").href]));
   const reports = await page.locator("a.report").evaluateAll(items => items.map(link => link.href));
   assert.equal(reports.length, count * 2);
   const changes = await page.locator("a.compare:visible").evaluateAll(items => items.map(link => link.href));
   assert.equal(links.length, count * 2);
   assert.equal(changes.length, count);
-  for (const [link, label] of links) {
+  for (const [link, label, map] of links) {
+    assert.match(map, /\/(earlier|later)\/architecture\.html$/);
+    assert.equal(link.split("#")[0], map);
     await page.goto(link);
-    assert.equal(await page.locator("#origin").inputValue(), label, link);
+    assert(await page.locator('#nav-sidebar a[href="explorer.html"]').count(), link);
+    assert.equal(await page.frameLocator("#architecture-frame").locator("#origin").inputValue(), label, link);
   }
   for (const link of changes) {
     await page.goto(link);

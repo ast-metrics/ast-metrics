@@ -34,14 +34,14 @@ files change independently.
    snapshots against the source tags before committing.
 3. Commit the manifest and exports together. Run `mkdocs build --strict` and
    check both release selections, the highlighted component and the comparison.
-   A link like `/gallery/?release=earlier#vue` opens the earlier map directly.
+   A link like `/gallery/?release=earlier#vue` opens the Architecture section of the earlier report.
 
-The build hook reads the architecture map data embedded in the committed HTML.
+The build hook reads the map embedded in each archived report.
 It counts unique directed links in the initial map, excluding intra-component
 edges. The file count comes from the map's file list. Colors distinguish
 illustrations and have no scoring meaning. In both directions a pair of nodes
 may share the same arc. Open the map for direction and import evidence.
-Only the small previews are in the gallery index. Maps and comparisons work offline.
+Only the small previews are in the gallery index. Both the preview and Open map lead to the Architecture section of the report. The preview also selects the highlighted component.
 Open report loads the CLI dashboard for the selected release. Styles and charts
 in this dashboard use the same external CDNs as the CLI. Reports are generated
 from git archives, without repository history, test coverage or external linter

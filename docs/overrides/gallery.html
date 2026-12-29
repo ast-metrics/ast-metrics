@@ -32,12 +32,12 @@
       <article id="{{ p.slug }}" data-keywords="{{ p.repo }} {{ p.name }} {{ p.language }}" data-language="{{ p.language }}">
         {% for v in p.versions %}
         <div class="snapshot" {% if loop.first %}hidden{% endif %}>
-          {% set report = p.slug ~ ('/earlier/' if loop.first else '/later/') ~ 'index.html' %}
+          {% set release = p.slug ~ ('/earlier/' if loop.first else '/later/') %}
           <div class="project-name">
-            <h2><a href="{{ report }}">{{ p.name }}</a></h2>
+            <h2><a href="{{ release }}index.html">{{ p.name }}</a></h2>
             <span>{{ p.language }}</span>
           </div>
-          <a class="drawing" data-component="{{ v.label | e }}" href="{{ p.slug }}/{{ v.focus | e }}" aria-label="Inspect {{ v.label | e }} in {{ p.name }} {{ v.tag }}">
+          <a class="drawing" data-component="{{ v.label | e }}" href="{{ release }}architecture.html{{ v.focus | e }}" aria-label="Inspect {{ v.label | e }} in {{ p.name }} {{ v.tag }}">
             <svg viewBox="0 0 340 132" aria-hidden="true">
               <path class="arcs" d="{{ v.arcs }}"/>
               <path class="highlight" d="{{ v.highlight }}"/>
@@ -46,8 +46,8 @@
             </svg>
           </a>
           <div class="summary">
-            <a class="report" href="{{ report }}" aria-label="Open report for {{ p.name }} {{ v.tag }}">Open report →</a>
-            <a class="open-map" href="{{ p.slug }}/{{ v.filename }}" aria-label="Open map of {{ p.name }} {{ v.tag }}">Open map</a>
+            <a class="report" href="{{ release }}index.html" aria-label="Open report for {{ p.name }} {{ v.tag }}">Open report →</a>
+            <a class="open-map" href="{{ release }}architecture.html" aria-label="Open map of {{ p.name }} {{ v.tag }}">Open map</a>
             <a class="compare" href="{{ p.slug }}/change.html"
                title="{{ p.versions[0].tag }} → {{ p.versions[1].tag }}"
                aria-label="Compare {{ p.name }} {{ p.versions[0].tag }} and {{ p.versions[1].tag }}">Compare {{ p.versions[0].display_tag }} → {{ p.versions[1].display_tag }}</a>
@@ -56,7 +56,7 @@
           </div>
         </div>
         {% endfor %}
-        <noscript><a href="{{ p.slug }}/earlier/index.html">Open earlier report</a> · <a href="{{ p.slug }}/before.html">Open earlier map</a></noscript>
+        <noscript><a href="{{ p.slug }}/earlier/index.html">Open earlier report</a> · <a href="{{ p.slug }}/earlier/architecture.html">Open earlier map</a></noscript>
       </article>
     {% endfor %}
     </div>

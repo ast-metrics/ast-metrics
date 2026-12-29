@@ -32,7 +32,7 @@ class GalleryTests(unittest.TestCase):
                 self.assertEqual(bundle.comment, revisions(project))
                 names = set(bundle.namelist())
                 for release in ("earlier", "later"):
-                    for page in ("index", "explorer", "testquality", "metrics", "dependencies"):
+                    for page in ("index", "architecture", "architecture-map", "explorer", "testquality", "metrics", "dependencies"):
                         self.assertIn(f"{release}/{page}.html", names)
                 for name in names:
                     if not name.endswith(".html"):
@@ -52,4 +52,4 @@ class GalleryTests(unittest.TestCase):
             result = snapshot(path)
             self.assertEqual(result["incoming"], 1)
             self.assertEqual(result["links"], 1)
-            self.assertEqual(result["focus"], "map.html#?view=root&from=b+%26+c")
+            self.assertEqual(result["focus"], "#?view=root&from=b+%26+c")

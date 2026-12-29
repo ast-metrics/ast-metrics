@@ -3,7 +3,7 @@ from collections import Counter
 import json
 import re
 import shutil
-from zipfile import ZipFile
+from zipfile import Path as ArchivePath, ZipFile
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -31,7 +31,7 @@ def snapshot(path):
         arcs[dst == hub].append(f"M{x} 112c0 -{height} {y-x} -{height} {y-x} 0")
     return dict(files=len(data["files"]), nodes=len(nodes), links=len(edges),
                 label=nodes[hub]["label"], incoming=incoming[hub],
-                focus=path.name + "#?" + query, hub=xs[hub], xs=xs,
+                focus="#?" + query, hub=xs[hub], xs=xs,
                 arcs="".join(arcs[0]), highlight="".join(arcs[1]))
 
 
@@ -40,12 +40,14 @@ def catalog():
     for project in projects:
         folder = HERE.parent / "docs/gallery" / project["slug"]
         diff = (folder / "change.html").read_text(encoding="utf-8")
-        for version, filename in zip(project["versions"], ("before.html", "map.html")):
-            if version["commit"] not in diff:
-                raise ValueError(f"{folder}: comparison does not match the pinned revisions")
-            # Keep the exact tag for source links, shorten package-prefixed tags on cards.
-            version["display_tag"] = re.sub(r"^.*[-@](?=v?\d+\.)", "", version["tag"])
-            version.update(snapshot(folder / filename), filename=filename)
+        with ZipFile(HERE / "reports" / (project["slug"] + ".zip")) as bundle:
+            for version, release in zip(project["versions"], ("earlier", "later")):
+                if version["commit"] not in diff:
+                    raise ValueError(f"{folder}: comparison does not match the pinned revisions")
+                # Keep the exact tag for source links, shorten package-prefixed tags on cards.
+                version["display_tag"] = re.sub(r"^.*[-@](?=v?\d+\.)", "", version["tag"])
+                # Use the embedded map's component IDs for deep links into the report.
+                version.update(snapshot(ArchivePath(bundle, f"{release}/architecture-map.html")))
     return projects
 
 
@@ -62,7 +64,7 @@ def publish_reports(project, destination):
         if bundle.comment != revisions(project):
             raise ValueError(f"{slug}: regenerate reports for the pinned releases")
         for release in ("earlier", "later"):
-            for name in ("index.html", "metrics.html", "explorer.html", "data/data_All.js"):
+            for name in ("index.html", "architecture.html", "metrics.html", "explorer.html", "data/data_All.js"):
                 bundle.getinfo(f"{release}/{name}")
         for entry in bundle.infolist():
             if not re.fullmatch(r"(earlier|later)/(?:[\w.+-]+\.html|data/[\w.+-]+\.js|images/[\w.-]+\.(?:png|webp))", entry.filename):
