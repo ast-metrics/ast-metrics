@@ -8,6 +8,7 @@ toolchain go1.27.3
 tool google.golang.org/protobuf/cmd/protoc-gen-go
 
 require (
+	github.com/Halleck45/rattle-editors/tree-sitter-rattle v0.1.0
 	github.com/bsm/openmetrics v0.4.0
 	github.com/charmbracelet/bubbles v0.18.0
 	github.com/charmbracelet/bubbletea v0.25.0

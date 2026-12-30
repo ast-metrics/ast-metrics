@@ -89,7 +89,7 @@ type Model struct {
 	in      [][]int32
 }
 
-var fileIsModule = map[string]bool{"Python": true, "Rust": true, "TypeScript": true}
+var fileIsModule = map[string]bool{"Python": true, "Rust": true, "Rattle": true, "TypeScript": true}
 
 var testMarkers = []string{
 	"/test/", "/tests/", "/testing/", "/__tests__/", "/spec/", "/specs/", "/testdata/", "/fixtures/", "/Fixtures/", "/Tests/", "/Test/",

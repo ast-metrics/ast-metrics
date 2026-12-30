@@ -25,6 +25,7 @@ var lifecycleMethodsByLanguage = map[string][]string{
 	"Java":       {"finalize"},
 	"C#":         {"Finalize"},
 	"Rust":       {"new", "drop"},
+	"Rattle":     {"new", "drop"},
 	"Golang":     {},
 	"C++":        {},
 	"Ruby":       {"initialize"},

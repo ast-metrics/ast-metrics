@@ -13,6 +13,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/rattle"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
 )
@@ -51,13 +52,15 @@ func commentSyntaxOf(lang string) engine.CommentSyntax {
 		return (&csharp.TreeSitterAdapter{}).CommentSyntax()
 	case langRust:
 		return (&rust.TreeSitterAdapter{}).CommentSyntax()
+	case langRattle:
+		return (&rattle.TreeSitterAdapter{}).CommentSyntax()
 	}
 	return engine.DefaultCommentSyntax()
 }
 
 var sourceExtension = map[string]string{
 	langGo: ".go", langPHP: ".php", langPython: ".py", langTS: ".ts",
-	langJava: ".java", langCSharp: ".cs", langRust: ".rs",
+	langJava: ".java", langCSharp: ".cs", langRust: ".rs", langRattle: ".rt",
 }
 
 // TestDumpCorpusLineCounts walks a real project and writes, for every file, the

@@ -22,6 +22,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/rattle"
 	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
@@ -36,6 +37,7 @@ const (
 	langJava   = "java"
 	langCSharp = "csharp"
 	langRust   = "rust"
+	langRattle = "rattle"
 	langCpp    = "cpp"
 	langRuby   = "ruby"
 )
@@ -56,6 +58,8 @@ func runnerFor(lang string) engine.Engine {
 		return &csharp.CSharpRunner{}
 	case langRust:
 		return &rust.RustRunner{}
+	case langRattle:
+		return &rattle.RattleRunner{}
 	case langCpp:
 		return &cpp.CppRunner{}
 	case langRuby:
@@ -351,7 +355,7 @@ func TestEveryLanguageCoversEveryUniversalConstruct(t *testing.T) {
 		"logical_operators_in_condition":              true,
 		"nested_function_does_not_inflate_its_parent": true,
 	}
-	all := []string{langGo, langPHP, langPython, langTS, langJava, langCSharp, langRust, langCpp, langRuby}
+	all := []string{langGo, langPHP, langPython, langTS, langJava, langCSharp, langRust, langRattle, langCpp, langRuby}
 	for _, sc := range scenarios {
 		if !universal[sc.name] {
 			continue

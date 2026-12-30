@@ -20,6 +20,7 @@ import (
 	"github.com/ast-metrics/ast-metrics/internal/engine/java"
 	"github.com/ast-metrics/ast-metrics/internal/engine/php"
 	"github.com/ast-metrics/ast-metrics/internal/engine/python"
+	"github.com/ast-metrics/ast-metrics/internal/engine/rattle"
 	"github.com/ast-metrics/ast-metrics/internal/engine/ruby"
 	"github.com/ast-metrics/ast-metrics/internal/engine/rust"
 	"github.com/ast-metrics/ast-metrics/internal/engine/typescript"
@@ -156,12 +157,13 @@ func main() {
 	runnerGolang := golang.GolangRunner{}
 	runnerPython := python.PythonRunner{}
 	runnerRust := rust.RustRunner{}
+	runnerRattle := rattle.RattleRunner{}
 	runnerTypeScript := typescript.TypeScriptRunner{}
 	runnerJava := java.JavaRunner{}
 	runnerCSharp := csharp.CSharpRunner{}
 	runnerCpp := cpp.CppRunner{}
 	runnerRuby := ruby.RubyRunner{}
-	runners := []engine.Engine{&runnerPhp, &runnerGolang, &runnerPython, &runnerRust, &runnerTypeScript, &runnerJava, &runnerCSharp, &runnerCpp, &runnerRuby}
+	runners := []engine.Engine{&runnerPhp, &runnerGolang, &runnerPython, &runnerRust, &runnerRattle, &runnerTypeScript, &runnerJava, &runnerCSharp, &runnerCpp, &runnerRuby}
 
 	root := newRootCommand(runners)
 	for _, cmd := range root.Commands {
