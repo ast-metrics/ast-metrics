@@ -60,16 +60,35 @@ document.addEventListener("DOMContentLoaded", function () {
   analysisCopy.setAttribute("aria-label", "Copy analysis command");
   analysis.after(analysisCopy);
 
-  for (const [button, source] of [[copy, command], [analysisCopy, analysis]]) {
+  function wireCopy(button, source, feedback) {
+    let reset;
     button.hidden = false;
     button.addEventListener("click", async () => {
       const text = source.textContent;
       try {
         await navigator.clipboard.writeText(text);
-        if (text === source.textContent) status.textContent = "Command copied.";
+        if (text !== source.textContent) return;
+        feedback.textContent = "Command copied.";
+        clearTimeout(reset);
+        reset = setTimeout(() => { feedback.textContent = ""; }, 2000);
       } catch {
-        status.textContent = "Select the command above and copy it manually.";
+        feedback.textContent = "Select and copy the command manually.";
       }
     });
   }
+
+  wireCopy(copy, command, status);
+  wireCopy(analysisCopy, analysis, status);
+
+  document.querySelectorAll(".recipe-command").forEach(row => {
+    const source = row.querySelector("code");
+    const button = copy.cloneNode(true);
+    button.setAttribute("aria-label", "Copy " + source.textContent);
+    row.append(button);
+    const feedback = document.createElement("span");
+    feedback.className = "recipe-status";
+    feedback.setAttribute("role", "status");
+    row.append(feedback);
+    wireCopy(button, source, feedback);
+  });
 });

@@ -5,7 +5,7 @@ description: "Why AST Metrics: abstract syntax trees and component graphs reveal
 # Why AST Metrics?
 
 !!! info "TL;DR"
-    Just want to install? [Skip to Installation →](./install.md)
+    [Generate a report and find your first improvement →](first-execution.md)
 
 AST Metrics goes beyond simple linting. It uses **Abstract Syntax Trees (AST)** and **Component Graphs** to analyze your code from a mathematical perspective.
 

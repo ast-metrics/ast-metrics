@@ -13,6 +13,7 @@ theme:
     - navigation.footer
     - content.action.edit
     - content.code.copy
+    - content.tabs.link
     - navigation.tabs
     - navigation.tabs.sticky
     - navigation.sections
@@ -57,10 +58,9 @@ extra_javascript:
 
 nav:
   - Home: index.md
-  - Gallery: gallery/index.md
-  - Getting started:
-    - Why?: getting-started/index.md
-    - Quickstart: getting-started/first-execution.md
+  - Quickstart:
+    - getting-started/first-execution.md
+    - Why AST Metrics?: getting-started/index.md
     - "Tutorial: your first analysis": getting-started/your-first-analysis.md
     - Installation: getting-started/install.md
     - Reviewing your changes: getting-started/review-changes.md
@@ -77,8 +77,14 @@ nav:
     - Find related tests: recipes/related-tests.md
     - Break a cycle: recipes/cycles.md
     - Review a large patch: recipes/review.md
+    - Keep new debt in check: recipes/debt.md
+    - Explore unfamiliar code: recipes/legacy.md
+    - Prepare an upgrade: recipes/upgrade.md
+    - Trace architecture changes: recipes/drift.md
+    - Share knowledge: recipes/ownership.md
     - Migrate existing checks: recipes/migration.md
     - Share a report: recipes/share.md
+  - Gallery: gallery/index.md
   - Languages:
     - languages/index.md
     - "PHP": languages/php.md
@@ -111,7 +117,7 @@ nav:
     - GitLab CI: ci/gitlab-ci.md
     - Tips: ci/tips.md
     - Deploy to a GitHub organization: ci/deploy-github-org.md
-  - AI Integration:
+  - AI:
     - MCP Server: ai/mcp-server.md
 
 

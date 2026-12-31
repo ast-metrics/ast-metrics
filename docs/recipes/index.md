@@ -1,21 +1,32 @@
 ---
-description: "Short AST Metrics recipes for finding tests, breaking dependency cycles, planning refactoring and sharing a review."
+description: "Practical AST Metrics guides for exploring a codebase, choosing tests, reviewing changes and keeping technical debt in check."
 ---
 
 # Recipes
 
-Pick a task. Each recipe gives you a command to run from the root of a
-Git checkout and a way to check the result. Replace `main` with your base
-branch if it has a different name.
+Pick the question closest to your task. Run the commands from the root of
+a Git checkout and replace `main` with your base branch. For your first
+report, follow the [Quickstart](../getting-started/first-execution.md).
 
-| I want to… | Start with |
-|---|---|
-| [Choose one function to simplify](refactor.md) | `ast-metrics plan --explain` |
-| [Find tests affected by a change](related-tests.md) | `ast-metrics impact --explain` |
-| [Break a dependency cycle](cycles.md) | `ast-metrics arch --since main` |
-| [Review a large or AI-generated patch](review.md) | `ast-metrics review --base main` |
-| [Move an existing project to AST Metrics](migration.md) | `ast-metrics analyze --brief .` |
-| [Share a diagram, a review or a full report](share.md) | `ast-metrics arch -o architecture.svg` |
+## Get to know a project
 
-No checkout handy? Start with the [sample review](../review.html#change-0)
+- [Explore unfamiliar code in ten minutes](legacy.md) — follow a JSON response through Gin.
+- [Find where knowledge is concentrated](ownership.md) — choose a pairing task for a new teammate.
+- [Choose one function to simplify](refactor.md) — go from a hotspot to a specific branch.
+
+## Make and review a change
+
+- [Find tests affected by a change](related-tests.md) — follow direct and indirect dependencies.
+- [Review a large or AI-generated patch](review.md) — look for a missing test update in the sample shop.
+- [Break a dependency cycle](cycles.md) — remove the import that closes a loop.
+- [Prepare a framework upgrade](upgrade.md) — find callers behind a wrapper.
+
+## Work with your team
+
+- [Keep new technical debt in check](debt.md) — choose a CI rule using recent changes.
+- [Trace an architecture change](drift.md) — locate the commit that added a dependency.
+- [Adopt AST Metrics on an existing project](migration.md) — compare results with your current tools.
+- [Share your analysis](share.md) — publish a diagram, a review or a full report.
+
+No checkout handy? Try a [sample review](../review.html#change-0)
 or choose a [guide for your language](../languages/index.md).
