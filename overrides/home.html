@@ -19,7 +19,8 @@
         <div class="review-links">
           <a href="https://demo.ast-metrics.dev/">Explore the live report →</a>
           <a href="gallery/">Project gallery</a>
-          <a href="#install">Install AST Metrics</a>
+          <a href="getting-started/first-execution/">Quickstart</a>
+          <a href="#recipes">Recipes</a>
         </div>
       </div>
       {% include "partials/review-cycle.html" %}
@@ -102,55 +103,51 @@
     </div>
   </section>
 
-  <!-- Features -->
-  <section class="lp-section lp-section-alt">
+  <section class="lp-section lp-section-alt" id="recipes" aria-labelledby="recipes-title">
     <div class="lp-container">
-      <div class="lp-section-head fade-up">
-        <h2 class="lp-h2">What AST Metrics measures</h2>
+      <div class="lp-section-head">
+        <p class="lp-eyebrow">Recipes</p>
+        <h2 class="lp-h2" id="recipes-title">What do you want to do?</h2>
+        <p class="lp-section-lead">Pick a guide or run its command from your Git repository.</p>
       </div>
-      <div class="lp-grid fade-up">
-        <a class="lp-card" href="metrics/architecture-map/">
-          <span class="lp-px" aria-hidden="true">
-            <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="2" width="6" height="6" fill="#2563eb"/><rect x="14" y="4" width="6" height="6" fill="#a9c5e6"/><rect x="8" y="14" width="6" height="6" fill="#7fb69a"/><rect x="8" y="6" width="2" height="2" fill="#94a3b8"/><rect x="10" y="8" width="2" height="2" fill="#94a3b8"/><rect x="12" y="10" width="2" height="2" fill="#94a3b8"/></svg>
-          </span>
-          <h3>Architecture map</h3>
-          <p>Follow imports between modules and see where a dependency loops back.</p>
-        </a>
-        <a class="lp-card" href="metrics/bus-factor/">
-          <span class="lp-px" aria-hidden="true">
-            <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="6" y="2" width="6" height="6" fill="#2563eb"/><rect x="4" y="10" width="10" height="8" fill="#a9c5e6"/><rect x="16" y="2" width="4" height="4" fill="#e2846e"/><rect x="16" y="8" width="4" height="2" fill="#e2846e"/></svg>
-          </span>
-          <h3>Bus factor</h3>
-          <p>See which files have a single frequent contributor in Git.</p>
-        </a>
-        <a class="lp-card" href="metrics/risk/">
-          <span class="lp-px" aria-hidden="true">
-            <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="16" width="4" height="4" fill="#a9c5e6"/><rect x="7" y="12" width="4" height="8" fill="#a9c5e6"/><rect x="12" y="7" width="4" height="13" fill="#7fb69a"/><rect x="17" y="2" width="4" height="18" fill="#e2846e"/></svg>
-          </span>
-          <h3>Risk hotspots</h3>
-          <p>Find complex files that change often.</p>
-        </a>
-        <a class="lp-card" href="metrics/coupling/">
-          <span class="lp-px" aria-hidden="true">
-            <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="7" width="6" height="8" fill="#2563eb"/><rect x="14" y="7" width="6" height="8" fill="#a9c5e6"/><rect x="8" y="10" width="2" height="2" fill="#f0c96c"/><rect x="11" y="10" width="2" height="2" fill="#f0c96c"/></svg>
-          </span>
-          <h3>Coupling</h3>
-          <p>Afferent, efferent, instability. Keep packages easy to change in isolation.</p>
-        </a>
-        <a class="lp-card" href="metrics/test-quality/">
-          <span class="lp-px" aria-hidden="true">
-            <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="10" width="3" height="3" fill="#7fb69a"/><rect x="5" y="13" width="3" height="3" fill="#7fb69a"/><rect x="8" y="16" width="3" height="3" fill="#7fb69a"/><rect x="11" y="12" width="3" height="4" fill="#2563eb"/><rect x="14" y="8" width="3" height="4" fill="#2563eb"/><rect x="17" y="4" width="3" height="4" fill="#2563eb"/></svg>
-          </span>
-          <h3>Test quality</h3>
-          <p>Check which classes have linked tests and which tests depend on many classes.</p>
-        </a>
-        <a class="lp-card" href="ci/linting-architecture/">
-          <span class="lp-px" aria-hidden="true">
-            <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="2" width="18" height="3" fill="#a9c5e6"/><rect x="2" y="8" width="12" height="3" fill="#2563eb"/><rect x="2" y="14" width="15" height="3" fill="#7fb69a"/><rect x="17" y="8" width="3" height="3" fill="#e2846e"/></svg>
-          </span>
-          <h3>Rules and gates</h3>
-          <p>Declare limits in <code>.ast-metrics.yaml</code>. Baseline the past, block only regressions.</p>
-        </a>
+      <div class="lp-grid">
+        {% macro recipe(slug, title, summary, command) %}
+        <article class="lp-card recipe-card">
+          <span class="lp-px" aria-hidden="true">{{ caller() }}</span>
+          <h3><a href="recipes/{{ slug }}/">{{ title }}&nbsp;→</a></h3>
+          <p>{{ summary }}</p>
+          <div class="recipe-command">
+            <code>ast-metrics {{ command.split(" ", 1)[0] }} <span>{{ command.split(" ", 1)[1] }}</span></code>
+          </div>
+        </article>
+        {% endmacro %}
+        {% call recipe("refactor", "Choose a refactoring",
+            "See which function to simplify first and which branch adds the most complexity.", "plan --explain") %}
+          <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="16" width="4" height="4" fill="#a9c5e6"/><rect x="7" y="12" width="4" height="8" fill="#a9c5e6"/><rect x="12" y="7" width="4" height="13" fill="#7fb69a"/><rect x="17" y="2" width="4" height="18" fill="#e2846e"/></svg>
+        {% endcall %}
+        {% call recipe("related-tests", "Find tests to run",
+            "Follow a local change through its callers to the tests that depend on it.", "impact --explain") %}
+          <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="10" width="3" height="3" fill="#7fb69a"/><rect x="5" y="13" width="3" height="3" fill="#7fb69a"/><rect x="8" y="16" width="3" height="3" fill="#7fb69a"/><rect x="11" y="12" width="3" height="4" fill="#2563eb"/><rect x="14" y="8" width="3" height="4" fill="#2563eb"/><rect x="17" y="4" width="3" height="4" fill="#2563eb"/></svg>
+        {% endcall %}
+        {% call recipe("cycles", "Break a cycle",
+            "Find the import that closes a loop and follow the path back.", "arch --since main") %}
+          <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="7" width="6" height="8" fill="#2563eb"/><rect x="14" y="7" width="6" height="8" fill="#a9c5e6"/><rect x="8" y="10" width="2" height="2" fill="#f0c96c"/><rect x="11" y="10" width="2" height="2" fill="#f0c96c"/></svg>
+        {% endcall %}
+        {% call recipe("review", "Review an AI patch",
+            "Check a patch for new cycles, deeper nesting and missed test updates.", "review --base HEAD") %}
+          <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="2" width="18" height="3" fill="#a9c5e6"/><rect x="2" y="8" width="12" height="3" fill="#2563eb"/><rect x="2" y="14" width="15" height="3" fill="#7fb69a"/><rect x="17" y="8" width="3" height="3" fill="#e2846e"/></svg>
+        {% endcall %}
+        {% call recipe("debt", "Limit new debt",
+            "Compare a branch with its starting point before choosing a CI rule.", "review --base main") %}
+          <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="6" y="2" width="6" height="6" fill="#2563eb"/><rect x="4" y="10" width="10" height="8" fill="#a9c5e6"/><rect x="16" y="2" width="4" height="4" fill="#e2846e"/><rect x="16" y="8" width="4" height="2" fill="#e2846e"/></svg>
+        {% endcall %}
+        {% call recipe("legacy", "Explore unfamiliar code",
+            "Trace one feature through the modules it depends on in an offline map.", "arch -o map.html") %}
+          <svg viewBox="0 0 22 22" shape-rendering="crispEdges"><rect x="2" y="2" width="6" height="6" fill="#2563eb"/><rect x="14" y="4" width="6" height="6" fill="#a9c5e6"/><rect x="8" y="14" width="6" height="6" fill="#7fb69a"/><rect x="8" y="6" width="2" height="2" fill="#94a3b8"/><rect x="10" y="8" width="2" height="2" fill="#94a3b8"/><rect x="12" y="10" width="2" height="2" fill="#94a3b8"/></svg>
+        {% endcall %}
+      </div>
+      <div class="recipe-footer">
+        <a href="recipes/" class="lp-btn lp-btn-dark">Browse all recipes →</a>
       </div>
     </div>
   </section>

@@ -181,7 +181,23 @@
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>
+         <loc>https://ast-metrics.dev/recipes/debt/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/drift/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/legacy/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
          <loc>https://ast-metrics.dev/recipes/migration/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/ownership/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>
@@ -198,6 +214,10 @@
     </url>
     <url>
          <loc>https://ast-metrics.dev/recipes/share/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/upgrade/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
 </urlset>

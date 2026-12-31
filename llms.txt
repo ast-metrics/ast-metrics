@@ -234,7 +234,7 @@ workflow to every repository of a GitHub organization.
 
 - [Why AST Metrics?](https://ast-metrics.dev/getting-started/): what it computes and how.
 - [Installation](https://ast-metrics.dev/getting-started/install/): every install method.
-- [First execution](https://ast-metrics.dev/getting-started/first-execution/): the first analysis.
+- [Quickstart](https://ast-metrics.dev/getting-started/first-execution/): analyze, plan and find affected tests.
 - [Tutorial: your first analysis](https://ast-metrics.dev/getting-started/your-first-analysis/): a guided, real-world walkthrough on Monolog.
 - [Reviewing your changes](https://ast-metrics.dev/getting-started/review-changes/): the `review` command in depth.
 - [Understanding the output](https://ast-metrics.dev/getting-started/understand/): AST, graphs, and what is derived from them.
