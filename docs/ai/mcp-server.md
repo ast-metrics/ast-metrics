@@ -4,7 +4,7 @@ description: "Give AI coding agents access to AST Metrics through the built-in M
 
 # MCP Server
 
-Let AI agents analyze your codebase. AST Metrics includes a built-in [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that exposes all metrics through a standard interface.
+Let AI agents analyze your codebase. AST Metrics includes a built-in [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that exposes project metrics through a standard interface.
 
 !!! tip "How it works"
     The `ast-metrics mcp` command starts an MCP server over **stdio**. Your AI client launches it automatically: you never run it manually.
@@ -26,7 +26,7 @@ Locate high-complexity hotspots in the codebase.
 </div>
 <div class="mcp-tool" markdown>
 ### `find_risky_code`
-Find code with high risk scores (complexity × churn).
+Find code ranking high in both recent changes and complexity.
 </div>
 <div class="mcp-tool" markdown>
 ### `get_coupling`
@@ -42,7 +42,23 @@ The communities the code forms on the dependency graph, with the shared kernel, 
 </div>
 <div class="mcp-tool" markdown>
 ### `get_test_quality`
-Evaluate test coverage and quality.
+Check static test links, isolation and orphan weights.
+</div>
+<div class="mcp-tool" markdown>
+### `get_change_impact`
+Find affected files, dependency paths and suggested tests.
+</div>
+<div class="mcp-tool" markdown>
+### `get_architecture`
+Inspect components, layers, cycles and dependency rules.
+</div>
+<div class="mcp-tool" markdown>
+### `check_architecture_change`
+Compare current imports with a Git revision and identify new cycles.
+</div>
+<div class="mcp-tool" markdown>
+### `who_uses`
+Find direct and indirect users of a library.
 </div>
 <div class="mcp-tool" markdown>
 ### `list_components`

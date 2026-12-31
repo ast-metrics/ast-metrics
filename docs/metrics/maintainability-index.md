@@ -1,64 +1,54 @@
 ---
-description: "The maintainability index is a 0-100 score of how easy code is to change, combining volume, complexity and comments."
+description: "Understand the maintainability index, its comment weight, the thresholds and why some classes have no score."
 ---
 
-# Maintainability Index
+# Maintainability index
 
-The maintainability index (MI) answers: **if I had to change this file
-tomorrow, how much would it hurt?** It compresses three measurements into one
-score from 0 to 100:
+**What made this code harder to change?** A lower maintainability index
+(MI) can come from more executable lines, more decisions or a larger
+vocabulary. Check the two rows under the index in `ast-metrics analyze .`.
+If only **comment weight** changed, the underlying code score stayed the same.
 
-- **Halstead volume**: how much vocabulary the code juggles (operators,
-  operands, their repetitions).
-- **[Cyclomatic complexity](cyclomatic-complexity.md)**: how many execution
-  paths run through it.
-- **[Lines of code](volume.md)**: how physically big it is.
+## Read the summary
 
-A short, simple, documented file scores near 100. A long file full of branches
-scores badly, whatever the language.
+| Project index | Terminal label |
+|---|---|
+| Above 85 | Easy to maintain |
+| Above 65 through 85 | Moderate |
+| 65 or below | Hard to maintain |
 
-## How to read it
+The separate **Classes below the 65 threshold** count uses a strict cutoff.
+A class scoring exactly 65 stays out of that count. Sort the Classes page
+in the HTML report by MI to find the lowest scores, then check how often
+those files [change](risk.md).
 
-| Score | Rating | Meaning |
-|-------|--------|---------|
-| **85-100** | 🟢 | Easy to change. Touch it without fear. |
-| **65-84** | 🟡 | Moderate. Changes need attention, not heroism. |
-| **< 65** | 🔴 | Hard to change safely. Refactor before you need to. |
+## Work through one example
 
-Two habits make this metric useful rather than decorative:
+Suppose a function has [Halstead volume](halstead.md) 100,
+[cyclomatic complexity](cyclomatic-complexity.md) 5 and 10
+[logical lines](volume.md). Two of its 20 physical lines are comments.
 
-**Read the worst files, not the average.** A project average of 81, like
-[Monolog](../getting-started/your-first-analysis.md)'s, is reassuring, but the
-actionable information is the 5 classes that score below 65. On Monolog the
-worst is `LineFormatter.php` at 63: that's the file where a "quick change"
-takes an afternoon.
+- The code alone scores **63.51**.
+- The comment fraction is 2 / 20 = 0.10. This adds **23.53** points.
+- The final score is **87.04** after rounding the sum.
 
-**Watch the trend.** A file whose MI drifts from 80 to 70 over six months is
-telling you where technical debt is accumulating, long before anyone says the
-word "rewrite". This is what
-[`ast-metrics review`](../getting-started/review-changes.md) automates on
-every pull request: it compares your branch to its base and flags the files
-whose maintainability got worse.
+The analyzer counts comment lines without judging their usefulness.
+The added points can take the index **above 100**.
 
-## The exception to know
+??? note "Reproduce the calculation"
+    Use natural logarithms (`ln`) and radians for the sine.
 
-Some code is irreducibly dense: parsers, cryptographic routines, numeric
-algorithms. A low MI there describes the domain, not the developer. Don't
-chase green on a Fourier transform; do chase it on controllers, services and
-everything a teammate edits weekly.
+    ```text
+    raw = 171 − 5.2 × ln(volume) − 0.23 × cyclomatic − 16.2 × ln(LLOC)
+    without comments = max(0, raw × 100 / 171)
+    comment weight = 50 × sin(√(2.4 × CLOC / LOC))
+    MI = without comments + comment weight
+    ```
 
-## See it on your code
+    With no physical lines, the comment weight is zero. When volume or LLOC
+    is zero, the logarithm is undefined. A class containing only properties
+    can therefore have no MI. Missing scores stay out of the average.
 
-```bash
-ast-metrics analyze .
-```
-
-The `Maintainability` block opens the summary: the project index, and the
-count of classes below the 65 threshold. The HTML report shows the score per
-class, sortable, on the Classes page. To enforce a floor, the `architecture`
-ruleset ships a `min_maintainability` rule for your
-[`.ast-metrics.yaml`](../ci/linting-architecture.md):
-
-```bash
-ast-metrics ruleset add architecture
-```
+To track a change, [review your branch](../getting-started/review-changes.md).
+For a project-specific floor, configure `min_maintainability` in the
+[architecture ruleset](../ci/linting-architecture.md).

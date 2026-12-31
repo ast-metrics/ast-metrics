@@ -21,16 +21,12 @@ worsened findings. Existing debt is never mentioned.
 
 It also works above the file level. Instead of only flagging long functions, it
 detects the communities your code naturally forms, the circular dependencies
-between them, and which contributors hold knowledge nobody else has.
+between them, and how concentrated recent contributions are.
 
 ## Supported languages
 
-Golang (any version), PHP (up to 8.5), Python (2 and 3), TypeScript (any version),
-Rust (any version), Java (any version), C# (any version).
-
-Every metric is computed the same way across all seven, so a polyglot repository
-yields one comparable picture. Files are matched by extension; unusual ones are
-declared with `--php-extensions`, `--go-extensions`, `--java-extensions` and so on.
+Go, PHP, Python, TypeScript, Rust, Java, C#, C++ and Ruby. Rattle (.rt) is experimental.
+See https://ast-metrics.dev/languages/ for supported extensions and examples.
 
 ## Installation
 
@@ -69,7 +65,10 @@ The result is a standalone binary. `ast-metrics self-update` upgrades it in plac
 
 | Command | Purpose |
 |---|---|
-| `ast-metrics analyze <paths>` | Full analysis. Opens an interactive terminal UI, or writes reports. |
+| `ast-metrics analyze <paths>` | Full terminal summary. Use --brief for highlights or --tui for the dashboard. |
+| `ast-metrics plan --explain` | Rank refactorings and explain the points. |
+| `ast-metrics impact --explain` | Find affected files and tests. |
+| `ast-metrics arch --since main` | Compare architecture changes. |
 | `ast-metrics review` | Compare with a base branch and report only new or worsened findings. |
 | `ast-metrics lint` | Check the requirements declared in `.ast-metrics.yaml` and exit non-zero on violations. |
 | `ast-metrics baseline` | Snapshot existing lint violations into `.ast-metrics-baseline.yaml` so lint only fails on new ones. |
@@ -134,7 +133,7 @@ requirements:
       max_cyclomatic: 10
 ```
 
-Available rulesets: `architecture`, `volume`, `complexity`, `golang`. When such a
+Available rulesets: `architecture`, `volume`, `complexity`, `testing`, `golang`. When such a
 file exists, `ast-metrics review` also reports the new violations a branch
 introduces, and only those.
 
@@ -161,7 +160,7 @@ Declare it in `.mcp.json` at the project root:
 }
 ```
 
-Nine tools are exposed over stdio:
+Thirteen tools are exposed over stdio:
 
 | Tool | Returns |
 |---|---|
@@ -173,6 +172,10 @@ Nine tools are exposed over stdio:
 | `get_dependencies` | The dependency subgraph around a component. |
 | `get_communities` | The communities the code forms on the dependency graph: members, kernel, cycles, findings, actions. |
 | `get_test_quality` | Test isolation, traceability, god tests, orphan classes. |
+| `get_change_impact` | Related files, tests and dependency paths. |
+| `get_architecture` | Components, layers and dependency rules. |
+| `check_architecture_change` | Changes in dependencies and cycles. |
+| `who_uses` | Direct and indirect users of a library. |
 | `list_components` | Inventory of classes, functions and components. |
 
 Useful before touching unfamiliar code: ask what a component is coupled to before
@@ -183,9 +186,11 @@ changing its interface, or which files carry risk before proposing a refactor.
 | Metric | What it answers |
 |---|---|
 | Volume | Lines of code, logical lines, comments. The baseline for the rest. |
+| Cognitive complexity | Which branches and nesting levels make a function hard to follow. |
+| Halstead metrics | Operator and operand counts, volume, difficulty and effort. |
 | Cyclomatic complexity | How many independent paths run through a function. |
 | Maintainability index | A single score for how hard a component is to change. |
-| Risk score | Complexity crossed with churn: where bugs are likely to hide. |
+| Risk score | Proximity to the highest churn and complexity ranks, from 0 to 1. |
 | Coupling and instability | How entangled components are, and which way dependencies point. |
 | Class cohesion (LCOM4) | Whether the methods of a class belong together. |
 | Community detection | The groups your classes form on the dependency graph, the shared kernel, the cycles between them, and whether the git history agrees with the boundaries. |
@@ -223,9 +228,13 @@ workflow to every repository of a GitHub organization.
 
 ## Documentation index
 
+- [Recipes](https://ast-metrics.dev/recipes/)
+- [Migration](https://ast-metrics.dev/recipes/migration/)
+- [Sharing reports](https://ast-metrics.dev/recipes/share/)
+
 - [Why AST Metrics?](https://ast-metrics.dev/getting-started/): what it computes and how.
 - [Installation](https://ast-metrics.dev/getting-started/install/): every install method.
-- [First execution](https://ast-metrics.dev/getting-started/first-execution/): the interactive UI.
+- [First execution](https://ast-metrics.dev/getting-started/first-execution/): the first analysis.
 - [Tutorial: your first analysis](https://ast-metrics.dev/getting-started/your-first-analysis/): a guided, real-world walkthrough on Monolog.
 - [Reviewing your changes](https://ast-metrics.dev/getting-started/review-changes/): the `review` command in depth.
 - [Understanding the output](https://ast-metrics.dev/getting-started/understand/): AST, graphs, and what is derived from them.

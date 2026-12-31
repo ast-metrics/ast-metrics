@@ -24,7 +24,7 @@ cd monolog
 ```
 
 Don't use `--depth 1` here. AST Metrics reads the git history to compute churn
-(how often files change) and the bus factor (who knows what). A shallow clone
+(how often files change) and the bus factor (who changed the code). A shallow clone
 would blind those metrics.
 
 ## 2. Run the analysis
@@ -35,7 +35,7 @@ ast-metrics analyze .
 
 A few seconds later, a summary lands in your terminal. Let's read it block by
 block. The numbers below come from a real run (v0.43 on Monolog's main branch,
-yours may differ slightly).
+labels, scores and Git activity vary by version and date).
 
 ## 3. Read the verdict, top to bottom
 
@@ -47,11 +47,9 @@ Maintainability
   Classes below the 65 threshold     5 of 111 measured
 ```
 
-One number to start with: **81 out of 100**. Monolog is a healthy codebase,
-which is what you would expect from a library this popular. Only 5 classes out
-of 111 fall below the warning threshold. If you remember one number from an
-analysis, make it this one: it blends size, complexity and documentation into
-a single health score.
+The [maintainability index](../metrics/maintainability-index.md) is **81**,
+in the moderate range. Five of the 111 measured classes fall below 65.
+Open those classes first to see what the project average hides.
 
 ### Complexity: where the logic piles up
 
@@ -62,11 +60,11 @@ Complexity
     per method (avg / max)           2.44 / 20.00
 ```
 
-The average method makes **2.44 decisions** (ifs, loops, cases). That's low,
-and low is good: simple methods are easy to test and hard to break.
+The average method scores **2.44**, including one point for entering the
+method. The maximum for a single method is **20**. The highest class total
+is **72**, which includes the entry points of its methods.
 
-But look at the max per class: **72**. One class concentrates 72 decision
-points. Which one? The HTML report (we generate it in a minute) has a Classes
+Which one? The HTML report (we generate it in a minute) has a Classes
 page where every column sorts. Do it and one name tops the complexity column:
 `Logger.php`, the heart of the library, 751 lines, complexity 72. Is that
 a problem? Not necessarily. `Logger` is Monolog's front door, everything goes
@@ -112,14 +110,15 @@ in a minute.
 
 ```text
 Tests
-  Classes covered by a test          74.4%  (96 / 129)
+  Structures linked to tests         74.4%  (96 / 129)
   Isolation score                    57  (Semi-isolated)
   God tests                          15
-  Classes without any test           33
+  Structures without a test          33
 ```
 
-- **74.4%** of production classes are referenced by at least one test. The
-  other 33 have no test at all: not "low coverage", *zero* tests.
+- **74.4%** of production structures have a detected test reference.
+  Check the other 33 for indirect tests or gaps in the suite.
+
 - The **isolation score** of 57 says the average test drags a few
   collaborators along: a failure points at a neighborhood, not always at a
   single class.
@@ -132,26 +131,14 @@ each number.
 
 ### Hotspots: where to look first
 
-The summary ends with the list you should read first:
+Find **Hotspots** in your output. Compare the first file with `Logger.php`,
+the class with the highest complexity in our run. Are they the same?
+Check the commit counts. A less complex file that changes frequently
+can outrank one that rarely changes.
 
-```text
-Hotspots (top 5 of 21 files at risk)
-  1.43  src/Monolog/Handler/StreamHandler.php  (MI 66, 5 commits)
-  1.08  src/Monolog/Handler/RotatingFileHandler.php  (MI 72, 5 commits)
-  0.93  src/Monolog/Handler/TelegramBotHandler.php  (MI 82, 4 commits)
-  0.75  src/Monolog/Formatter/JsonFormatter.php  (MI 78, 3 commits)
-  0.71  src/Monolog/Formatter/LineFormatter.php  (MI 63, 2 commits)
-```
-
-This is complexity crossed with git activity, and it changes how you
-prioritize. `Logger.php`, our complexity champion, is **not** on the list: it
-barely changes anymore, so its complexity is dormant. `StreamHandler.php` is
-less complex but modified five times recently: complex code that people keep
-touching is where the next bug gets written. If you were about to refactor
-Monolog, the metrics just handed you the priority order.
-
-That's the core skill of reading an analysis: **a scary number on frozen code
-matters less than a mediocre number on code your team edits every week.**
+The current [risk score](../metrics/risk.md) ranges from 0 to 1. The
+heading counts files scoring at least 0.70. Pick one and run
+`ast-metrics impact --explain` followed by its path to find related tests.
 
 ## 4. Open the visual report
 
@@ -174,7 +161,7 @@ Three pages are worth your first visit:
   for the price of 3 references. The
   [Architecture Map](../metrics/architecture-map.md) page teaches you to read
   it.
-- **Test quality**: the god tests and untested classes, sorted so the worst
+- **Test quality**: the god tests and structures without a detected test link, sorted so the worst
   offenders come first.
 
 ## 5. Now, your codebase
@@ -189,7 +176,7 @@ Then check your instincts against the numbers:
 
 - Does the hotspot list match the files you already dread touching? (It
   usually does. Now you have evidence.)
-- Is your untested-classes count a surprise?
+- Which structures have no detected test link?
 - Does the maintainability index confirm what your gut says about the oldest
   module?
 

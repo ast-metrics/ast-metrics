@@ -4,10 +4,9 @@ description: "Volume metrics count lines of code, logical lines and comments: th
 
 # Volume
 
-Volume answers the simplest question there is: **how much code is this?** It
-looks trivial next to the fancier metrics, but size is the measurement that
-correlates most strongly with defects. More code, more bugs. Everything else
-you'll read in this guide should be interpreted *relative to volume*.
+Use physical lines to estimate how much code you need to read and logical
+lines to see where instructions begin. For operators and operands, see
+[Halstead metrics](halstead.md).
 
 ## The three counters
 
@@ -29,25 +28,18 @@ AST Metrics counts it three ways:
 
 - **LOC (lines of code)**: 9. Every line, including comments and blanks. This
   is the size of the file as your eyes experience it.
-- **LLOC (logical lines of code)**: 3. Only the executable statements (the
-  `if` and the two `return`s). This is how much the file actually *does*.
-- **CLOC (comment lines of code)**: 2. The comment lines.
-
-The gap between LOC and LLOC is interesting on its own. A file with 700 LOC
-and 80 LLOC is mostly comments and formatting, probably fine. A file with 700
-LOC and 500 LLOC is a dense wall of logic.
+- **LLOC (logical lines of code)** counts 3 distinct lines where instructions
+  start (the `if` and two returns). Two statements on the same line count
+  once. A statement spread over several lines also counts once.
+- **CLOC (comment lines of code)** counts 2 comment-only lines. A comment
+  after code adds nothing to CLOC. Documentation blocks include their
+  delimiters, and Python docstrings count as documentation.
 
 ## How to read it
 
-Volume is rarely a problem alone; it's a multiplier for every other problem:
-
-- **Big and complex**: the classic danger zone. Hard to understand, hard to
-  test, and statistically where bugs live. This is what the
-  [risk score](risk.md) hunts for.
-- **Big and simple**: usually configuration, data tables, generated code.
-  Boring, and boring is fine.
-- **Small**: usually safe. Watch only for "code golf", where three lines do
-  the work of thirty and nobody can read them.
+If LOC rises while LLOC stays flat, look for new comments, declarations or
+formatting changes. If both rise, check whether the extra instructions also
+added [decisions](cyclomatic-complexity.md).
 
 On [Monolog](../getting-started/your-first-analysis.md), the analysis counts
 14 936 production lines, of which 3 041 are logical. The biggest file,

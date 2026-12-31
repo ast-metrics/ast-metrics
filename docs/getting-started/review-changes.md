@@ -4,67 +4,41 @@ description: "ast-metrics review compares your branch with its base and reports 
 
 # Reviewing your changes
 
-`ast-metrics review` compares your branch with its base. It lists new and
-worsened findings first, then improvements. Unchanged findings stay out of the review.
+Run a review from your Git repository to find new cycles, functions that
+became harder to follow and new violations of your project rules.
 
 ```bash
 ast-metrics review
+ast-metrics review --base HEAD
+ast-metrics review --base main -o changes.html
 ```
 
-No configuration, no baseline to store, no account. AST Metrics checks out the base
-version in a temporary worktree, analyzes both, and diffs the results.
-
-## Open a review in your browser
-
-On a branch based on a local `main` branch, run
-
-```sh
-ast-metrics review --base main -o review.html
-```
-
-Open `review.html` in your browser. The file works offline. Check for private paths and commit references before sharing it.
+The first command includes changes since the branch forked and local edits.
+The second focuses on uncommitted changes. The third saves an interactive
+report. Open a finding to inspect the file, the function and the lines that
+contribute to its [complexity](../metrics/cognitive-complexity.md).
 
 [Try the sample shop review](../review.html#watch-0-0). In this example, the payment limit changed from 10 to 11. The test file changed alongside the payment code in eight of the previous ten edits. This time it stayed untouched. Inspect the expected value before deciding whether to update the test.
 
 The suggestion comes from Git history. AST Metrics does not run the test or compare those values.
 
-## Reading the output
+## How severe is a change?
 
-```
-AST Metrics found regressions
+A function going from 10 to 22 and one going from 21 to 22 end at the same
+score. The first jump is **high** severity (+12), the second **low** (+1).
+The default rules below use [cyclomatic complexity](../metrics/cyclomatic-complexity.md).
 
-0 new critical issue(s), 2 other regression(s), 1 improvement(s)
+| Change | Severity |
+|---|---|
+| Final score below 10 | No complexity finding |
+| New function scoring 10 to 24 | Medium |
+| New function scoring 25 or more | High |
+| Existing function increases by 1 or 2 to at least 10 | Low |
+| Increase of 3 to 9 to at least 10 | Medium, or high if it crosses from below 25 to 25 or more |
+| Increase of 10 or more | High |
 
-Summary:
-- ⚠️  Complexity: +12
-- ✅ Ease of maintenance: +7
-- ➖ Outgoing dependencies: -
-- ⚠️  Probability of bugs: +0.14
-
-Regressions:
-- [MEDIUM] Parse (internal/engine/php/parser.go:112)
-      Cyclomatic complexity: 10 -> 22 (threshold: 10)
-      Suggested action: Extract smaller, well-named functions to reduce decision points
-- [LOW] internal/engine/php/parser.go (internal/engine/php/parser.go)
-      Estimated bugs (Halstead): 0.61 -> 0.75
-      Suggested action: This estimate grows with code volume and complexity; consider simplifying or splitting this file
-
-Improvements:
-- internal/report/markdown.go (internal/report/markdown.go): Maintainability index: 43 -> 50
-```
-
-Four things are worth noting:
-
-- the **Summary** checklist always shows the same four metrics. Each line is the net
-  change introduced by your branch; the icon judges the direction (a rising
-  maintainability is good news, a rising complexity is not), so the numbers can stay
-  honest about what actually changed;
-- every finding names a **file and a line**, so it is actionable without opening the
-  report;
-- **improvements are reported too**. A review that only ever says "you made things
-  worse" is a review people learn to ignore;
-- by default the command **never fails**. It informs. You decide when to make it
-  blocking.
+An import that closes a new dependency cycle between components is high
+severity. Project rules keep their configured severity.
 
 ## Choosing the base
 
@@ -92,20 +66,22 @@ ast-metrics review --fail-on=high
 | `medium` | a medium or high regression appears. |
 | `any` | any regression appears, including low ones. |
 
-Start with `never` for a couple of weeks, look at what the tool actually reports on
-your real pull requests, then raise the bar. Turning on `any` from day one is the
-surest way to have the check disabled a month later.
+If a previously readable file stops parsing, the review lists it and skips
+the comparison for that file. Any blocking setting also fails an incomplete
+analysis after writing the reports. Check `parseErrors` in the JSON output.
 
-## Other output formats
+## Save or expand the review
 
 ```bash
-ast-metrics review --format=markdown          # ready to paste in a pull request
-ast-metrics review --report-json=review.json  # the full result, nothing truncated
-ast-metrics review --report-sarif=review.sarif
+ast-metrics review --limit 0
+ast-metrics review -o review.md
+ast-metrics review -o review.json
+ast-metrics review -o review.sarif
 ```
 
-The text and Markdown outputs show the five most important regressions; raise the
-limit with `--max-findings`, or read the JSON report for the complete list.
+The terminal shows five regressions by default. Use `--limit 0` to see them
+all. JSON also includes improvements. For a comparison of the whole project,
+see [comparing revisions](../advanced-usage/compare-versions.md).
 
 !!! tip "Architecture rules count too"
     If your project has an [`.ast-metrics.yaml`](../ci/linting-architecture.md) with
@@ -117,3 +93,5 @@ limit with `--max-findings`, or read the JSON report for the complete list.
 This is exactly what runs on your pull requests when you install the
 [GitHub Action](../ci/github-actions.md), which needs a single line of YAML. See also
 [GitLab CI](../ci/gitlab-ci.md).
+
+[Review a large patch](../recipes/review.md) or [share a finding](../recipes/share.md).

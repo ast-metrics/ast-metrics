@@ -12,12 +12,13 @@ First, you need to understand that any source code can be represented as a tree.
 For example, this code:
 
 ```python
-while b ≠ 0:
-    if a > b:
-        a := a - b
-    else:
-        b := b - a
-return a
+def gcd(a, b):
+    while b != 0:
+        if a > b:
+            a = a - b
+        else:
+            b = b - a
+    return a
 ```
 
 Can be represented as this tree:
@@ -41,12 +42,13 @@ AST Metrics analyzes this graph to find:
 - **Cycles**: Circular dependencies that lock your system.
 - **Coupling**: How tightly connected your components are.
 
-## 3. From Math to Insights
-By combining the AST analysis (micro-view) and the Graph analysis (macro-view), AST Metrics uses mathematical models to uncover hidden truths about your project:
+## 3. Read the numbers together
 
-- **Bus Factor**: Who is indispensable?
-- **Risk**: Where are bugs likely to hide?
-- **Architecture Violations**: Where is the code not doing what you think it is?
+A deeply nested function can be hard to follow even when it rarely changes.
+Check [cognitive complexity](../metrics/cognitive-complexity.md) for the
+branches that contribute most. Then look at [risk](../metrics/risk.md)
+to see whether the file also changes frequently. If it does,
+[find the affected tests](../advanced-usage/changes.md) before editing.
 
 ---
 

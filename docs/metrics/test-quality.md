@@ -11,7 +11,7 @@ no coverage tooling, no instrumentation, no test execution. It parses your test
 files, matches the production classes they reference, and answers two
 questions:
 
-- **Which production classes are exercised by at least one test?**
+- **Which production classes are referenced by at least one test?**
 - **How focused is each test file?**
 
 Test files are detected by each language's conventions: `_test.go` in Go,
@@ -68,23 +68,22 @@ The **percentage of production classes referenced by at least one test file**.
 Top-level functions count as classes here, so functional codebases are measured
 too.
 
-This is not code coverage. Coverage tells you which lines ran; traceability
-tells you which classes have no test at all, without running anything. A class
-can be traced and still poorly tested, but an untraced class is untested for
-certain.
+For example, links to 12 of 20 production structures give **60%**
+traceability. A link tells you a test references the structure. Only
+runtime coverage can tell you which lines ran. Indirect calls or dynamic
+dispatch can also hide a link from static analysis.
 
 ### Orphan classes
 
-Production classes with **zero tests**, each weighted by how much it matters:
+Production structures with **no detected test link**, each weighted by how much it matters:
 
 ```
 weight = cyclomatic complexity × (1 + efferent coupling + afferent coupling)
 ```
 
-with a minimum of 1. A trivial value object with no test is fine. A complex
-class that half the codebase depends on, with no test, is where the next
-regression comes from. The report sorts orphans by weight so you fix the
-heaviest first.
+with a minimum weight of 1. A structure with complexity 6, two outgoing
+dependencies and three incoming ones weighs **6 × (1 + 2 + 3) = 36**.
+Check the heaviest entries for indirect tests before writing new ones.
 
 !!! tip "The report shows 20, the analysis keeps everything"
     The HTML report displays the 20 worst god tests and the 20 heaviest orphan

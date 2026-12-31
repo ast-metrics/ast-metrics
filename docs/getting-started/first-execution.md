@@ -72,7 +72,9 @@ The analysis takes a few seconds, then a summary is printed in your terminal:
 maintainability, bug probability (Halstead), coupling, complexity, size,
 languages, test quality, lint status, and the hotspots worth refactoring first.
 
-![The Hotspots section of the terminal summary](../images/capture-hotspots-cli.png)
+For three starting points, run `ast-metrics analyze --brief .`.
+See [what’s new](../advanced-usage/changes.md) for a walkthrough from
+refactoring suggestions to related tests.
 
 Prefer to explore? Add `--tui` to open a full-screen interactive dashboard
 instead:
@@ -112,3 +114,5 @@ browser right away.
   which ones to act on.
 - [Enforce rules](../ci/linting-architecture.md): complexity budgets, forbidden
   dependencies and quality gates in an `.ast-metrics.yaml` file.
+
+[Already using another analyzer? Compare results on one revision](../recipes/migration.md).

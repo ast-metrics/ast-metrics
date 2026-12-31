@@ -1,71 +1,57 @@
 ---
-description: "The risk score combines complexity and churn to point at the hotspots where bugs are most likely to hide."
+description: "Read the hotspot list and calculate the risk score from recent Git activity and complexity ranks."
 ---
 
-# Risk Score
+# Risk score
 
-The risk score answers the question every refactoring plan should start with:
-**where is the next bug most likely to be written?** It multiplies two things
-that are dangerous together and harmless apart:
-
-```
-Risk = Complexity × Churn
-```
-
-- **Complexity**: how hard the code is to get right
-  ([cyclomatic complexity](cyclomatic-complexity.md)).
-- **Churn**: how often the code actually changes, read from your git history.
-
-## Why the multiplication matters
-
-Think of your files in four quadrants:
-
-| | Rarely changes | Changes often |
-|---|---|---|
-| **Simple** | Fine. | Fine: easy edits stay easy. |
-| **Complex** | Dormant. It works, leave it alone. | **The hotspot.** Hard edits, made often, by people in a hurry. |
-
-Only one quadrant is dangerous, and neither metric finds it alone. This is the
-lesson from analyzing [Monolog](../getting-started/your-first-analysis.md):
-`Logger.php` is the most complex class of the project (complexity 72), yet it
-is *not* the top risk, because nobody touches it anymore. The top hotspot is
-`StreamHandler.php`, less complex (MI 66) but modified five times recently.
-Complexity tells you where reading is hard; risk tells you where reading is
-hard *and happening this week*.
-
-This also makes risk the best budget allocator you have: refactoring a
-hotspot pays back on every future change, while refactoring dormant complex
-code pays back never.
-
-## See it on your code
-
-```bash
-ast-metrics analyze .
-```
-
-The summary ends with the list that matters:
+**Which hard-to-change files do we keep editing?** Look under **Hotspots**
+in `ast-metrics analyze .`. Here's an example from two source files in
+AST Metrics itself.
 
 ```text
-Hotspots (top 5 of 21 files at risk)
-  1.43  src/Monolog/Handler/StreamHandler.php  (MI 66, 5 commits)
-  1.08  src/Monolog/Handler/RotatingFileHandler.php  (MI 72, 5 commits)
-  ...
+Hotspots (top 2, 1 file scoring 0.70 or more)
+  1.00  internal/analyzer/volume/halstead_metrics_visitor.go  (MI 43, 4 commits)
+  0.29  internal/analyzer/volume/loc_visitor.go  (MI 88, 3 commits)
 ```
 
-Each line gives the risk score, the maintainability index, and the recent
-commit count, so you can see which ingredient dominates.
+Both files changed several times. The first is also harder to maintain.
+Start there and use [the refactoring plan](../advanced-usage/changes.md)
+to find a specific function to inspect.
 
-The HTML report tells the same story visually: the code map on the overview
-page draws one bubble per class, where **size is lines of code, color is
-complexity, and the ring is recent git activity**. Big, red, ringed bubbles
-are your hotspots; you'll spot them in two seconds.
+The list can include files below **0.70**. The heading counts how many
+reach that threshold. A “Refactor hotspot” suggestion also requires at least
+**three commits** and excludes tests.
 
-!!! tip "Refactor the top three, not everything"
-    The hotspot list is a priority queue, not a to-do list. Fixing the top
-    three entries usually removes most of the risk; fixing entry twenty is
-    procrastination with extra steps.
+## How the score works
 
-## Prerequisite
+AST Metrics ranks two measurements against the production code in this analysis.
 
-Churn comes from git, so analyze a clone with real history: a `--depth 1`
-checkout has no churn to read, and every file will look dormant.
+1. **Churn** counts commits touching the file over the past year. A shallow
+   Git checkout can hide most of those changes.
+2. **Complexity** uses the least maintainable measured class in the file.
+   Classes are ranked by `128 − maintainability index`, so a lower
+   [index](maintainability-index.md) ranks higher. If no class has an index,
+   the analyzer uses the file's [cyclomatic complexity](cyclomatic-complexity.md)
+   rank instead.
+
+For each measurement, sort positive values from lowest to highest. Divide
+each position by the number of values. Ties share their average position.
+For example, commit counts of 1, 1, 3 and 5 give ranks of 0.375, 0.375,
+0.75 and 1. A zero gets rank zero and stays out of the sorted list.
+Tests can receive scores without changing the production ranks.
+
+## Work through the example
+
+In the two-file example, the first file ranks first on both measures
+(both ranks are 1). The second has ranks of 0.5 and 0.5. The score measures
+how close each file is to the highest possible pair of ranks.
+
+```text
+risk = max(0, 1 − √((1 − churn rank)² + (1 − complexity rank)²))
+     = 1 − √(0.5² + 0.5²)
+     ≈ 0.29 for the second file
+```
+
+A score of **1** means the file tops both rankings. It says nothing about
+the probability of a bug. Analyzing a subdirectory can change a file's score
+even if its contents stay the same, because the comparison group changes.

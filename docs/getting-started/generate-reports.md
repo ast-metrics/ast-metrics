@@ -97,3 +97,5 @@ ast-metrics analyze --report-openmetrics=<report-file.openmetrics> /path/to/your
 ```
 
 Where `<report-file.openmetrics>` is the file where the report will be saved.
+
+[Share a diagram, a review or a published report](../recipes/share.md).

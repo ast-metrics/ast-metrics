@@ -16,7 +16,7 @@ By analyzing the relationships between every file, class, and function, AST Metr
 It helps you answer critical questions:
 
 - **Architecture**: Is my code structured as I expect? Are there hidden dependencies?
-- **Risk**: Which parts of the code are most likely to break?
+- **Risk**: Which complex files change frequently?
 - **Coupling**: How entangled are my components?
 
 ## How it works
@@ -28,31 +28,22 @@ It helps you answer critical questions:
 ![The AST Metrics HTML report, opening with a plain-language verdict](../images/report-overview.png)
 
 ??? tip "Also available as a CLI tool"
-    AST Metrics can also be used directly in your terminal for quick analysis or CI/CD pipelines: `ast-metrics analyze` prints a summary ending with the hotspots worth refactoring first.
-
-    ![The Hotspots section of the terminal summary](../images/capture-hotspots-cli.png)
+    AST Metrics can also be used directly in your terminal for quick analysis or CI/CD pipelines: `ast-metrics analyze` prints a detailed summary. Try `ast-metrics analyze --brief .` for three places to start.
 
 ## Key Benefits
 
-- **Language-agnostic**: seven languages, analyzed the same way (see below).
+- **Language-agnostic**: compare multiple languages in one report.
 - **Standalone**: No complex setup, databases, or servers required. Just a single binary.
 - **Fast**: Written in Go for high performance on large codebases.
 
 ## Supported languages
 
-Every metric is computed identically across languages, so a polyglot repository gives
-you a single, comparable picture.
-
-| Language | Versions |
-|---|---|
-| Golang | any version |
-| PHP | up to PHP 8.5 |
-| Python | Python 2 and 3 |
-| TypeScript | any version |
-| Rust | any version |
-| Java | any version |
-| C# | any version |
+AST Metrics analyzes **Go, PHP, Python, TypeScript, Rust, Java, C#, C++
+and Ruby**. Support for **Rattle** (`.rt`) is experimental. The parsers
+share a counting model, while dependency resolution varies by language.
 
 Files are picked up by extension. If your project uses unusual ones, declare them
 with the matching flag (`--php-extensions=.inc,.module`, `--go-extensions`, and so
 on).
+
+[Choose a language](../languages/index.md) to explore an example from the gallery and trace a test dependency.

@@ -4,9 +4,10 @@ description: "LCOM4 measures class cohesion: whether the methods of a class belo
 
 # Class Cohesion (LCOM4)
 
-LCOM4 answers a question you've asked in every code review: **is this class
-one thing, or several things sharing a filename?** It doesn't judge style; it
-counts, and the count is the number of classes hiding inside.
+**Which methods belong together?** LCOM4 counts connected groups of
+methods. The analyzer skips recognized constructors, destructors and empty
+stubs. A constructor that initializes every field would otherwise connect
+unrelated methods.
 
 ## Count it yourself, once
 
@@ -52,30 +53,14 @@ constructor.
 
 | LCOM4 | Meaning |
 |-------|---------|
-| **1** | Cohesive. All methods work on the same state. This is the goal. |
-| **2+** | The class contains that many independent classes. |
-| **0** | No methods (interfaces, empty classes). Nothing to measure. |
+| **0** | No eligible methods to measure. |
+| **1** | All methods connect, directly or through other methods. |
+| **2+** | Several groups. Check whether each has its own responsibility. |
 
-The beautiful property of LCOM4 is that it comes with its own refactoring
-plan: the islands *are* the new classes.
-
-```php
-class UserRepository      // island 1, with $db
-class WelcomeNotifier     // island 2, with $mailer
-```
-
-Split along the islands and nothing breaks, because by definition no method
-of one island touched the state of the other.
-
-## When to tolerate it
-
-An LCOM4 of 2 is not automatically an emergency. Some patterns legitimately score
-above 1: a class of pure static helpers, or a DTO whose getters each touch
-their own field. Read the number together with size: a 40-line class at
-LCOM4 = 2 is a shrug, a 400-line god class at LCOM4 = 4 is four refactorings
-you already know how to do. On
-[Monolog](../getting-started/your-first-analysis.md), the average is 1.47
-with a maximum of 10: one class somewhere is really ten.
+In this example, a `UserRepository` could handle storage and a
+`WelcomeNotifier` could handle email. Check callers and tests before
+splitting the class. A collection of independent static helpers can also
+score highly by design.
 
 ## See it on your code
 
@@ -83,7 +68,7 @@ with a maximum of 10: one class somewhere is really ten.
 ast-metrics analyze .
 ```
 
-The `Coupling` block of the summary reports the average and maximum LCOM4.
+The `Coupling` block of the summary reports the average LCOM4.
 The HTML report lists the score per class on the Classes page. To cap it, the
 `architecture` ruleset ships a `max_responsibilities` rule for your
 [`.ast-metrics.yaml`](../ci/linting-architecture.md):

@@ -68,12 +68,35 @@ nav:
     - Generating a report: getting-started/generate-reports.md
     - Advanced usage:
       - Watch mode: advanced-usage/watch-directory.md
+      - "What's new": advanced-usage/changes.md
       - Compare versions: advanced-usage/compare-versions.md
       - Who depends on a library: advanced-usage/who-uses-a-library.md
+  - Recipes:
+    - recipes/index.md
+    - Choose a refactoring: recipes/refactor.md
+    - Find related tests: recipes/related-tests.md
+    - Break a cycle: recipes/cycles.md
+    - Review a large patch: recipes/review.md
+    - Migrate existing checks: recipes/migration.md
+    - Share a report: recipes/share.md
+  - Languages:
+    - languages/index.md
+    - "PHP": languages/php.md
+    - "Python": languages/python.md
+    - "Go": languages/go.md
+    - "TypeScript": languages/typescript.md
+    - "Java": languages/java.md
+    - "C#": languages/csharp.md
+    - "Ruby": languages/ruby.md
+    - "Rust": languages/rust.md
+    - "C++": languages/cpp.md
+    - Rattle (experimental): languages/rattle.md
   - Metrics:
     - metrics/index.md
     - Volume: metrics/volume.md
+    - Halstead Metrics: metrics/halstead.md
     - Cyclomatic Complexity: metrics/cyclomatic-complexity.md
+    - Cognitive Complexity: metrics/cognitive-complexity.md
     - Maintainability Index: metrics/maintainability-index.md
     - Risk Score: metrics/risk.md
     - Coupling & Instability: metrics/coupling.md

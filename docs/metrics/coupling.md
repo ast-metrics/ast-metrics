@@ -34,6 +34,9 @@ Instability folds both into a ratio from 0 to 1:
 I = Ce / (Ca + Ce)
 ```
 
+For example, a class with eight incoming dependencies and two outgoing
+ones has instability 2 / (8 + 2) = **0.2**.
+
 - **I close to 0**: everyone depends on me, I depend on nobody. Stable.
   `Money` again: hard to change, and that's fine, because it shouldn't.
 - **I close to 1**: I depend on many, nobody depends on me. Volatile.
