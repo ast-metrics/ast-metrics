@@ -280,7 +280,7 @@ func (c *Configuration) SetExcludePatterns(patterns []string) {
 }
 
 var defaultExtensions = map[string][]string{
-	"php": {".php"}, "go": {".go"}, "python": {".py"}, "rust": {".rs"}, "typescript": {".ts"},
+	"php": {".php"}, "go": {".go"}, "python": {".py"}, "rust": {".rs"}, "rattle": {".rt"}, "typescript": {".ts"},
 	"java": {".java"}, "csharp": {".cs"}, "ruby": {".rb"},
 	// C++ lives in several extensions. `.h` is not claimed here: it may hold
 	// plain C, so the C++ runner claims it only when its content looks like C++.

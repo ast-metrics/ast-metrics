@@ -28,7 +28,7 @@ import (
 	pb "github.com/ast-metrics/ast-metrics/pb"
 )
 
-var allLanguages = []string{langGo, langPHP, langPython, langTS, langJava, langCSharp, langRust, langCpp, langRuby}
+var allLanguages = []string{langGo, langPHP, langPython, langTS, langJava, langCSharp, langRust, langRattle, langCpp, langRuby}
 
 // parse runs the engine and the analyzers over src, as a real run would.
 func parse(t *testing.T, lang, src string) *pb.File {

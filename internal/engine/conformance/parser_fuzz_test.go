@@ -23,6 +23,7 @@ var parserInputs = []struct{ lang, filename, broken string }{
 	{langRust, "sample.rs", "pub fn f( {"},
 	{langCpp, "sample.cpp", "int f( {"},
 	{langRuby, "sample.rb", "def f(\n"},
+	{langRattle, "sample.rt", "pub fn f( {"},
 }
 
 // FuzzParserRecovery checks the public runner, including postprocessing and

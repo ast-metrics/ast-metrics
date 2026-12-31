@@ -19,6 +19,7 @@ func TestCallsOnCurrentObject(t *testing.T) {
 		langJava:   "class C {\n void reset() {}\n void f(C other) { this.reset(); other.reset(); }\n}",
 		langCSharp: "class C {\n void reset() {}\n void f(C other) { this.reset(); other.reset(); }\n}",
 		langRust:   "struct C;\nimpl C {\n fn reset(&self) {}\n fn f(&self, other: &C) { self.reset(); other.reset(); }\n}",
+		langRattle: "struct C;\nimpl C {\n fn reset(&self) {}\n fn f(&self, other: &C) { self.reset(); other.reset(); }\n}",
 		langCpp:    "class C {\n void reset() {}\n void f(C &other) { this->reset(); other.reset(); }\n};",
 		langRuby:   "class C\n def reset()\n end\n def f(other)\n  self.reset()\n  other.reset()\n end\nend",
 	}
@@ -51,6 +52,7 @@ func TestSelfCallsStayInsideTheirMethod(t *testing.T) {
 	for lang, src := range map[string]string{
 		langPython: "class C:\n    def f(self):\n        def nested():\n            self.hidden()\n        self.client.fetch()\n        return self.reset\n",
 		langRust:   "struct C;\nimpl C { fn f(&self){ fn nested(c: &C) { c.hidden(); } self.client.fetch(); let name = self.reset; } fn next(&self) { self.reset(); } }\n",
+		langRattle: "struct C;\nimpl C { fn f(&self){ fn nested(c: &C) { c.hidden(); } self.client.fetch(); let name = self.reset; } fn next(&self) { self.reset(); } }\n",
 	} {
 		t.Run(lang, func(t *testing.T) {
 			file, err := engine.CreateTestFileWithCode(runnerFor(lang), src)
@@ -69,6 +71,7 @@ func TestSelfCallsInsideClosures(t *testing.T) {
 		langTS:     "class C {\n reset() {}\n f(xs: number[]) { xs.map(x => this.reset()); }\n}\n",
 		langPython: "class C:\n    def f(self, xs):\n        return map(lambda x: self.reset(), xs)\n",
 		langRust:   "struct C;\nimpl C { fn f(&self, xs: Vec<u8>) { xs.iter().for_each(|x| self.reset()); } }\n",
+		langRattle: "struct C;\nimpl C { fn f(&self, xs: Vec<u8>) { xs.iter().for_each(|x| self.reset()); } }\n",
 	} {
 		t.Run(lang, func(t *testing.T) {
 			file, err := engine.CreateTestFileWithCode(runnerFor(lang), src)

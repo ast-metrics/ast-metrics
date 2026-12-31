@@ -1097,7 +1097,7 @@ var nameTokenStopList = map[string]bool{
 	"Interface": true, "Abstract": true, "Base": true, "Impl": true, "Default": true,
 	"Simple": true, "Generic": true, "Test": true, "Trait": true, "Enum": true,
 	"Class": true, "Object": true, "Item": true, "Data": true, "Info": true,
-	"Php": true, "Java": true, "Csharp": true, "Python": true, "Rust": true, "Golang": true,
+	"Php": true, "Java": true, "Csharp": true, "Python": true, "Rust": true, "Rattle": true, "Golang": true,
 }
 
 // dominantToken returns the word most of the units share in their names, or
