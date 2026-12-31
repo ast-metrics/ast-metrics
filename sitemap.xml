@@ -5,8 +5,12 @@
          <lastmod>2025-11-27</lastmod>
     </url>
     <url>
+         <loc>https://ast-metrics.dev/advanced-usage/changes/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
          <loc>https://ast-metrics.dev/advanced-usage/compare-versions/</loc>
-         <lastmod>2026-08-15</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/advanced-usage/watch-directory/</loc>
@@ -18,7 +22,7 @@
     </url>
     <url>
          <loc>https://ast-metrics.dev/ai/mcp-server/</loc>
-         <lastmod>2026-08-18</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/ci/deploy-github-org/</loc>
@@ -46,15 +50,15 @@
     </url>
     <url>
          <loc>https://ast-metrics.dev/getting-started/</loc>
-         <lastmod>2026-08-15</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/getting-started/first-execution/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/getting-started/generate-reports/</loc>
-         <lastmod>2026-08-15</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/getting-started/install/</loc>
@@ -62,19 +66,63 @@
     </url>
     <url>
          <loc>https://ast-metrics.dev/getting-started/review-changes/</loc>
-         <lastmod>2026-12-28</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/getting-started/understand/</loc>
-         <lastmod>2026-08-15</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/getting-started/your-first-analysis/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/cpp/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/csharp/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/go/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/java/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/php/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/python/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/rattle/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/ruby/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/rust/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/languages/typescript/</loc>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/architecture-map/</loc>
@@ -82,7 +130,11 @@
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/bus-factor/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/metrics/cognitive-complexity/</loc>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/community-detection/</loc>
@@ -90,30 +142,62 @@
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/coupling/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/cyclomatic-complexity/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/metrics/halstead/</loc>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/lcom4/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/maintainability-index/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/risk/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/test-quality/</loc>
-         <lastmod>2026-08-15</lastmod>
+         <lastmod>2026-12-31</lastmod>
     </url>
     <url>
          <loc>https://ast-metrics.dev/metrics/volume/</loc>
-         <lastmod>2026-08-31</lastmod>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/cycles/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/migration/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/refactor/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/related-tests/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/review/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://ast-metrics.dev/recipes/share/</loc>
+         <lastmod>2026-12-31</lastmod>
     </url>
 </urlset>
