@@ -37,6 +37,15 @@ class Order {
 			Functions: []string{"__construct"},
 		},
 		{
+			Name: "final promoted property (8.4)",
+			Code: `<?php
+class Order {
+    public function __construct(final public string $reference) {}
+}`,
+			Classes:   []string{"Order"},
+			Functions: []string{"__construct"},
+		},
+		{
 			Name: "new without parentheses (8.4)",
 			Code: `<?php
 function build(): string { return new Formatter()->format('x'); }`,
