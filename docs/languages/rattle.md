@@ -4,14 +4,12 @@ description: "Try experimental Rattle analysis on .rt files and see which constr
 
 # Static analysis for Rattle
 
-**Experimental support** covers `.rt` files in builds with the Rattle parser.
-Start with a small function and check that the summary includes your files.
+AST Metrics has **experimental** support for Rattle (`.rt`). Try measuring
+the same function with and without a precondition.
 
-```bash
-ast-metrics analyze --report-html=report .
-```
+## Analyze a Rattle file
 
-## Count the decisions
+Save this function as `limit.rt` in an empty directory.
 
 ```text
 pub fn limit(x: usize, max: usize) -> usize
@@ -24,10 +22,27 @@ pub fn limit(x: usize, max: usize) -> usize
 }
 ```
 
-The [cyclomatic complexity](../metrics/cyclomatic-complexity.md) is **3**.
-Count one entry, one `if` and one `&&`. The precondition adds no decision.
-Contracts and proof annotations also stay out of the logical line count.
+Run AST Metrics from that directory using a build with the Rattle parser.
 
-Files ending in `_test.rt` are recognized as tests. Resolution of Rattle
-modules and crates is incomplete, so an empty dependency list gives little
-evidence about callers in other files.
+```bash
+ast-metrics analyze --report-html=report .
+```
+
+Open `report/index.html` and select the **Rattle** tab. The terminal summary
+also shows the complexity and logical line count for this single file.
+
+## Count the decisions
+
+The [cyclomatic complexity](../metrics/cyclomatic-complexity.md) of `limit`
+is **3**. Count one entry, one `if` and one `&&`.
+
+Remove the `requires` line and run the command again. The complexity stays
+at **3** and the function still has **3 logical lines**. AST Metrics excludes
+contracts and proof annotations from both counts.
+
+## Which tests depend on this file?
+
+AST Metrics recognizes files ending in `_test.rt` as tests. Rattle module
+and crate resolution is incomplete, so a test can call `limit` without
+appearing in the dependency list. Search for `limit(` in your test files
+before deciding which [related tests](../recipes/related-tests.md) to run.
